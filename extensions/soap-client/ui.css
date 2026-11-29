@@ -705,3 +705,110 @@
 	margin: 4px 0 0;
 	padding-left: 18px;
 }
+
+/* --- Any dock: narrow at the left or right, short at the bottom ---------------------- */
+
+.soap-toolbar {
+	flex-wrap: wrap;
+	min-width: 0;
+}
+
+.soap-load > input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.soap-version {
+	flex: 0 1 auto;
+	min-width: 80px;
+}
+
+.k-empty {
+	align-content: safe center;
+}
+
+@media (max-width: 720px) {
+	.soap-layout {
+		grid-template-columns: minmax(180px, 230px) minmax(0, 1fr);
+	}
+
+	.soap-side {
+		display: flex;
+	}
+
+	.soap-workspace {
+		overflow-y: auto;
+	}
+
+	.soap-split {
+		flex: 1 0 auto;
+		grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+		min-height: 380px;
+	}
+
+	.soap-split > * + * {
+		border-top: 1px solid var(--k-soft-line);
+		border-left: 0;
+	}
+}
+
+@media (max-width: 560px) and (min-height: 361px) {
+	.soap-layout {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+
+	.soap-side {
+		max-height: 40vh;
+		overflow: hidden;
+		border-right: 0;
+		border-bottom: 1px solid var(--k-soft-line);
+	}
+}
+
+.soap-main {
+	container-type: inline-size;
+}
+
+.soap-line .k-group > .k-input {
+	min-width: 0;
+}
+
+@container (max-width: 380px) {
+	.soap-toolbar .k-button,
+	.soap-send {
+		gap: 0;
+		min-width: 0;
+		padding-inline: 8px;
+		font-size: 0;
+	}
+}
+
+@container (max-width: 300px) {
+	.soap-line .k-group {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-rows: 34px 34px;
+		height: auto;
+	}
+
+	.soap-line .k-group > .soap-version {
+		grid-row: 1;
+		grid-column: 1;
+		min-width: 0;
+		width: 100%;
+	}
+
+	.soap-line .k-group > .k-button {
+		grid-row: 1;
+		grid-column: 2;
+		height: 100%;
+	}
+
+	.soap-line .k-group > .k-input {
+		grid-row: 2;
+		grid-column: 1 / -1;
+		height: 100%;
+		border-top: 1px solid var(--k-soft-line);
+	}
+}

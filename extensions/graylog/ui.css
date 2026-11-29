@@ -649,3 +649,55 @@
 	margin-left: auto;
 	font-size: 10px;
 }
+
+/* --- Any dock: narrow at the left or right ------------------------------------------- */
+
+.graylog-bar,
+.graylog-summary {
+	flex-wrap: wrap;
+	min-width: 0;
+}
+
+.graylog-bar .k-search {
+	flex: 1 1 220px;
+}
+
+.graylog-range,
+.graylog-stream {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.graylog-connection {
+	min-width: 0;
+}
+
+.k-empty {
+	align-content: safe center;
+}
+
+@media (max-width: 560px) {
+	.graylog-bar {
+		gap: 6px;
+		padding-inline: 8px;
+	}
+
+	.graylog-bar .k-search {
+		flex-basis: 100%;
+	}
+
+	.graylog-range,
+	.graylog-stream {
+		flex: 1 1 110px;
+		width: auto;
+	}
+
+	.graylog-bar #go {
+		flex: 1 1 auto;
+	}
+
+	.graylog-summary {
+		gap: 4px 10px;
+		padding-inline: 8px;
+	}
+}

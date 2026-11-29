@@ -436,6 +436,8 @@ body.k-app {
 	color: var(--k-muted);
 	font-family: system-ui, sans-serif;
 	font-size: 13px;
+	word-break: normal;
+	overflow-wrap: anywhere;
 }
 
 /* --- The configurations' editor -------------------------------------------------- */

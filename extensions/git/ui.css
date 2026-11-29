@@ -1120,3 +1120,201 @@ button:disabled {
 .gd-status {
 	gap: 8px;
 }
+
+/* --- Any dock: narrow at the left or right, short at the bottom ---------------------- */
+
+.gp-head,
+.gp-subtools,
+.gp-commit-head,
+.gp-commit-actions {
+	flex-wrap: wrap;
+	min-width: 0;
+}
+
+.gp-repo,
+.gp-repo-name,
+.gp-branch {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.gp-head > .k-button,
+.gp-subtools > .k-button {
+	max-width: 100%;
+	min-width: 0;
+}
+
+.gp-head > .k-button > span,
+.gp-subtools > .k-button > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.gp-subtools > .gp-small {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.gp-commit-actions .k-button {
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	line-height: 30px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.gp-tree {
+	min-height: 48px;
+}
+
+.gp-changes:has(> .gp-commit) {
+	overflow-y: auto;
+}
+
+.gp-log-search,
+.gp-log-user {
+	flex: 0 1 auto;
+	min-width: 60px;
+}
+
+.gp-log-branch {
+	flex: 0 1 auto;
+	min-width: 80px;
+}
+
+.gp-cell-subject .gp-ref {
+	flex: 0 1 auto;
+	min-width: 28px;
+}
+
+.gp-subject {
+	flex: 1 1 0;
+	min-width: min(50%, 200px);
+}
+
+.gp-ref span {
+	min-width: 0;
+	white-space: nowrap;
+}
+
+.gp-detail-refs .gp-ref {
+	max-width: 100%;
+}
+
+.gp-log-main {
+	container-type: inline-size;
+}
+
+@container (max-width: 520px) {
+	.gp-commit-row {
+		grid-template-columns: auto minmax(0, 1fr) 110px;
+	}
+
+	.gp-cell-author {
+		display: none;
+	}
+}
+
+@container (max-width: 340px) {
+	.gp-commit-row {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.gp-cell-date {
+		display: none;
+	}
+}
+
+@media (max-width: 560px) {
+	.gp-log-split {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+	}
+
+	.gp-log-split > * + * {
+		border-top: 1px solid var(--k-soft-line);
+		border-left: 0;
+	}
+
+	.gp-log-search,
+	.gp-log-user,
+	.gp-log-branch {
+		flex: 1 1 120px;
+		width: auto;
+		max-width: none;
+	}
+}
+
+@media (max-width: 420px) {
+	.gp-head {
+		padding-inline: 8px;
+	}
+
+	.gp-head > svg:first-child,
+	.gp-sep {
+		display: none;
+	}
+
+	.gp-head {
+		gap: 2px;
+	}
+
+	.gp-repo,
+	.gp-repo-name {
+		max-width: 45%;
+		margin-left: 4px;
+	}
+
+	.gp-head > .gp-branch {
+		flex: 1 1 0;
+		justify-content: flex-start;
+		min-width: 50%;
+		max-width: none;
+	}
+
+	.gp-head > .gp-branch > svg:last-child {
+		margin-left: auto;
+	}
+
+	.gp-subtools {
+		padding-inline: 8px;
+	}
+}
+
+/* Short and wide, as docked at the bottom: the commit box goes beside the files. */
+@media (max-height: 420px) and (min-width: 600px) {
+	.gp-changes:has(> .gp-commit) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(260px, 38%);
+		grid-template-rows: auto minmax(0, 1fr);
+		overflow: hidden;
+	}
+
+	.gp-changes > .gp-subtools {
+		grid-column: 1;
+	}
+
+	.gp-changes > .gp-tree {
+		grid-column: 1;
+		min-height: 0;
+	}
+
+	.gp-changes > .gp-commit {
+		grid-row: 1 / -1;
+		grid-column: 2;
+		min-height: 0;
+		overflow: auto;
+		border-top: 0;
+		border-left: 1px solid var(--k-soft-line);
+	}
+
+	.gp-changes > .gp-commit .gp-message {
+		flex: 1 1 auto;
+		height: auto;
+		min-height: 40px;
+		resize: none;
+	}
+}

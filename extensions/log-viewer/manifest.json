@@ -1,7 +1,7 @@
 {
   "id": "kalem.log-viewer",
   "name": "Log Viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Follow log files as they grow: several files in tabs, levels coloured and counted, stack traces kept with their line, search and filter by text or pattern, earlier parts loaded on demand. Rotated files are noticed. The assistant can read a log's last lines and search it.",
   "publisher": "Kalem",
   "icon": "icon.svg",

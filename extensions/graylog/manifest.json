@@ -1,7 +1,7 @@
 {
   "id": "kalem.graylog",
   "name": "Graylog",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Searches Graylog (5, 6 and 7) with an access token: a panel to search and read logs with any of Graylog's fields as columns, a trend chart of messages over time (split by level, source or any field; drag to zoom), saved searches one click away, and tools that let the assistant search, count and follow trends.",
   "publisher": "Kalem",
   "icon": "icon.svg",

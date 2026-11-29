@@ -409,3 +409,19 @@ mark {
 	font-size: 13px;
 	transform: translateX(-50%);
 }
+
+/* --- Any dock: narrow at the left or right, short at the bottom ---------------------- */
+
+.lv-tabs {
+	flex: 0 1 auto;
+}
+
+.lv-status {
+	flex-wrap: wrap;
+	gap: 2px 14px;
+	min-width: 0;
+}
+
+.k-empty {
+	align-content: safe center;
+}
