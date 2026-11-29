@@ -62,8 +62,8 @@ const TR = {
 	"Kept under Imported requests.": "İçe aktarılan istekler altında saklanır.",
 	"In the browser's DevTools, Network tab: right-click the call › Copy › Copy as cURL, then paste it here. A WSDL's text or a bare envelope works too.":
 		"Tarayıcının geliştirici araçlarında, Ağ (Network) sekmesinde çağrıya sağ tıklayın › Copy › Copy as cURL ve buraya yapıştırın. WSDL metni ya da yalnızca zarf da olur.",
-	"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL or an envelope.":
-		"cURL (bash ya da cmd), fetch, PowerShell, ham HTTP isteği, HAR, WSDL ya da zarf.",
+	"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL, an envelope or a SoapUI project.":
+		"cURL (bash ya da cmd), fetch, PowerShell, ham HTTP isteği, HAR, WSDL, zarf ya da SoapUI projesi.",
 	"Keep the browser's own headers (sec-*, user-agent…)":
 		"Tarayıcının kendi başlıklarını da al (sec-*, user-agent…)",
 	Tests: "Testler",
@@ -188,6 +188,14 @@ const TR = {
 	Disabled: "Devre dışı",
 	Stopped: "Durduruldu",
 	"Skipped after a failure": "Bir hatadan sonra atlandı",
+	"Import a SoapUI project": "SoapUI projesi içe aktar",
+	"Import the project": "Projeyi içe aktar",
+	"{suites} test suites, {cases} test cases, {steps} steps, {calls} requests":
+		"{suites} test suite, {cases} test case, {steps} adım, {calls} istek",
+	"Not imported (Kalem has no such step or assertion):":
+		"İçe aktarılmadı (Kalem'de böyle bir adım ya da assertion yok):",
+	"This is not well-formed XML.": "Bu, geçerli bir XML değil.",
+	"This is not a SoapUI project.": "Bu bir SoapUI projesi değil.",
 };
 
 export function translator(language) {

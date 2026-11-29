@@ -1,6 +1,7 @@
 import { el, formatSize, highlightXml, icon, prettyXml, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
 import { parseSoapImport } from "./import.js";
+import { isSoapUiProject, parseSoapUiProject } from "./soapui.js";
 import { defaultAssertion } from "./testing.js";
 import { createTests } from "./tests-ui.js";
 
@@ -650,6 +651,7 @@ const FORMATS = {
 	har: "HAR",
 	wsdl: "WSDL",
 	envelope: "SOAP envelope",
+	soapui: "SoapUI",
 };
 
 const importButton = el(
@@ -746,7 +748,9 @@ function openImport() {
 
 	let found = { format: null, calls: [] };
 	function update() {
-		found = parseSoapImport(input.value, { browserHeaders });
+		found = isSoapUiProject(input.value)
+			? { format: "soapui", calls: [], project: parseSoapUiProject(input.value) }
+			: parseSoapImport(input.value, { browserHeaders });
 		failure.hidden = true;
 		const count = found.calls.length;
 		openButton.hidden = found.format !== "wsdl" && count === 0;
@@ -770,6 +774,72 @@ function openImport() {
 						"In the browser's DevTools, Network tab: right-click the call › Copy › Copy as cURL, then paste it here. A WSDL's text or a bare envelope works too.",
 					),
 				}),
+			);
+			return;
+		}
+		if (found.format === "soapui") {
+			const { project } = found;
+			openButton.hidden = project.error !== undefined;
+			openButton.replaceChildren(document.createTextNode(t("Import the project")));
+			if (project.error !== undefined) {
+				preview.replaceChildren(
+					el("div", { class: "k-notice warn" }, [
+						icon("alert"),
+						el("span", { text: t(project.error) }),
+					]),
+				);
+				return;
+			}
+			const cases = project.suites.reduce((n, suite) => n + suite.cases.length, 0);
+			const steps = project.suites.reduce(
+				(n, suite) => n + suite.cases.reduce((m, testCase) => m + testCase.steps.length, 0),
+				0,
+			);
+			preview.replaceChildren(
+				el("div", { class: "soap-import-found" }, [
+					el("span", { class: "k-badge ok", text: "SoapUI" }),
+					el("span", {
+						class: "k-muted k-small soap-import-counts",
+						text: t("{suites} test suites, {cases} test cases, {steps} steps, {calls} requests")
+							.replace("{suites}", String(project.suites.length))
+							.replace("{cases}", String(cases))
+							.replace("{steps}", String(steps))
+							.replace("{calls}", String(project.calls.length)),
+					}),
+				]),
+				el(
+					"ul",
+					{ class: "k-list soap-import-list" },
+					project.suites.flatMap((suite) =>
+						suite.cases.map((testCase) =>
+							el("li", { class: "k-list-item", title: suite.name }, [
+								el("span", { class: "soap-case-icon" }, [icon("check")]),
+								el("span", { class: "k-name", text: `${suite.name} › ${testCase.name}` }),
+								el("span", {
+									class: "k-muted k-small soap-import-meta",
+									text: `${testCase.steps.length} ${t("steps")}`,
+								}),
+							]),
+						),
+					),
+				),
+				...(project.skipped.length === 0
+					? []
+					: [
+							el("div", { class: "k-notice warn soap-import-skipped" }, [
+								icon("alert"),
+								el("div", {}, [
+									el("strong", {
+										text: t("Not imported (Kalem has no such step or assertion):"),
+									}),
+									el(
+										"ul",
+										{},
+										project.skipped.map((each) => el("li", { class: "k-small", text: each })),
+									),
+								]),
+							]),
+						]),
 			);
 			return;
 		}
@@ -833,6 +903,17 @@ function openImport() {
 	openButton.addEventListener("click", async () => {
 		openButton.disabled = true;
 		try {
+			if (found.format === "soapui") {
+				const { project } = found;
+				if (project.calls.length > 0) {
+					const { workspace } = await kalem.call("importCalls", { calls: project.calls });
+					show(workspace);
+					recent = await kalem.call("recent");
+				}
+				dialog.close();
+				tests.importSuites(project.suites);
+				return;
+			}
 			if (found.format === "wsdl") {
 				show(await kalem.call("loadText", { text: found.wsdl, name: fileName }));
 				recent = await kalem.call("recent");
@@ -853,7 +934,7 @@ function openImport() {
 			el("span", {
 				class: "k-muted k-small",
 				text: t(
-					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL or an envelope.",
+					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL, an envelope or a SoapUI project.",
 				),
 			}),
 		]),
@@ -935,6 +1016,7 @@ const tests = createTests({
 	kalem,
 	t,
 	operations,
+	openImport: () => openImport(),
 	reveal: () => {
 		view = "tests";
 		draw();

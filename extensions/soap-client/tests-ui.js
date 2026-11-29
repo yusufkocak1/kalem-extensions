@@ -24,7 +24,7 @@ const dotKind = (status) =>
  * The Tests side of the SOAP client: test suites of test cases, each a list of steps,
  * edited, kept and run as SoapUI does.
  */
-export function createTests({ kalem, t, operations, reveal }) {
+export function createTests({ kalem, t, operations, reveal, openImport }) {
 	let suites = [];
 	let selected = null;
 	const results = new Map();
@@ -318,6 +318,7 @@ export function createTests({ kalem, t, operations, reveal }) {
 				},
 				[icon("plus"), document.createTextNode(t("New suite"))],
 			),
+			iconButton("download", t("Import a SoapUI project"), () => openImport()),
 		]);
 		if (suites.length === 0) {
 			side.replaceChildren(
@@ -1443,6 +1444,16 @@ export function createTests({ kalem, t, operations, reveal }) {
 		dialog,
 		draw,
 		addToCase,
+		/** Adds suites read from elsewhere (a SoapUI project), renamed where a name is taken. */
+		importSuites(added) {
+			for (const suite of added) {
+				suite.name = uniqueName(suite.name, suites);
+				suites.push(suite);
+			}
+			save();
+			selected = added.length > 0 ? { suiteId: added[0].id } : selected;
+			reveal();
+		},
 		async load() {
 			suites = await kalem.call("suites");
 		},
