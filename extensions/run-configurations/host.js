@@ -1,4 +1,13 @@
 import { scanArtifacts, tomcatVersion } from "./artifacts.js";
+import {
+	AGENT_FILE,
+	agentDownload,
+	agentOption,
+	PROBES,
+	syncTree,
+	WATCHER_CLASS,
+	WATCHER_SOURCE,
+} from "./hotswap.js";
 import { translator } from "./i18n.js";
 import {
 	localUrlIn,
@@ -15,6 +24,8 @@ const MAX_OUTPUT = 2_000_000;
 const MAX_SESSIONS = 20;
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[ -/]*[@-~]`, "g");
+const HOT_SWAP_TYPES = new Set(["application", "tomcat"]);
+const MAX_CAPTURE = 200_000;
 
 export async function activate(kalem) {
 	const platform = kalem.platform;
@@ -69,6 +80,16 @@ export async function activate(kalem) {
 		startedAt: session.startedAt,
 		url: session.url,
 		parent: session.parent,
+		hotSwap:
+			session.hotSwap === null
+				? null
+				: {
+						mode: session.hotSwap.mode,
+						auto: session.hotSwap.watcher !== null,
+						busy: session.hotSwap.busy,
+						last: session.hotSwap.last,
+						available: session.hotSwap.targets.length > 0,
+					},
 	});
 
 	const publish = (session) => kalem.ui.post({ type: "session", session: summary(session) });
@@ -86,7 +107,27 @@ export async function activate(kalem) {
 	const running = (name) =>
 		sessions.find((each) => each.name === name && each.status === "running");
 
+	/** The running session a Hot swap command means: the selected configuration's, or the latest. */
+	const hotSwapTarget = () => {
+		const candidates = sessions.filter(
+			(each) =>
+				each.status === "running" && each.hotSwap !== null && each.hotSwap.targets.length > 0,
+		);
+		return candidates.find((each) => each.name === selected) ?? candidates.at(-1);
+	};
+
 	async function refreshStatus() {
+		const hot = hotSwapTarget();
+		await kalem.ui.setStatusItem(
+			"hotswap",
+			hot === undefined
+				? null
+				: {
+						text: `⚡ ${t("Hot swap")}`,
+						tooltip: t("Compile the changes of {0} and reload them without a restart", hot.name),
+						command: "hotswap",
+					},
+		);
 		if (selected === null) {
 			await kalem.ui.setStatusItem("run", null);
 			return;
@@ -126,6 +167,170 @@ export async function activate(kalem) {
 		});
 	}
 
+	/** Runs a helper program quietly (a probe, a compile, the watcher); resolves with its code and output. */
+	function capture(spec, cwd, session = null, onOutput = null) {
+		return new Promise((resolve) => {
+			let text = "";
+			let id = null;
+			kalem.process
+				.spawn(
+					{
+						command: spec.command,
+						args: spec.args ?? [],
+						cwd,
+						env: spec.env ?? {},
+						shell: spec.shell === true,
+						encoding: "utf-8",
+					},
+					(event) => {
+						if (event.type === "output") {
+							if (text.length < MAX_CAPTURE) text += event.text;
+							onOutput?.(event.text);
+							return;
+						}
+						if (id !== null) session?.helpers.delete(id);
+						resolve(
+							event.type === "error"
+								? { code: -1, text: `${text}${event.message}\n` }
+								: { code: event.code ?? -1, text },
+						);
+					},
+				)
+				.then(
+					(pid) => {
+						id = pid;
+						session?.helpers.add(pid);
+					},
+					(error) => resolve({ code: -1, text: error.message }),
+				);
+		});
+	}
+
+	/** Fetches the agent when it is not there yet and asks the JVM what it can reload. */
+	async function prepareHotSwap(session, config) {
+		const dir = paths.join(folder, ".kalem", "run", "hotswap");
+		const jar = paths.join(dir, AGENT_FILE);
+		if (!(await kalem.fs.exists(jar))) {
+			await kalem.fs.writeText(paths.join(folder, ".kalem", "run", ".gitignore"), "*\n");
+			await kalem.fs.mkdir(dir);
+			const step = agentDownload(dir, platform);
+			append(
+				session,
+				"system",
+				`${t("Hot swap: downloading HotswapAgent {0} (Maven)", AGENT_FILE)}\n${[step.command, ...step.args].map(quote).join(" ")}\n\n`,
+			);
+			const code = await runProgram(session, step, dir);
+			if (session.stopped) return null;
+			if (code !== 0 || !(await kalem.fs.exists(jar)))
+				throw new Error(
+					t(
+						"HotswapAgent could not be downloaded. Put {0} (from Maven Central or github.com/HotswapProjects/HotswapAgent) in {1} and run again.",
+						AGENT_FILE,
+						dir,
+					),
+				);
+		}
+		const java = config.javaHome ? paths.join(config.javaHome, "bin", "java") : "java";
+		let chosen = PROBES.at(-1);
+		for (const probe of PROBES) {
+			const result = await capture(
+				{ command: java, args: [...probe.probe, "-version"] },
+				folder,
+				session,
+			);
+			if (result.code === 0) {
+				chosen = probe;
+				break;
+			}
+		}
+		return { mode: chosen.mode, options: [...chosen.options, agentOption(jar)], java, dir };
+	}
+
+	/** Starts the folder watcher that hot swaps each saved change. */
+	async function watchSources(session, hot) {
+		const dirs = hot.targets.flatMap((target) => target.watch);
+		if (dirs.length === 0) return;
+		const source = paths.join(hot.dir, `${WATCHER_CLASS}.java`);
+		await kalem.fs.writeText(source, WATCHER_SOURCE);
+		const attempt = (java) => {
+			let started = false;
+			const done = capture({ command: java, args: [source, ...dirs] }, folder, session, (text) => {
+				if (/^watching\b/m.test(text) && !started) {
+					started = true;
+					hot.watcher = java;
+					publish(session);
+				}
+				if (/^changed$/m.test(text)) void hotSwap(session);
+			});
+			return done.then((result) => ({ started, result }));
+		};
+		const javas = [...new Set([hot.java, "java"])];
+		for (const java of javas) {
+			const { started, result } = await attempt(java);
+			if (started || session.status !== "running") {
+				hot.watcher = null;
+				if (session.status === "running") publish(session);
+				return;
+			}
+			if (java === javas.at(-1))
+				append(
+					session,
+					"system",
+					`${t("Hot swap cannot follow the saved files (it needs a JDK 11 or newer): use Hot swap (Ctrl+F10) after a change.")}\n${result.text.trim().split("\n").slice(-3).join("\n")}\n`,
+				);
+		}
+	}
+
+	/** Compiles what changed and copies it where the running application reloads it. */
+	async function hotSwap(session) {
+		const hot = session.hotSwap;
+		if (hot === null || session.status !== "running") return;
+		if (hot.targets.length === 0) {
+			append(session, "system", `\n⚡ ${t("Nothing to hot swap in {0}.", session.name)}\n`);
+			return;
+		}
+		if (hot.busy) {
+			hot.again = true;
+			return;
+		}
+		hot.busy = true;
+		publish(session);
+		const began = Date.now();
+		try {
+			append(session, "system", `\n⚡ ${t("Hot swap: compiling the changes…")}\n`);
+			let count = 0;
+			for (const target of hot.targets) {
+				if (target.compile !== null) {
+					const result = await capture(target.compile, target.compile.cwd, session);
+					if (session.status !== "running") return;
+					if (result.code !== 0) {
+						append(session, "stderr", `${result.text.replace(/\s+$/, "")}\n`);
+						const text = t("Compilation failed: nothing was reloaded.");
+						append(session, "system", `⚡ ${text}\n`);
+						hot.last = { ok: false, at: Date.now(), text };
+						return;
+					}
+				}
+				for (const copy of target.copies)
+					count += await syncTree(kalem.fs, paths, copy.from, copy.to, target.seen);
+			}
+			const seconds = ((Date.now() - began) / 1000).toFixed(1);
+			const text =
+				count === 0
+					? t("No changes to reload.")
+					: t("{0} changed files are reloaded ({1} s).", count, seconds);
+			append(session, "system", `⚡ ${text}\n`);
+			hot.last = { ok: true, at: Date.now(), text };
+		} finally {
+			hot.busy = false;
+			if (session.status === "running") publish(session);
+			if (hot.again) {
+				hot.again = false;
+				void hotSwap(session);
+			}
+		}
+	}
+
 	async function start(name, parent = null) {
 		await load();
 		const config = configurations.find((each) => each.name === name);
@@ -154,6 +359,8 @@ export async function activate(kalem) {
 			stopped: false,
 			watch: null,
 			parent: parent?.id ?? null,
+			helpers: new Set(),
+			hotSwap: null,
 		};
 		sessions.push(session);
 		while (sessions.length > MAX_SESSIONS) {
@@ -176,6 +383,8 @@ export async function activate(kalem) {
 		session.status = session.stopped ? "stopped" : code === 0 ? "done" : "failed";
 		session.code = code;
 		session.process = null;
+		for (const helper of session.helpers) void kalem.process.kill(helper).catch(() => {});
+		session.helpers.clear();
 		append(session, "system", `\n${t("Process finished with exit code {0}", code)}\n`);
 		publish(session);
 		void refreshStatus();
@@ -225,7 +434,12 @@ export async function activate(kalem) {
 			}
 		}
 
-		const ctx = { folder, platform, paths, fs: kalem.fs, t };
+		let hot = null;
+		if (config.hotSwap === true && HOT_SWAP_TYPES.has(config.type)) {
+			hot = await prepareHotSwap(session, config);
+			if (session.stopped || hot === null) return finish(session, -1);
+		}
+		const ctx = { folder, platform, paths, fs: kalem.fs, t, hotSwap: hot };
 		const spec = await type.build(config, ctx, config.name);
 		const cwd = paths.resolve(folder, config.workingDir);
 		const env = { ...(spec.env ?? {}), ...parseEnv(config.env) };
@@ -243,6 +457,50 @@ export async function activate(kalem) {
 		}
 		if (spec.prepare) await spec.prepare();
 		if (session.stopped) return finish(session, -1);
+
+		if (hot !== null && spec.hotSwap) {
+			session.hotSwap = {
+				...hot,
+				targets: spec.hotSwap.targets.map((target) => ({ ...target, seen: new Map() })),
+				busy: false,
+				again: false,
+				last: null,
+				watcher: null,
+			};
+			for (const target of session.hotSwap.targets)
+				for (const copy of target.copies)
+					await syncTree(
+						kalem.fs,
+						paths,
+						copy.from,
+						copy.to,
+						target.seen,
+						target.initial === "record",
+					);
+			append(
+				session,
+				"system",
+				`⚡ ${
+					hot.mode === "full"
+						? t(
+								"Hot swap is on (JetBrains Runtime): changed, new and renamed methods and fields are reloaded without a restart.",
+							)
+						: t(
+								"Hot swap is on for method bodies only: this JVM cannot reload new or renamed methods. Choose JetBrains Runtime as the JRE (IntelliJ IDEA's jbr folder) for every change.",
+							)
+				}\n`,
+			);
+			for (const skipped of spec.hotSwap.skipped ?? [])
+				append(
+					session,
+					"system",
+					`⚡ ${t("{0} is not hot swapped: only a Maven module's “war exploded” artifact is.", skipped)}\n`,
+				);
+			publish(session);
+			await refreshStatus();
+			if (config.hotSwapAuto !== false && session.hotSwap.targets.length > 0)
+				void watchSources(session, session.hotSwap);
+		}
 
 		const args = typeof spec.args === "function" ? spec.args() : (spec.args ?? []);
 		append(session, "system", `${[spec.command, ...args].map(quote).join(" ")}\n\n`);
@@ -269,6 +527,7 @@ export async function activate(kalem) {
 		if (session === undefined || session.status !== "running") return;
 		session.stopped = true;
 		for (const child of session.children) await stop(child.id);
+		for (const helper of session.helpers) await kalem.process.kill(helper).catch(() => {});
 		if (session.process !== null) await kalem.process.kill(session.process);
 		else if (session.type === "compound") finish(session, -1);
 	}
@@ -308,6 +567,11 @@ export async function activate(kalem) {
 	});
 	await kalem.ui.handle("run", async (name) => summary(await start(String(name ?? selected))));
 	await kalem.ui.handle("stop", (id) => stop(String(id)));
+	await kalem.ui.handle("hotswap", async (id) => {
+		const session = sessions.find((each) => each.id === String(id));
+		if (session !== undefined) await hotSwap(session);
+		return null;
+	});
 	await kalem.ui.handle("output", (id) => sessions.find((each) => each.id === id)?.output ?? []);
 	await kalem.ui.handle("forget", (id) => {
 		const at = sessions.findIndex((each) => each.id === id && each.status !== "running");
@@ -315,6 +579,10 @@ export async function activate(kalem) {
 		return null;
 	});
 	await kalem.ui.handle("pick", (input) => kalem.ui.pickPath(input ?? {}));
+	await kalem.ui.handle("open", async (url) => {
+		if (/^https?:\/\//.test(String(url))) await kalem.ui.openExternal(String(url));
+		return null;
+	});
 	/** The web artifacts of the configuration's working directory and of every open folder. */
 	await kalem.ui.handle("artifacts", async (input) => {
 		const folders = await kalem.workspace.folders();
@@ -365,6 +633,12 @@ export async function activate(kalem) {
 	await kalem.commands.register("stop", async () => {
 		const session = selected === null ? undefined : running(selected);
 		if (session !== undefined) await stop(session.id);
+	});
+	await kalem.commands.register("hotswap", async () => {
+		const session = hotSwapTarget();
+		if (session === undefined)
+			await kalem.ui.showMessage(t("No running configuration has hot swap on."));
+		else await hotSwap(session);
 	});
 	await kalem.commands.register("edit", async () => {
 		await kalem.ui.showPane("run");

@@ -155,6 +155,9 @@ const PATHS = {
 	minus: "M5 12h14",
 	up: "M12 19V5M6 11l6-6 6 6",
 	down: "M12 5v14M6 13l6 6 6-6",
+	bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
+	external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+	follow: "M12 4v11M7 10l5 5 5-5M5 20h14",
 };
 
 export function icon(name) {

@@ -1,8 +1,8 @@
 {
   "id": "kalem.run-configurations",
   "name": "Run Configurations",
-  "version": "1.1.2",
-  "description": "Runs your applications as an IDE does: Tomcat, Java applications and JARs, Maven, Gradle, npm scripts (Vue, React, Angular…) and any command, with their output in a Run panel. The configurations are kept in the folder (.kalem/run.json), to share with the team. Tomcat is set up as in IntelliJ IDEA: the WAR and exploded artifacts of the folder's Maven and Gradle modules are found and built before launch, several deployed each at its own context.",
+  "version": "1.2.0",
+  "description": "Runs your applications as an IDE does: Tomcat, Java applications and JARs, Maven, Gradle, npm scripts (Vue, React, Angular…) and any command, with their output in a Run panel. The configurations are kept in the folder (.kalem/run.json), to share with the team. Tomcat is set up as in IntelliJ IDEA: the WAR and exploded artifacts of the folder's Maven and Gradle modules are found and built before launch, several deployed each at its own context. Hot swap, as JRebel does: the changes are compiled when a file is saved and reloaded in the running Java application or Tomcat without a restart (with JetBrains Runtime, new and renamed methods and fields too).",
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": {
@@ -31,6 +31,10 @@
       {
         "id": "stop",
         "title": "Stop"
+      },
+      {
+        "id": "hotswap",
+        "title": "Hot Swap"
       },
       {
         "id": "edit",

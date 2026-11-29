@@ -1,4 +1,5 @@
 import { buildStepOf } from "./artifacts.js";
+import { applicationTargets, tomcatTargets } from "./hotswap.js";
 
 /**
  * The kinds of run configuration: the fields each one's form shows, and
@@ -167,6 +168,25 @@ const VM_OPTIONS = {
 	placeholder: "-Xmx1g -Dspring.profiles.active=dev",
 };
 
+const HOT_SWAP = [
+	{
+		key: "hotSwap",
+		label: "Hot swap: reload code changes without a restart (like JRebel)",
+		kind: "checkbox",
+		default: false,
+		hint: "Methods and fields can be added or renamed when the JRE is JetBrains Runtime (IntelliJ IDEA's own); any other JVM reloads method bodies only.",
+	},
+	{
+		key: "hotSwapAuto",
+		label: "Reload as soon as a source file is saved",
+		kind: "checkbox",
+		default: true,
+	},
+];
+
+/** `-javaagent:/a b/x.jar` as a shell reads it from CATALINA_OPTS. */
+const shellWord = (option) => (/\s/.test(option) ? `"${option}"` : option);
+
 /** A local dev server's address in its output (Vite, Vue CLI, Angular, Next…). */
 export function localUrlIn(text) {
 	const match =
@@ -331,9 +351,10 @@ export const TYPES = {
 			{ key: "programArgs", label: "Program arguments", kind: "text" },
 			VM_OPTIONS,
 			JAVA_HOME,
+			...HOT_SWAP,
 			...COMMON,
 		],
-		async build(config, ctx) {
+		async build(config, ctx, name) {
 			const cwd = ctx.paths.resolve(ctx.folder, config.workingDir);
 			const separator = ctx.platform === "win32" ? ";" : ":";
 			const entries = String(config.classpath || "target/classes")
@@ -341,6 +362,12 @@ export const TYPES = {
 				.map((entry) => entry.trim())
 				.filter(Boolean)
 				.map((entry) => ctx.paths.resolve(cwd, entry));
+			let hotSwap = null;
+			if (ctx.hotSwap) {
+				const base = ctx.paths.join(ctx.folder, ".kalem", "run", "hotswap", slug(name));
+				hotSwap = await applicationTargets(cwd, entries, base, ctx.fs, ctx.paths, ctx.platform);
+				entries.splice(0, entries.length, ...hotSwap.classpath);
+			}
 			const steps = [];
 			if (
 				config.mavenClasspath !== false &&
@@ -363,6 +390,7 @@ export const TYPES = {
 				command: javaCommand(config, ctx.paths),
 				args: () => [
 					...splitArgs(JAVA_UTF8),
+					...(ctx.hotSwap?.options ?? []),
 					...splitArgs(config.vmOptions),
 					"-cp",
 					entries.join(separator),
@@ -370,6 +398,7 @@ export const TYPES = {
 					...splitArgs(config.programArgs),
 				],
 				steps,
+				hotSwap,
 			};
 		},
 	},
@@ -425,6 +454,7 @@ export const TYPES = {
 				kind: "checkbox",
 				default: true,
 			},
+			...HOT_SWAP,
 			...COMMON,
 		],
 		async build(config, ctx, name) {
@@ -502,11 +532,22 @@ export const TYPES = {
 				env: {
 					CATALINA_HOME: home,
 					CATALINA_BASE: base,
-					CATALINA_OPTS: [JAVA_UTF8, jmxOptions, config.vmOptions ?? ""].join(" ").trim(),
+					CATALINA_OPTS: [
+						JAVA_UTF8,
+						jmxOptions,
+						...(ctx.hotSwap?.options ?? []).map(shellWord),
+						config.vmOptions ?? "",
+					]
+						.join(" ")
+						.replace(/\s+/g, " ")
+						.trim(),
 					...(config.javaHome ? { JAVA_HOME: config.javaHome, JRE_HOME: config.javaHome } : {}),
 				},
 				steps,
 				prepare,
+				hotSwap: ctx.hotSwap
+					? await tomcatTargets(deployments, ctx.folder, fs, paths, ctx.platform)
+					: null,
 				ready: /Server startup in/,
 				openUrl: config.openBrowser === false ? null : tomcatUrl(config),
 			};
