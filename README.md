@@ -15,6 +15,7 @@ imzalar ve GitHub Pages'te yayınlar.
 | `git` | Git penceresi: Local Changes ve commit, Shelf, Stash, dal grafiğiyle Log ve commit işlemleri, dallar, Console; farklar belgelerin yerinde sekmede |
 | `mock-server` | Yerel HTTP sunucusu: route'lar (`{id}`, `*`, `**`), sorgu/başlık/gövde koşulları, `{{şablonlar}}`, gecikme, eşleşmeyeni gerçek servise proxy ve cevabını mock olarak kaydetme, istek günlüğü, OpenAPI (JSON) içe aktarma; `.kalem/mocks.json` ekiple paylaşılır. Java 17+ ister |
 | `database` | Veritabanı istemcisi: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite ya da herhangi bir JDBC sürücüsü (Maven'dan ya da kendi Nexus'unuzdan indirilir); şema ağacı, belgelerin yerinde SQL konsolu, sıralanabilir sonuçlar, CSV/TSV/JSON/Markdown/INSERT kopyalama, transaction'lar, geçmiş, production için salt okunur bağlantı. Java 17+ ister |
+| `dev-tools` | Geliştirici araçları, yalnız bu bilgisayarda: JWT çözme ve imza doğrulama (HS/RS/PS/ES/EdDSA), Base64/Base64URL, JSON ↔ XML dönüşümü ve biçimlendirme, zaman damgası (s/ms/µs/ns, ISO, saat dilimleri), UUID v4/v7 üretme ve inceleme; hepsi asistanın da aracı |
 | `sonarqube` | SonarQube (Server ya da Cloud): durum çubuğunda kalite kapısı, ölçümler (bütün kod ve yeni kod), dosyalara göre sorunlar ve süzgeçler, güvenlik hotspot'ları; bir sorun kodu ve kuralın açıklamasıyla sekmede açılır. Proje `sonar-project.properties`, `pom.xml` ya da `build.gradle`'dan bulunur |
 
 ## Kalem'e eklemek
