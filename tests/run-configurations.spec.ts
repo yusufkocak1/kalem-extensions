@@ -80,7 +80,11 @@ async function writeConfigs(folder: string, configurations: unknown[]): Promise<
 }
 
 const statusItem = (page: Page) =>
-	page.locator('.ext-status-item[data-extension="kalem.run-configurations"]');
+	page.locator('.ext-status-item[data-extension="kalem.run-configurations"]').filter({
+		hasNotText: "Hot swap",
+	});
+const statusItemNamed = (page: Page, text: string) =>
+	page.locator('.ext-status-item[data-extension="kalem.run-configurations"]', { hasText: text });
 
 test("an npm dev server runs after its before-launch step, opens the browser at its address, and stops", async () => {
 	const folder = await tempDir("web");
@@ -544,4 +548,201 @@ test("Tomcat builds its Maven artifact before launch, with Maven's output shown 
 	expect(await (await fetch(`http://localhost:${port}/quickres/`)).text()).toBe("<h1>built</h1>");
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
 	await expect(output).toContainText("Process finished with exit code");
+});
+
+test("the tools at the side act on the open tab, not on the configuration chosen above", async () => {
+	const folder = await tempDir("tabs");
+	const loop = (word: string) => `node -e "setInterval(() => console.log('${word}'), 200)"`;
+	await writeConfigs(folder, [
+		{ name: "First", type: "command", commandLine: loop("first") },
+		{ name: "Second", type: "command", commandLine: loop("second") },
+	]);
+	const { app, page, errors } = await launchWith(folder);
+	const pane = await installRunner(app, page);
+	for (const name of ["First", "Second"]) {
+		await pane.locator("#selected").selectOption(name);
+		await pane.getByRole("button", { name: "Run", exact: true }).click();
+		await expect(pane.locator(".tab").filter({ hasText: name }).locator(".dot")).toHaveAttribute(
+			"data-status",
+			"running",
+		);
+	}
+	await pane.locator("#selected").selectOption("Second");
+	await pane.locator(".tab").filter({ hasText: "First" }).click();
+	await expect(pane.locator(".session-head")).toContainText("First");
+	await pane.getByRole("button", { name: "Stop", exact: true }).click();
+	await expect(pane.locator(".tab").filter({ hasText: "First" }).locator(".dot")).toHaveAttribute(
+		"data-status",
+		"stopped",
+	);
+	await expect(pane.locator(".tab").filter({ hasText: "Second" }).locator(".dot")).toHaveAttribute(
+		"data-status",
+		"running",
+	);
+	await expect(pane.getByRole("button", { name: "Stop", exact: true })).toBeDisabled();
+
+	await pane.getByRole("button", { name: "Stop Second" }).click();
+	await expect(pane.locator(".tab").filter({ hasText: "Second" }).locator(".dot")).toHaveAttribute(
+		"data-status",
+		"stopped",
+	);
+
+	// Docked at the left or right, the pane is narrow: nothing goes past its edge.
+	await page.locator('iframe.ext-pane-frame[title="Run"]').evaluate((frame) => {
+		Object.assign((frame as HTMLElement).style, {
+			position: "fixed",
+			left: "0",
+			top: "0",
+			width: "320px",
+			height: "700px",
+		});
+	});
+	const overflow = () =>
+		pane.locator("body").evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+	await expect.poll(overflow).toBeLessThanOrEqual(0);
+	await expect(pane.getByRole("button", { name: "Edit Configurations…" })).toBeVisible();
+	await pane.getByRole("button", { name: "Edit Configurations…" }).click();
+	await pane.locator("#add").selectOption({ label: "Tomcat Server (local)" });
+	await expect(pane.getByRole("tab", { name: "Server" })).toBeVisible();
+	await expect.poll(overflow).toBeLessThanOrEqual(0);
+	const form = await pane
+		.locator(".form-wrap")
+		.evaluate((node) => node.scrollWidth - node.clientWidth);
+	expect(form).toBeLessThanOrEqual(0);
+	await pane.getByRole("button", { name: "Cancel" }).click();
+	expect(errors).toEqual([]);
+});
+
+test("hot swap reloads a changed class in the running application, without a restart", async () => {
+	test.setTimeout(240_000);
+	const folder = await tempDir("hotswap");
+	const source = (word: string) =>
+		`public class Greeter { public String hello() { return "${word}"; } }\n`;
+	await mkdir(join(folder, "src"), { recursive: true });
+	await writeFile(
+		join(folder, "src", "Main.java"),
+		'public class Main { public static void main(String[] a) throws Exception { Greeter g = new Greeter(); while (true) { System.out.println("says " + g.hello()); Thread.sleep(300); } } }\n',
+	);
+	await writeFile(join(folder, "src", "Greeter.java"), source("first"));
+	const classes = join(folder, "target", "classes");
+	const compile = () =>
+		execFileSync("javac", [
+			"-d",
+			classes,
+			join(folder, "src", "Main.java"),
+			join(folder, "src", "Greeter.java"),
+		]);
+	compile();
+	await writeConfigs(folder, [
+		{
+			name: "Greeter",
+			type: "application",
+			mainClass: "Main",
+			classpath: "target/classes",
+			mavenClasspath: false,
+			hotSwap: true,
+			hotSwapAuto: true,
+		},
+	]);
+	const { app, page, errors } = await launchWith(folder);
+	const pane = await installRunner(app, page);
+	await pane.getByRole("button", { name: "Run", exact: true }).click();
+	const output = pane.locator(".output");
+	await expect(output).toContainText("says first", { timeout: 180_000 });
+	await expect(output).toContainText("Hot swap is on");
+	await expect(pane.locator(".hot-chip")).toContainText("on save", { timeout: 30_000 });
+	await expect(statusItemNamed(page, "⚡ Hot swap")).toBeVisible();
+
+	await writeFile(join(folder, "src", "Greeter.java"), source("second"));
+	compile();
+	await expect(output).toContainText("says second", { timeout: 30_000 });
+	await expect(output).toContainText("changed files are reloaded");
+	await expect(pane.locator(".tab").filter({ hasText: "Greeter" }).locator(".dot")).toHaveAttribute(
+		"data-status",
+		"running",
+	);
+	await expect(output).not.toContainText("Process finished");
+
+	await pane.getByRole("button", { name: "Stop", exact: true }).click();
+	await expect(output).toContainText("Process finished with exit code");
+	expect(errors).toEqual([]);
+});
+
+test("Tomcat hot swaps a saved servlet and web file into its exploded artifact, without a restart", async () => {
+	test.skip(
+		TOMCAT === "" || !existsSync(join(TOMCAT, "bin", "catalina.sh")) || !hasMaven(),
+		"KALEM_TEST_TOMCAT is not set, or there is no mvn.",
+	);
+	test.setTimeout(300_000);
+	const folder = await tempDir("tomcat-hotswap");
+	const java = join(folder, "src", "main", "java", "acme");
+	const web = join(folder, "src", "main", "webapp");
+	await mkdir(java, { recursive: true });
+	await mkdir(join(web, "WEB-INF"), { recursive: true });
+	await writeFile(
+		join(folder, "pom.xml"),
+		`<project><modelVersion>4.0.0</modelVersion><groupId>acme</groupId><artifactId>hello</artifactId><version>1.0</version><packaging>war</packaging>
+<properties><maven.compiler.release>17</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+<dependencies><dependency><groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><version>6.0.0</version><scope>provided</scope></dependency></dependencies>
+<build><finalName>hello</finalName></build></project>`,
+	);
+	const servlet = (word: string) =>
+		`package acme;
+public class Hello extends jakarta.servlet.http.HttpServlet {
+	@Override
+	protected void doGet(jakarta.servlet.http.HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
+		response.getWriter().print("${word}");
+	}
+}
+`;
+	await writeFile(join(java, "Hello.java"), servlet("first"));
+	await writeFile(join(web, "index.html"), "<h1>first</h1>");
+	await writeFile(
+		join(web, "WEB-INF", "web.xml"),
+		'<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="6.0"><servlet><servlet-name>hello</servlet-name><servlet-class>acme.Hello</servlet-class></servlet><servlet-mapping><servlet-name>hello</servlet-name><url-pattern>/hello</url-pattern></servlet-mapping></web-app>',
+	);
+	const port = await freePort();
+	await writeConfigs(folder, [
+		{
+			name: "Tomcat",
+			type: "tomcat",
+			tomcatHome: TOMCAT,
+			httpPort: port,
+			openBrowser: false,
+			buildArtifacts: true,
+			hotSwap: true,
+			hotSwapAuto: true,
+			deployments: [
+				{
+					artifact: "target/hello",
+					id: "hello:war exploded",
+					kind: "exploded",
+					module: "",
+					build: "maven",
+					context: "/hello",
+				},
+			],
+		},
+	]);
+	const { app, page, errors } = await launchWith(folder);
+	const pane = await installRunner(app, page);
+	await pane.getByRole("button", { name: "Run", exact: true }).click();
+	const output = pane.locator(".output");
+	await expect(output).toContainText("Server startup in", { timeout: 200_000 });
+	await expect(output).toContainText("Hot swap is on");
+	const get = async (path: string) =>
+		(await fetch(`http://localhost:${port}/hello/${path}`)).text();
+	expect(await get("hello")).toBe("first");
+	await expect(pane.locator(".hot-chip")).toContainText("on save", { timeout: 30_000 });
+
+	await writeFile(join(java, "Hello.java"), servlet("second"));
+	await writeFile(join(web, "index.html"), "<h1>second</h1>");
+	await expect(output).toContainText("changed files are reloaded", { timeout: 120_000 });
+	await expect.poll(() => get("hello"), { timeout: 30_000 }).toBe("second");
+	expect(await get("")).toBe("<h1>second</h1>");
+	await expect(output).not.toContainText("Process finished");
+
+	await pane.getByRole("button", { name: "Stop", exact: true }).click();
+	await expect(output).toContainText("Process finished with exit code");
+	expect(errors).toEqual([]);
 });

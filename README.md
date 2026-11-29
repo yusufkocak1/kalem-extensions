@@ -7,7 +7,7 @@ imzalar ve GitHub Pages'te yayınlar.
 | Eklenti | Ne yapar |
 |---|---|
 | `graylog` | Graylog 5/6/7'de arama, asistana log araçları |
-| `run-configurations` | IntelliJ benzeri çalıştırma ayarları: Tomcat (artifact'leri kendisi bulur), Maven, npm (Vue/React)… |
+| `run-configurations` | IntelliJ benzeri çalıştırma ayarları: Tomcat (artifact'leri kendisi bulur), Maven, npm (Vue/React)…; JRebel gibi hot swap (kaydedince derleyip yeniden başlatmadan yükler) |
 | `rest-client` | Postman benzeri REST istemcisi; tarayıcıdan cURL/fetch/HAR, Postman koleksiyonu içe aktarma |
 | `soap-client` | SoapUI benzeri SOAP istemcisi (WSDL'den örnek zarflar); cURL, zarf ve WSDL dosyası içe aktarma; SoapUI gibi test suite'leri (test case, adımlar, assertion'lar, property transfer) ve SoapUI proje XML'i içe aktarma |
 | `jenkins` | Jenkins ve içinde QuickPipeline: ortam ağacı, hızlı aksiyonlar, build takibi |

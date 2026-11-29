@@ -138,6 +138,55 @@ const TR = {
 	"All of them are deployed already.": "Hepsi zaten dağıtımda.",
 	"not built yet": "henüz derlenmedi",
 	Refresh: "Yenile",
+	"Hot swap": "Hot swap",
+	"Hot Swap": "Hot Swap",
+	Stopped: "Durduruldu",
+	"Stop {0}": "{0} durdur",
+	"Close {0}": "{0} kapat",
+	"Run {0}": "{0} çalıştır",
+	"Rerun {0}": "{0} yeniden çalıştır",
+	"Rerun {0} (Ctrl+F5)": "{0} yeniden çalıştır (Ctrl+F5)",
+	"Stop {0} (Ctrl+F2)": "{0} durdur (Ctrl+F2)",
+	"Open in the browser": "Tarayıcıda aç",
+	"Open {0}": "{0} aç",
+	"Scroll to the end": "Sona kaydır",
+	"The open tab": "Açık sekme",
+	"Hot swap: compile the changes of {0} and reload them without a restart (Ctrl+F10)":
+		"Hot swap: {0} değişikliklerini derle ve yeniden başlatmadan yükle (Ctrl+F10)",
+	"Compile the changes of {0} and reload them without a restart":
+		"{0} değişikliklerini derle ve yeniden başlatmadan yükle",
+	"Hot swap: every change": "Hot swap: tüm değişiklikler",
+	"Hot swap: method bodies": "Hot swap: yalnız metot gövdeleri",
+	"on save": "kaydedince",
+	"Reloading…": "Yükleniyor…",
+	"JetBrains Runtime: changed, new and renamed methods and fields are reloaded.":
+		"JetBrains Runtime: değişen, yeni ve adı değişen metotlar ve alanlar yüklenir.",
+	"This JVM reloads method bodies only. Choose JetBrains Runtime as the JRE for every change.":
+		"Bu JVM yalnız metot gövdelerini yükler. Tüm değişiklikler için JRE olarak JetBrains Runtime seçin.",
+	"Hot swap: reload code changes without a restart (like JRebel)":
+		"Hot swap: kod değişikliklerini yeniden başlatmadan yükle (JRebel gibi)",
+	"Reload as soon as a source file is saved": "Bir kaynak dosya kaydedilince hemen yükle",
+	"Methods and fields can be added or renamed when the JRE is JetBrains Runtime (IntelliJ IDEA's own); any other JVM reloads method bodies only.":
+		"JRE, JetBrains Runtime (IntelliJ IDEA'nın kendi JRE'si) olduğunda metot ve alan eklenebilir, adı değiştirilebilir; diğer JVM'ler yalnız metot gövdelerini yükler.",
+	"Hot swap: downloading HotswapAgent {0} (Maven)":
+		"Hot swap: HotswapAgent {0} indiriliyor (Maven)",
+	"HotswapAgent could not be downloaded. Put {0} (from Maven Central or github.com/HotswapProjects/HotswapAgent) in {1} and run again.":
+		"HotswapAgent indirilemedi. {0} dosyasını (Maven Central'dan ya da github.com/HotswapProjects/HotswapAgent adresinden) {1} klasörüne koyup yeniden çalıştırın.",
+	"Hot swap cannot follow the saved files (it needs a JDK 11 or newer): use Hot swap (Ctrl+F10) after a change.":
+		"Hot swap kaydedilen dosyaları izleyemiyor (JDK 11 veya üstü gerekir): değişiklikten sonra Hot swap'i (Ctrl+F10) kullanın.",
+	"Nothing to hot swap in {0}.": "{0} içinde hot swap yapılacak bir şey yok.",
+	"Hot swap: compiling the changes…": "Hot swap: değişiklikler derleniyor…",
+	"Compilation failed: nothing was reloaded.": "Derleme başarısız: hiçbir şey yüklenmedi.",
+	"No changes to reload.": "Yüklenecek değişiklik yok.",
+	"{0} changed files are reloaded ({1} s).": "Değişen {0} dosya yüklendi ({1} sn).",
+	"Hot swap is on (JetBrains Runtime): changed, new and renamed methods and fields are reloaded without a restart.":
+		"Hot swap açık (JetBrains Runtime): değişen, yeni ve adı değişen metotlar ve alanlar yeniden başlatmadan yüklenir.",
+	"Hot swap is on for method bodies only: this JVM cannot reload new or renamed methods. Choose JetBrains Runtime as the JRE (IntelliJ IDEA's jbr folder) for every change.":
+		"Hot swap yalnız metot gövdeleri için açık: bu JVM yeni ya da adı değişen metotları yükleyemez. Tüm değişiklikler için JRE olarak JetBrains Runtime'ı (IntelliJ IDEA'nın jbr klasörü) seçin.",
+	"{0} is not hot swapped: only a Maven module's “war exploded” artifact is.":
+		"{0} için hot swap yapılmaz: yalnız bir Maven modülünün “war exploded” artifact'i güncellenir.",
+	"No running configuration has hot swap on.": "Hot swap'i açık çalışan bir konfigürasyon yok.",
+	"Compilation failed": "Derleme başarısız",
 	OK: "Tamam",
 };
 

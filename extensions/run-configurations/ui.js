@@ -18,13 +18,19 @@ const TYPE_MARKS = {
 
 const view = {
 	selected: $("selected"),
+	mark: $("selected-mark"),
 	run: $("run"),
-	stop: $("stop"),
 	edit: $("edit"),
+	rerun: $("rerun"),
+	stop: $("stop"),
+	hotswap: $("hotswap"),
+	open: $("open"),
+	follow: $("follow"),
 	clear: $("clear"),
 	message: $("message"),
 	console: $("console"),
 	tabs: $("tabs"),
+	head: $("head"),
 	output: $("output"),
 	editor: $("editor"),
 	add: $("add"),
@@ -140,52 +146,209 @@ function showOutput() {
 	view.output.scrollTop = view.output.scrollHeight;
 }
 
+const sessionOf = (id) => state.sessions.find((each) => each.id === id);
+let follow = true;
+
+function statusText(session) {
+	if (session.status === "running") return t("Running");
+	if (session.status === "stopped") return t("Stopped");
+	return t("{0}, exit code {1}", t(session.status), session.code);
+}
+
+function elapsed(ms) {
+	const seconds = Math.max(0, Math.floor(ms / 1000));
+	if (seconds < 60) return `${seconds} s`;
+	if (seconds < 3600) return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+	return `${Math.floor(seconds / 3600)} h ${Math.floor(seconds / 60) % 60} min`;
+}
+
 async function choose(id) {
 	current = id;
 	if (id !== null && !outputs.has(id)) outputs.set(id, (await kalem.call("output", id)) ?? []);
+	follow = true;
 	renderTabs();
+	renderSession();
 	showOutput();
-	renderButtons();
 }
+
+const stopSession = (id) => void attempt(() => kalem.call("stop", id));
 
 function renderTabs() {
 	view.tabs.replaceChildren(
-		...state.sessions.map((session) =>
-			el(
-				"button",
+		...state.sessions.map((session) => {
+			const running = session.status === "running";
+			return el(
+				"div",
 				{
 					class: "tab",
-					type: "button",
 					role: "tab",
+					tabindex: "0",
 					"aria-selected": String(session.id === current),
 					"data-session": session.id,
-					title:
-						session.status === "running"
-							? t("Running")
-							: t("{0}, exit code {1}", t(session.status), session.code),
+					"data-child": session.parent !== null,
+					title: statusText(session),
 					onclick: () => void choose(session.id),
+					onkeydown: (event) => {
+						if (event.key === "Enter" || event.key === " ") void choose(session.id);
+					},
 				},
 				[
 					el("span", { class: "dot", "data-status": session.status }),
-					el("span", { text: session.name }),
-					...(session.status === "running"
-						? []
-						: [
-								el("span", {
-									class: "close",
-									role: "button",
+					el("span", { class: "tab-name", text: session.name }),
+					...(session.hotSwap
+						? [
+								el("span", { class: "tab-hot", title: t("Hot swap"), "aria-hidden": "true" }, [
+									icon("bolt"),
+								]),
+							]
+						: []),
+					running
+						? el(
+								"button",
+								{
+									type: "button",
+									class: "tab-action stop",
+									title: t("Stop {0}", session.name),
+									"aria-label": t("Stop {0}", session.name),
+									onclick: (event) => {
+										event.stopPropagation();
+										stopSession(session.id);
+									},
+								},
+								[icon("stop")],
+							)
+						: el(
+								"button",
+								{
+									type: "button",
+									class: "tab-action close",
 									title: t("Close"),
-									text: "×",
+									"aria-label": t("Close {0}", session.name),
 									onclick: (event) => {
 										event.stopPropagation();
 										void forget(session.id);
 									},
-								}),
-							]),
+								},
+								[icon("close")],
+							),
 				],
-			),
-		),
+			);
+		}),
 	);
+}
+
+/** The tools at the side act on the open tab, never on the configuration chosen above. */
+function renderTools() {
+	const session = sessionOf(current);
+	const running = session?.status === "running";
+	const hot = session?.hotSwap ?? null;
+	view.rerun.disabled =
+		session === undefined || !state.configurations.some((each) => each.name === session.name);
+	view.rerun.title = session ? t("Rerun {0} (Ctrl+F5)", session.name) : t("Rerun");
+	view.stop.disabled = !running;
+	view.stop.title = running ? t("Stop {0} (Ctrl+F2)", session.name) : t("Stop");
+	view.hotswap.hidden = hot === null;
+	view.hotswap.disabled = !running || hot === null || hot.busy || !hot.available;
+	view.hotswap.classList.toggle("busy", hot?.busy === true);
+	view.hotswap.title = session
+		? t(
+				"Hot swap: compile the changes of {0} and reload them without a restart (Ctrl+F10)",
+				session.name,
+			)
+		: t("Hot swap");
+	view.open.disabled = !session?.url;
+	view.open.title = session?.url ? t("Open {0}", session.url) : t("Open in the browser");
+	view.clear.disabled = session === undefined;
+	view.follow.setAttribute("aria-pressed", String(follow));
+}
+
+function renderHead() {
+	const session = sessionOf(current);
+	view.head.hidden = session === undefined;
+	if (session === undefined) {
+		view.head.replaceChildren();
+		return;
+	}
+	const hot = session.hotSwap;
+	view.head.replaceChildren(
+		el("span", {
+			class: "type-badge",
+			"data-type": session.type,
+			text: TYPE_MARKS[session.type] ?? "?",
+			"aria-hidden": "true",
+		}),
+		el("strong", { class: "head-name", text: session.name }),
+		el("span", { class: "head-status", "data-status": session.status, text: statusText(session) }),
+		el("span", { class: "head-time", "data-started": session.startedAt }),
+		...(session.url
+			? [
+					el("button", {
+						type: "button",
+						class: "head-link",
+						text: session.url,
+						onclick: () => void kalem.call("open", session.url),
+					}),
+				]
+			: []),
+		el("span", { class: "spacer" }),
+		...(hot
+			? [
+					el(
+						"span",
+						{
+							class: "hot-chip",
+							"data-mode": hot.mode,
+							"data-busy": hot.busy,
+							title:
+								hot.mode === "full"
+									? t(
+											"JetBrains Runtime: changed, new and renamed methods and fields are reloaded.",
+										)
+									: t(
+											"This JVM reloads method bodies only. Choose JetBrains Runtime as the JRE for every change.",
+										),
+						},
+						[
+							icon("bolt"),
+							el("span", {
+								text: [
+									hot.busy
+										? t("Reloading…")
+										: hot.mode === "full"
+											? t("Hot swap: every change")
+											: t("Hot swap: method bodies"),
+									hot.auto ? t("on save") : "",
+								]
+									.filter(Boolean)
+									.join(" · "),
+							}),
+						],
+					),
+					...(hot.last
+						? [
+								el("span", {
+									class: `hot-last${hot.last.ok ? "" : " bad"}`,
+									text: `${hot.last.text} ${new Date(hot.last.at).toLocaleTimeString()}`,
+								}),
+							]
+						: []),
+				]
+			: []),
+	);
+	tick();
+}
+
+function tick() {
+	const time = view.head.querySelector(".head-time");
+	const session = sessionOf(current);
+	if (time === null || session === undefined) return;
+	time.textContent = session.status === "running" ? elapsed(Date.now() - session.startedAt) : "";
+}
+setInterval(tick, 1000);
+
+function renderSession() {
+	renderTools();
+	renderHead();
 }
 
 async function forget(id) {
@@ -193,7 +356,10 @@ async function forget(id) {
 	state.sessions = state.sessions.filter((each) => each.id !== id);
 	outputs.delete(id);
 	if (current === id) current = state.sessions.at(-1)?.id ?? null;
+	if (current !== null && !outputs.has(current))
+		outputs.set(current, (await kalem.call("output", current)) ?? []);
 	renderTabs();
+	renderSession();
 	showOutput();
 }
 
@@ -205,8 +371,14 @@ function renderButtons() {
 		icon(busy ? "refresh" : "play"),
 		document.createTextNode(busy ? t("Rerun") : t("Run")),
 	);
-	view.stop.disabled = !busy;
+	view.run.title =
+		name === "" ? "" : `${busy ? t("Rerun {0}", name) : t("Run {0}", name)} (Shift+F10)`;
+	const config = state.configurations.find((each) => each.name === name);
+	view.mark.hidden = config === undefined;
+	view.mark.dataset.type = config?.type ?? "";
+	view.mark.textContent = TYPE_MARKS[config?.type] ?? "";
 	view.edit.disabled = state.folder === null;
+	renderTools();
 }
 
 function renderSelect() {
@@ -236,8 +408,14 @@ async function refresh() {
 	renderSelect();
 	renderTabs();
 	if (current === null && state.sessions.length > 0) await choose(state.sessions.at(-1).id);
-	else showOutput();
+	else {
+		renderSession();
+		showOutput();
+	}
 }
+
+const atEnd = () =>
+	view.output.scrollHeight - view.output.scrollTop - view.output.clientHeight < 40;
 
 kalem.onMessage((message) => {
 	if (message.type === "session") {
@@ -245,28 +423,33 @@ kalem.onMessage((message) => {
 		if (at === -1) {
 			state.sessions.push(message.session);
 			outputs.set(message.session.id, []);
-			if (message.session.parent === null || current === null) current = message.session.id;
-			renderTabs();
-			showOutput();
-		} else {
-			state.sessions[at] = message.session;
-			renderTabs();
-		}
+			if (message.session.parent === null || current === null) {
+				current = message.session.id;
+				follow = true;
+				showOutput();
+			}
+		} else state.sessions[at] = message.session;
+		renderTabs();
 		renderButtons();
+		renderHead();
 	} else if (message.type === "output") {
 		const chunks = outputs.get(message.session);
 		if (chunks === undefined) return;
 		chunks.push({ stream: message.stream, text: message.text });
 		if (message.session === current) {
-			const atEnd =
-				view.output.scrollHeight - view.output.scrollTop - view.output.clientHeight < 40;
 			if (view.output.querySelector(".empty")) view.output.replaceChildren();
 			appendText(view.output, message.stream, message.text);
-			if (atEnd) view.output.scrollTop = view.output.scrollHeight;
+			if (follow) view.output.scrollTop = view.output.scrollHeight;
 		}
 	} else if (message.type === "edit") {
 		void openEditor();
 	}
+});
+
+view.output.addEventListener("scroll", () => {
+	if (follow === atEnd()) return;
+	follow = atEnd();
+	renderTools();
 });
 
 view.selected.addEventListener("change", () => {
@@ -274,21 +457,61 @@ view.selected.addEventListener("change", () => {
 	void kalem.call("select", view.selected.value);
 	renderButtons();
 });
-view.run.addEventListener(
-	"click",
-	() => void attempt(() => kalem.call("run", view.selected.value)),
-);
-view.stop.addEventListener("click", () => {
-	const session = state.sessions.find(
-		(each) => each.name === view.selected.value && each.status === "running",
-	);
-	if (session !== undefined) void attempt(() => kalem.call("stop", session.id));
+
+const runSelected = () => {
+	if (view.selected.value !== "") void attempt(() => kalem.call("run", view.selected.value));
+};
+const rerunCurrent = () => {
+	const session = sessionOf(current);
+	if (session !== undefined && !view.rerun.disabled)
+		void attempt(() => kalem.call("run", session.name));
+};
+const stopCurrent = () => {
+	const session = sessionOf(current);
+	if (session?.status === "running") stopSession(session.id);
+};
+const hotSwapCurrent = () => {
+	const session = sessionOf(current);
+	if (session?.hotSwap && !view.hotswap.disabled)
+		void attempt(() => kalem.call("hotswap", session.id));
+};
+
+view.run.addEventListener("click", runSelected);
+view.rerun.addEventListener("click", rerunCurrent);
+view.stop.addEventListener("click", stopCurrent);
+view.hotswap.addEventListener("click", hotSwapCurrent);
+view.open.addEventListener("click", () => {
+	const url = sessionOf(current)?.url;
+	if (url) void attempt(() => kalem.call("open", url));
+});
+view.follow.addEventListener("click", () => {
+	follow = true;
+	view.output.scrollTop = view.output.scrollHeight;
+	renderTools();
 });
 view.clear.addEventListener("click", () => {
 	if (current !== null) outputs.set(current, []);
 	showOutput();
 });
 view.edit.addEventListener("click", () => void openEditor());
+
+document.addEventListener("keydown", (event) => {
+	if (draft !== null) return;
+	const ctrl = event.ctrlKey || event.metaKey;
+	const action =
+		event.key === "F10" && event.shiftKey
+			? runSelected
+			: event.key === "F10" && ctrl
+				? hotSwapCurrent
+				: event.key === "F2" && ctrl
+					? stopCurrent
+					: event.key === "F5" && ctrl
+						? rerunCurrent
+						: null;
+	if (action === null) return;
+	event.preventDefault();
+	action();
+});
 
 // --- The configurations' editor --------------------------------------------------------
 
@@ -325,7 +548,6 @@ async function openEditor() {
 	view.problems.textContent = "";
 	view.console.hidden = true;
 	view.editor.hidden = false;
-	view.clear.hidden = true;
 	renderList();
 	renderForm();
 }
@@ -334,7 +556,6 @@ function closeEditor() {
 	draft = null;
 	view.editor.hidden = true;
 	view.console.hidden = false;
-	view.clear.hidden = false;
 }
 
 function renderList() {
@@ -412,6 +633,8 @@ function renderForm() {
 					el("span"),
 					el("label", { class: "field" }, [control, el("span", { text: t(spec.label) })]),
 				);
+				if (spec.hint)
+					view.form.append(el("span"), el("small", { class: "hint", text: t(spec.hint) }));
 				continue;
 			}
 			if (spec.kind === "textarea" || spec.kind === "env") {
@@ -699,6 +922,7 @@ function renderTomcat(config, set, input) {
 				el("div", { class: "ij-combo" }, [jre, browse(jre, "javaHome", true, t("JRE"))]),
 				jreId,
 			),
+			hotSwapGroup(config, set, input),
 			ijGroup(t("Tomcat Server Settings"), [
 				el("div", { class: "ij-ports" }, [
 					ijRow(t("HTTP port:"), http, httpId),
@@ -902,6 +1126,36 @@ function renderTomcat(config, set, input) {
 			ijRow(t("Environment variables:"), env, envId),
 		);
 	}
+}
+
+/** Hot swap, as IntelliJ IDEA's "On 'Update' action" with JRebel's reach. */
+function hotSwapGroup(config, set, input) {
+	const [onId, on] = input("hotSwap", { type: "checkbox" });
+	on.checked = config.hotSwap === true;
+	const [autoId, auto] = input("hotSwapAuto", { type: "checkbox" });
+	auto.checked = config.hotSwapAuto !== false;
+	auto.disabled = !on.checked;
+	on.addEventListener("change", () => {
+		set("hotSwap", on.checked);
+		auto.disabled = !on.checked;
+	});
+	auto.addEventListener("change", () => set("hotSwapAuto", auto.checked));
+	return ijGroup(t("Hot swap"), [
+		el("label", { class: "ij-check", for: onId }, [
+			on,
+			el("span", { text: t("Hot swap: reload code changes without a restart (like JRebel)") }),
+		]),
+		el("label", { class: "ij-check ij-indent", for: autoId }, [
+			auto,
+			el("span", { text: t("Reload as soon as a source file is saved") }),
+		]),
+		el("small", {
+			class: "hint ij-indent",
+			text: t(
+				"Methods and fields can be added or renamed when the JRE is JetBrains Runtime (IntelliJ IDEA's own); any other JVM reloads method bodies only.",
+			),
+		}),
+	]);
 }
 
 const artifactDialog = el("dialog", { class: "ij-dialog" });
@@ -1119,15 +1373,32 @@ window.addEventListener("focus", () => {
 
 for (const [id, text, mark] of [
 	["run", "Run", "play"],
-	["stop", "Stop", "stop"],
 	["edit", "Edit Configurations…", "settings"],
-	["clear", "Clear", "trash"],
 	["copy", "Copy", "copy"],
 	["remove", "Remove", "trash"],
 	["cancel", "Cancel", null],
 	["save", "Save", "check"],
 ]) {
-	$(id).replaceChildren(...(mark === null ? [] : [icon(mark)]), document.createTextNode(t(text)));
+	$(id).replaceChildren(
+		...(mark === null ? [] : [icon(mark)]),
+		el("span", { class: "label", text: t(text) }),
+	);
+}
+$("edit").setAttribute("aria-label", t("Edit Configurations…"));
+$("edit").title = t("Edit Configurations…");
+for (const [id, text, mark] of [
+	["rerun", "Rerun", "refresh"],
+	["stop", "Stop", "stop"],
+	["hotswap", "Hot swap", "bolt"],
+	["open", "Open in the browser", "external"],
+	["follow", "Scroll to the end", "follow"],
+	["clear", "Clear", "trash"],
+]) {
+	$(id).replaceChildren(icon(mark));
+	$(id).setAttribute("aria-label", t(text));
+	$(id).title = t(text);
 }
 $("clear").title = t("Clear the output");
 $("selected").setAttribute("aria-label", t("Configuration"));
+$("tools").setAttribute("aria-label", t("The open tab"));
+renderSession();
