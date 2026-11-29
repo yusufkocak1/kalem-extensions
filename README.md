@@ -9,7 +9,7 @@ imzalar ve GitHub Pages'te yayınlar.
 | `graylog` | Graylog 5/6/7'de arama, asistana log araçları |
 | `run-configurations` | IntelliJ benzeri çalıştırma ayarları: Tomcat (artifact'leri kendisi bulur), Maven, npm (Vue/React)… |
 | `rest-client` | Postman benzeri REST istemcisi; tarayıcıdan cURL/fetch/HAR, Postman koleksiyonu içe aktarma |
-| `soap-client` | SoapUI benzeri SOAP istemcisi (WSDL'den örnek zarflar); cURL, zarf ve WSDL dosyası içe aktarma |
+| `soap-client` | SoapUI benzeri SOAP istemcisi (WSDL'den örnek zarflar); cURL, zarf ve WSDL dosyası içe aktarma; SoapUI gibi test suite'leri (test case, adımlar, assertion'lar, property transfer) ve SoapUI proje XML'i içe aktarma |
 | `jenkins` | Jenkins ve içinde QuickPipeline: ortam ağacı, hızlı aksiyonlar, build takibi |
 | `log-viewer` | Log dosyalarını büyüdükçe izleme, seviye renkleri, arama |
 | `git` | IntelliJ'in Git penceresi gibi: Local Changes ve commit, Shelf, Stash, dal grafiğiyle Log ve commit işlemleri, dallar, Console; farklar belgelerin yerinde sekmede |

@@ -1,6 +1,9 @@
 import { el, formatSize, highlightXml, icon, prettyXml, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
 import { parseSoapImport } from "./import.js";
+import { isSoapUiProject, parseSoapUiProject } from "./soapui.js";
+import { defaultAssertion } from "./testing.js";
+import { createTests } from "./tests-ui.js";
 
 const kalem = window.kalem;
 const t = translator(kalem.language);
@@ -18,6 +21,7 @@ let sending = false;
 let extraHeaders = [];
 const auth = { username: "", password: "" };
 let filter = "";
+let view = "services";
 
 const IMPORTED = "kalem:imported";
 const keyOf = (selection) =>
@@ -647,6 +651,7 @@ const FORMATS = {
 	har: "HAR",
 	wsdl: "WSDL",
 	envelope: "SOAP envelope",
+	soapui: "SoapUI",
 };
 
 const importButton = el(
@@ -743,7 +748,9 @@ function openImport() {
 
 	let found = { format: null, calls: [] };
 	function update() {
-		found = parseSoapImport(input.value, { browserHeaders });
+		found = isSoapUiProject(input.value)
+			? { format: "soapui", calls: [], project: parseSoapUiProject(input.value) }
+			: parseSoapImport(input.value, { browserHeaders });
 		failure.hidden = true;
 		const count = found.calls.length;
 		openButton.hidden = found.format !== "wsdl" && count === 0;
@@ -767,6 +774,72 @@ function openImport() {
 						"In the browser's DevTools, Network tab: right-click the call › Copy › Copy as cURL, then paste it here. A WSDL's text or a bare envelope works too.",
 					),
 				}),
+			);
+			return;
+		}
+		if (found.format === "soapui") {
+			const { project } = found;
+			openButton.hidden = project.error !== undefined;
+			openButton.replaceChildren(document.createTextNode(t("Import the project")));
+			if (project.error !== undefined) {
+				preview.replaceChildren(
+					el("div", { class: "k-notice warn" }, [
+						icon("alert"),
+						el("span", { text: t(project.error) }),
+					]),
+				);
+				return;
+			}
+			const cases = project.suites.reduce((n, suite) => n + suite.cases.length, 0);
+			const steps = project.suites.reduce(
+				(n, suite) => n + suite.cases.reduce((m, testCase) => m + testCase.steps.length, 0),
+				0,
+			);
+			preview.replaceChildren(
+				el("div", { class: "soap-import-found" }, [
+					el("span", { class: "k-badge ok", text: "SoapUI" }),
+					el("span", {
+						class: "k-muted k-small soap-import-counts",
+						text: t("{suites} test suites, {cases} test cases, {steps} steps, {calls} requests")
+							.replace("{suites}", String(project.suites.length))
+							.replace("{cases}", String(cases))
+							.replace("{steps}", String(steps))
+							.replace("{calls}", String(project.calls.length)),
+					}),
+				]),
+				el(
+					"ul",
+					{ class: "k-list soap-import-list" },
+					project.suites.flatMap((suite) =>
+						suite.cases.map((testCase) =>
+							el("li", { class: "k-list-item", title: suite.name }, [
+								el("span", { class: "soap-case-icon" }, [icon("check")]),
+								el("span", { class: "k-name", text: `${suite.name} › ${testCase.name}` }),
+								el("span", {
+									class: "k-muted k-small soap-import-meta",
+									text: `${testCase.steps.length} ${t("steps")}`,
+								}),
+							]),
+						),
+					),
+				),
+				...(project.skipped.length === 0
+					? []
+					: [
+							el("div", { class: "k-notice warn soap-import-skipped" }, [
+								icon("alert"),
+								el("div", {}, [
+									el("strong", {
+										text: t("Not imported (Kalem has no such step or assertion):"),
+									}),
+									el(
+										"ul",
+										{},
+										project.skipped.map((each) => el("li", { class: "k-small", text: each })),
+									),
+								]),
+							]),
+						]),
 			);
 			return;
 		}
@@ -830,6 +903,17 @@ function openImport() {
 	openButton.addEventListener("click", async () => {
 		openButton.disabled = true;
 		try {
+			if (found.format === "soapui") {
+				const { project } = found;
+				if (project.calls.length > 0) {
+					const { workspace } = await kalem.call("importCalls", { calls: project.calls });
+					show(workspace);
+					recent = await kalem.call("recent");
+				}
+				dialog.close();
+				tests.importSuites(project.suites);
+				return;
+			}
 			if (found.format === "wsdl") {
 				show(await kalem.call("loadText", { text: found.wsdl, name: fileName }));
 				recent = await kalem.call("recent");
@@ -850,7 +934,7 @@ function openImport() {
 			el("span", {
 				class: "k-muted k-small",
 				text: t(
-					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL or an envelope.",
+					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL, an envelope or a SoapUI project.",
 				),
 			}),
 		]),
@@ -882,6 +966,92 @@ function openImport() {
 	input.focus();
 }
 
+// --- Tests ----------------------------------------------------------------------------
+
+const requestStep = (selection, values) => ({
+	type: "request",
+	name: selection.operation.name,
+	wsdl: wsdl?.url ?? "",
+	port: selection.port.name,
+	operation: selection.operation.name,
+	version: values.version,
+	endpoint: values.endpoint,
+	action: selection.operation.action ?? "",
+	envelope: values.envelope,
+	headers: values.headers,
+	username: values.username,
+	password: values.password,
+	assertions: [defaultAssertion("notFault")],
+});
+
+/** The loaded WSDL's operations, each ready to become a test step. */
+function operations() {
+	if (wsdl === null) return [];
+	return wsdl.services.flatMap((service) =>
+		service.ports.flatMap((port) =>
+			port.operations.map((operation) => {
+				const selection = { service, port, operation };
+				return {
+					label: `${port.name} › ${operation.name}`,
+					make: () =>
+						requestStep(selection, {
+							version: port.version,
+							endpoint: port.endpoint,
+							envelope: envelopes[keyOf(selection)] ?? operation.sample,
+							headers: Object.entries(operation.headers ?? {}).map(([key, value]) => ({
+								key,
+								value,
+								on: true,
+							})),
+							username: operation.username ?? "",
+							password: operation.password ?? "",
+						}),
+				};
+			}),
+		),
+	);
+}
+
+const tests = createTests({
+	kalem,
+	t,
+	operations,
+	openImport: () => openImport(),
+	reveal: () => {
+		view = "tests";
+		draw();
+	},
+});
+
+const addToCaseButton = el(
+	"button",
+	{
+		class: "k-button ghost small",
+		onclick: () => {
+			if (chosen === null) return;
+			tests.addToCase(
+				requestStep(chosen, {
+					version: versionSelect.value,
+					endpoint: endpointInput.value,
+					envelope: editor.value,
+					headers: extraHeaders.map((row) => ({ ...row })),
+					username: auth.username,
+					password: auth.password,
+				}),
+				{
+					suiteName: `${wsdl.url === IMPORTED ? t("Imported") : wsdl.name} TestSuite`,
+					caseName: `${chosen.operation.name} TestCase`,
+				},
+			);
+		},
+	},
+	[icon("plus"), document.createTextNode(t("Add to test case"))],
+);
+
+const viewSwitch = el("div", { class: "k-segmented soap-view-switch", role: "group" });
+const servicesSide = el("div", { class: "soap-side-part" });
+const testsSide = el("div", { class: "soap-side-part k-scroll" }, [tests.side]);
+
 // --- The page --------------------------------------------------------------------------
 
 const main = el("main", { class: "soap-main" });
@@ -889,6 +1059,7 @@ const workspace = el("div", { class: "soap-workspace" }, [
 	el("div", { class: "k-toolbar soap-toolbar" }, [
 		title,
 		el("span", { class: "k-spacer" }),
+		addToCaseButton,
 		formatButton,
 		resetButton,
 	]),
@@ -911,7 +1082,38 @@ const nothing = el("div", { class: "k-empty" }, [
 	el("p", { text: t("Its request opens here, ready to fill in and send.") }),
 ]);
 
+function drawSwitch() {
+	viewSwitch.replaceChildren(
+		...[
+			["services", t("Services")],
+			["tests", t("Tests")],
+		].map(([id, label]) =>
+			el(
+				"button",
+				{
+					type: "button",
+					"aria-pressed": String(view === id),
+					"data-view": id,
+					onclick: () => {
+						view = id;
+						draw();
+					},
+				},
+				[document.createTextNode(label)],
+			),
+		),
+	);
+	servicesSide.hidden = view !== "services";
+	testsSide.hidden = view !== "tests";
+}
+
 function draw() {
+	drawSwitch();
+	if (view === "tests") {
+		tests.draw();
+		main.replaceChildren(tests.main);
+		return;
+	}
 	drawTree();
 	if (chosen === null) {
 		main.replaceChildren(nothing);
@@ -939,14 +1141,24 @@ function draw() {
 app.append(
 	el("div", { class: "soap-layout" }, [
 		el("aside", { class: "k-sidebar soap-side" }, [
-			el("div", { class: "soap-load" }, [wsdlInput, loadButton, importButton]),
-			sideNotice,
-			el("div", { class: "k-scroll k-grow" }, [tree]),
+			el("div", { class: "soap-view-bar" }, [viewSwitch]),
+			servicesSide,
+			testsSide,
 		]),
 		main,
 	]),
 	dialog,
+	tests.dialog,
+);
+servicesSide.append(
+	el("div", { class: "soap-load" }, [wsdlInput, loadButton, importButton]),
+	sideNotice,
+	el("div", { class: "k-scroll k-grow" }, [tree]),
 );
 
-[recent, envelopes] = await Promise.all([kalem.call("recent"), kalem.call("envelopes")]);
+[recent, envelopes] = await Promise.all([
+	kalem.call("recent"),
+	kalem.call("envelopes"),
+	tests.load(),
+]);
 draw();

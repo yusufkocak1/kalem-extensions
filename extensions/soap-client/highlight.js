@@ -153,6 +153,9 @@ const PATHS = {
 	upload: "M12 16V4M6 10l6-6 6 6M4 20h16",
 	download: "M12 4v12M6 10l6 6 6-6M4 20h16",
 	file: "M6 3h8l4 4v14H6zM14 3v4h4",
+	chevron: "M9 6l6 6-6 6",
+	up: "M6 15l6-6 6 6",
+	down: "M6 9l6 6 6-6",
 };
 
 export function icon(name) {
