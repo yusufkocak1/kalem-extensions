@@ -324,7 +324,7 @@ async function multiModuleProject(): Promise<string> {
 	return folder;
 }
 
-test("a Tomcat configuration finds the folder's WAR artifacts as IntelliJ does, and deploys those picked", async () => {
+test("a Tomcat configuration finds the folder's WAR artifacts, and deploys those picked", async () => {
 	const folder = await multiModuleProject();
 	const { app, page, errors } = await launchWith(folder);
 	const pane = await installRunner(app, page);

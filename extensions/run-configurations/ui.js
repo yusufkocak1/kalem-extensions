@@ -1143,7 +1143,7 @@ function hotSwapGroup(config, set, input) {
 	return ijGroup(t("Hot swap"), [
 		el("label", { class: "ij-check", for: onId }, [
 			on,
-			el("span", { text: t("Hot swap: reload code changes without a restart (like JRebel)") }),
+			el("span", { text: t("Hot swap: reload code changes without a restart") }),
 		]),
 		el("label", { class: "ij-check ij-indent", for: autoId }, [
 			auto,
