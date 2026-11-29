@@ -13,6 +13,9 @@ imzalar ve GitHub Pages'te yayınlar.
 | `jenkins` | Jenkins ve içinde QuickPipeline: ortam ağacı, hızlı aksiyonlar, build takibi |
 | `log-viewer` | Log dosyalarını büyüdükçe izleme, seviye renkleri, arama |
 | `git` | IntelliJ'in Git penceresi gibi: Local Changes ve commit, Shelf, Stash, dal grafiğiyle Log ve commit işlemleri, dallar, Console; farklar belgelerin yerinde sekmede |
+| `mock-server` | WireMock/Mockoon benzeri yerel HTTP sunucusu: route'lar (`{id}`, `*`, `**`), sorgu/başlık/gövde koşulları, `{{şablonlar}}`, gecikme, eşleşmeyeni gerçek servise proxy ve cevabını mock olarak kaydetme, istek günlüğü, OpenAPI (JSON) içe aktarma; `.kalem/mocks.json` ekiple paylaşılır. Java 17+ ister |
+| `database` | IntelliJ/DBeaver benzeri veritabanı istemcisi: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite ya da herhangi bir JDBC sürücüsü (Maven'dan ya da kendi Nexus'unuzdan indirilir); şema ağacı, belgelerin yerinde SQL konsolu, sıralanabilir sonuçlar, CSV/TSV/JSON/Markdown/INSERT kopyalama, transaction'lar, geçmiş, production için salt okunur bağlantı. Java 17+ ister |
+| `sonarqube` | SonarQube (Server ya da Cloud): durum çubuğunda kalite kapısı, ölçümler (bütün kod ve yeni kod), dosyalara göre sorunlar ve süzgeçler, güvenlik hotspot'ları; bir sorun kodu ve kuralın açıklamasıyla sekmede açılır. Proje `sonar-project.properties`, `pom.xml` ya da `build.gradle`'dan bulunur |
 
 ## Kalem'e eklemek
 
@@ -40,6 +43,9 @@ npx playwright test tests/jenkins   # biri
 
 Linux'ta ekransız ortamda `xvfb-run -a npx playwright test`. Tomcat testi
 yalnızca `KALEM_TEST_TOMCAT` bir Tomcat klasörünü gösterdiğinde çalışır.
+Mock Server ve Database testleri PATH'te Java 17+ (`java`, `javac`, `jar`)
+ister; Database testi `tests/fake-jdbc` altındaki sahte sürücüyü derleyip
+yerel bir sahte Maven deposundan indirtir, internete çıkmaz.
 
 Eklenti API'si (`window.kalem`, izinler, panel kiti) Kalem'in belgelerinde:
 `kalem` reposunda `apps/desktop/extension-samples/README.md`. En küçük

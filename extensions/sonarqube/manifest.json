@@ -1,0 +1,45 @@
+{
+  "id": "kalem.sonarqube",
+  "name": "SonarQube",
+  "version": "1.0.0",
+  "description": "SonarQube (Server or Cloud) beside your code: the quality gate in the status bar, with its failing conditions; bugs, vulnerabilities, code smells, coverage and duplications, overall and on new code; the open issues by file, filtered by severity, type and new code; the security hotspots to review. An issue opens as a tab with its code (from the folder, or as analysed) and its rule's explanation of why it matters and how to fix it. The project is found in sonar-project.properties, pom.xml or build.gradle, branches too. The assistant can read the gate, the issues and the rules, and fix them in the code.",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": { "kalem": ">=3.41.0" },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "httpFromSettings": ["url"],
+    "files": true,
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [{ "id": "sonar", "title": "SonarQube", "dock": "bottom" }],
+    "editors": [{ "id": "detail", "title": "Issue" }],
+    "commands": [
+      { "id": "open", "title": "Open SonarQube" },
+      { "id": "refresh", "title": "Refresh the Quality Gate" }
+    ],
+    "settings": [
+      {
+        "key": "url",
+        "type": "string",
+        "title": "SonarQube address",
+        "description": "e.g. https://sonar.example.com, or https://sonarcloud.io"
+      },
+      {
+        "key": "refreshMinutes",
+        "type": "number",
+        "title": "Check the quality gate every (minutes)",
+        "default": 5
+      }
+    ],
+    "secrets": [
+      {
+        "key": "token",
+        "title": "Token",
+        "description": "SonarQube › My Account › Security › Generate Tokens (a user token). Stored encrypted."
+      }
+    ]
+  }
+}

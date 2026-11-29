@@ -1,0 +1,49 @@
+{
+  "id": "kalem.mock-server",
+  "name": "Mock Server",
+  "version": "1.0.0",
+  "description": "A local HTTP server that answers as the real service would, as WireMock and Mockoon do: routes with path parameters ({id}, *, **), conditions on query parameters, headers and body, responses with status, headers, body and a delay, and {{templates}} filled from the request (path, query, headers, JSON body, uuid, now). What no route answers can go to the real service, and its answers can be saved as mocks. Every request is logged with its response. Routes are imported from OpenAPI (JSON) and kept in the folder (.kalem/mocks.json) to share with the team. The assistant can see the requests and add routes. Needs Java 17 or later.",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": {
+    "kalem": ">=3.37.0"
+  },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "process": true,
+    "files": true,
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [
+      {
+        "id": "mocks",
+        "title": "Mocks",
+        "dock": "bottom"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open",
+        "title": "Open Mock Server"
+      },
+      {
+        "id": "startAll",
+        "title": "Start the Mock Servers"
+      },
+      {
+        "id": "stopAll",
+        "title": "Stop the Mock Servers"
+      }
+    ],
+    "settings": [
+      {
+        "key": "java",
+        "type": "string",
+        "title": "Java: the java program or a JDK folder",
+        "default": "java"
+      }
+    ]
+  }
+}
