@@ -1,0 +1,304 @@
+.dt-toolbar {
+	gap: 2px;
+	min-height: 40px;
+	padding-block: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.dt-tab {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	height: 40px;
+	padding: 0 12px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	color: var(--k-muted);
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.dt-tab svg {
+	width: 15px;
+	height: 15px;
+}
+
+.dt-tab:hover {
+	color: var(--k-text);
+}
+
+.dt-tab[aria-selected="true"] {
+	border-bottom-color: var(--k-accent);
+	color: var(--k-text);
+}
+
+.dt-body {
+	flex: 1;
+	min-height: 0;
+	padding: 12px 14px 16px;
+}
+
+.dt-tool {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.dt-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	align-items: start;
+	gap: 14px;
+}
+
+.dt-input,
+.dt-output {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+}
+
+.dt-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.dt-panel-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 26px;
+}
+
+.dt-area {
+	min-height: 120px;
+	height: 180px;
+	padding: 10px;
+	resize: vertical;
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+
+.dt-token {
+	height: 150px;
+	word-break: break-all;
+}
+
+.dt-key {
+	height: 70px;
+	min-height: 48px;
+}
+
+.dt-uuids {
+	height: 200px;
+}
+
+.dt-code {
+	max-height: 420px;
+	margin: 0;
+	border: 1px solid var(--k-soft-line);
+	border-radius: var(--k-radius);
+	background: var(--k-field);
+}
+
+.dt-options {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.dt-segmented button {
+	white-space: nowrap;
+}
+
+.dt-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12.5px;
+	white-space: nowrap;
+}
+
+.dt-hint {
+	margin: -4px 0 0;
+}
+
+.dt-hint:empty {
+	display: none;
+}
+
+.dt-indent {
+	width: auto;
+	height: 28px;
+	font-size: 12px;
+}
+
+.dt-root {
+	width: 200px;
+	height: 28px;
+}
+
+.dt-error {
+	white-space: pre-wrap;
+}
+
+.dt-copy svg {
+	width: 14px;
+	height: 14px;
+}
+
+.dt-copy.done {
+	color: var(--k-ok);
+}
+
+.dt-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.dt-parts {
+	padding: 8px 10px;
+	border-radius: var(--k-radius);
+	background: var(--k-field);
+	font-size: 11.5px;
+	line-height: 1.5;
+	word-break: break-all;
+}
+
+.dt-part-header {
+	color: #d4380d;
+}
+
+.dt-part-payload {
+	color: #8a3ffc;
+}
+
+.dt-part-signature {
+	color: #0b63c4;
+}
+
+[data-theme="dark"] .dt-part-header {
+	color: #ff9c6e;
+}
+
+[data-theme="dark"] .dt-part-payload {
+	color: #c4a1ff;
+}
+
+[data-theme="dark"] .dt-part-signature {
+	color: #79b8ff;
+}
+
+.dt-verdict:empty {
+	display: none;
+}
+
+.dt-signature {
+	white-space: normal;
+}
+
+.dt-kv th {
+	width: 1%;
+	color: var(--k-muted);
+	font-family: var(--k-mono);
+	font-size: 12px;
+	font-weight: 500;
+	letter-spacing: 0;
+	text-transform: none;
+	white-space: nowrap;
+	position: static;
+	background: transparent;
+	border-bottom: 1px solid var(--k-soft-line);
+}
+
+.dt-kv td {
+	font-size: 12.5px;
+	vertical-align: middle;
+	overflow-wrap: anywhere;
+}
+
+.dt-extra {
+	display: block;
+	font-family: system-ui, sans-serif;
+	font-size: 11.5px;
+}
+
+.dt-copy-cell {
+	width: 1%;
+	padding: 2px 4px !important;
+}
+
+.dt-now {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 20px;
+	padding: 10px 14px;
+}
+
+.dt-now-values {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+}
+
+.dt-now-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.dt-now-item strong {
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+.dt-time-input {
+	flex: 1;
+	min-width: 260px;
+}
+
+.dt-zone {
+	width: auto;
+	max-width: 260px;
+}
+
+.dt-read-as {
+	margin: 0;
+}
+
+.dt-count {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.dt-count .k-input {
+	width: 90px;
+	height: 28px;
+}
+
+.dt-inspected {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+@media (max-width: 760px) {
+	.dt-split {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.dt-tab span {
+		display: none;
+	}
+}
