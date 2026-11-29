@@ -375,3 +375,328 @@
 	margin-left: auto;
 	white-space: nowrap;
 }
+
+/* Tests */
+.soap-view-bar {
+	flex: none;
+	padding: 8px 10px 0;
+}
+
+.soap-view-switch {
+	display: flex;
+}
+
+.soap-view-switch button {
+	flex: 1;
+}
+
+.soap-side-part {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.soap-side-part[hidden] {
+	display: none;
+}
+
+.soap-tests-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 10px 6px 14px;
+}
+
+.soap-test-tree .k-list-item {
+	gap: 6px;
+	font-size: 12.5px;
+}
+
+.soap-test-row.level-1 {
+	padding-left: 22px;
+}
+
+.soap-test-row.level-2 {
+	padding-left: 44px;
+}
+
+.soap-caret,
+.soap-caret-space {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--k-muted);
+	cursor: pointer;
+}
+
+.soap-caret svg {
+	width: 12px;
+	height: 12px;
+	transition: transform 0.12s;
+}
+
+.soap-caret.open svg {
+	transform: rotate(90deg);
+}
+
+.soap-suite-icon,
+.soap-case-icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--k-ok) 14%, transparent);
+	color: var(--k-ok);
+}
+
+.soap-suite-icon {
+	background: var(--k-accent-soft);
+	color: var(--k-accent);
+}
+
+.soap-suite-icon svg,
+.soap-case-icon svg {
+	width: 13px;
+	height: 13px;
+}
+
+.soap-step-transfer {
+	background: color-mix(in srgb, #8a5cf6 16%, transparent);
+	color: #7c4ddb;
+	font-family: inherit;
+	font-style: normal;
+}
+
+.soap-step-delay {
+	background: color-mix(in srgb, var(--k-warn) 16%, transparent);
+	color: var(--k-warn);
+	font-family: inherit;
+	font-style: normal;
+	font-size: 11px;
+}
+
+.soap-muted {
+	opacity: 0.55;
+}
+
+.soap-test-spinner {
+	width: 10px;
+	height: 10px;
+}
+
+.soap-tests-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.soap-test-name {
+	max-width: 340px;
+	height: 30px;
+	font-weight: 600;
+}
+
+.soap-toolbar-path {
+	white-space: nowrap;
+}
+
+.soap-test-check {
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.soap-run {
+	min-width: 112px;
+}
+
+.soap-test-body {
+	display: grid;
+	align-content: start;
+	gap: 18px;
+	padding: 14px 16px 24px;
+}
+
+.soap-test-section {
+	display: grid;
+	gap: 8px;
+}
+
+.soap-test-section-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.soap-test-section-head .k-select {
+	width: auto;
+	max-width: 260px;
+	height: 28px;
+	font-size: 12px;
+}
+
+.soap-test-summary {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.soap-test-verdict {
+	height: 24px;
+	padding: 0 10px;
+	font-weight: 700;
+}
+
+.soap-test-list {
+	border: 1px solid var(--k-soft-line);
+	border-radius: 10px;
+	padding: 4px;
+}
+
+.soap-step-row {
+	display: grid;
+	grid-template-columns: 18px 20px minmax(120px, 1fr) minmax(0, 1.4fr) 64px 12px auto;
+	align-items: center;
+}
+
+.soap-step-index {
+	font-size: 11px;
+	text-align: right;
+}
+
+.soap-step-name {
+	display: grid;
+	min-width: 0;
+}
+
+.soap-step-message {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.soap-bad {
+	color: var(--k-error);
+}
+
+.soap-step-time {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.soap-step-tools {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.soap-action-field {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 11.5px;
+}
+
+.soap-action-field .k-input {
+	height: 26px;
+	font-size: 11.5px;
+}
+
+.soap-fill {
+	position: absolute;
+	inset: 0;
+}
+
+.soap-asserts {
+	gap: 10px;
+}
+
+.soap-assert-add {
+	display: flex;
+	gap: 6px;
+}
+
+.soap-assert-add .k-select {
+	width: auto;
+	height: 28px;
+	font-size: 12px;
+}
+
+.soap-assert-card {
+	display: grid;
+	gap: 8px;
+	padding: 10px 12px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: 10px;
+	background: var(--k-bg);
+}
+
+.soap-assert-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12.5px;
+}
+
+.soap-assert-tools {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.soap-xpath {
+	min-height: 52px;
+	resize: vertical;
+	font-size: 12px;
+}
+
+.soap-assert-results .k-list-item {
+	cursor: default;
+	font-size: 12.5px;
+}
+
+.soap-assert-results .k-name {
+	white-space: normal;
+}
+
+.soap-pretty-line {
+	padding-bottom: 0;
+}
+
+.soap-transfers {
+	display: grid;
+	gap: 10px;
+}
+
+.soap-transfer-grid {
+	display: grid;
+	grid-template-columns: minmax(140px, 1fr) minmax(200px, 2fr) minmax(140px, 1fr) minmax(120px, 1fr);
+	align-items: start;
+	gap: 10px;
+}
+
+.soap-step-result {
+	align-items: center;
+}
+
+.soap-add-dialog {
+	height: auto;
+	max-height: calc(100vh - 40px);
+	width: min(480px, calc(100vw - 40px));
+}
+
+.soap-add-body {
+	gap: 12px;
+}
+
+.soap-field[hidden] {
+	display: none;
+}

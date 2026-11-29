@@ -1,3 +1,5 @@
+import { translator } from "./i18n.js";
+import { newId, report, runSuite } from "./testing.js";
 import { faultOf, readWsdl } from "./wsdl.js";
 
 const MAX_RECENT = 12;
@@ -200,6 +202,37 @@ export async function activate(kalem) {
 		await kalem.storage.set("envelopes", envelopes);
 		return null;
 	});
+
+	const t = translator(kalem.language);
+	const runs = new Map();
+	async function runTests(suite, only = {}, runId = newId()) {
+		const state = { stopped: false };
+		runs.set(runId, state);
+		try {
+			return await runSuite(suite, {
+				call,
+				only,
+				t,
+				stopped: () => state.stopped,
+				onProgress: (event) => void kalem.ui.post({ type: "test-progress", runId, ...event }),
+			});
+		} finally {
+			runs.delete(runId);
+		}
+	}
+	await kalem.ui.handle("suites", () => read("suites", []));
+	await kalem.ui.handle("saveSuites", async (suites) => {
+		await kalem.storage.set("suites", Array.isArray(suites) ? suites : []);
+		return null;
+	});
+	await kalem.ui.handle("runTests", (input) =>
+		runTests(input?.suite ?? {}, input?.only ?? {}, String(input?.runId ?? newId())),
+	);
+	await kalem.ui.handle("stopTests", (runId) => {
+		const state = runs.get(runId);
+		if (state) state.stopped = true;
+		return null;
+	});
 	await kalem.commands.register("open", () => kalem.ui.showPane("client"));
 
 	const findOperation = (wsdl, name) => {
@@ -286,6 +319,64 @@ export async function activate(kalem) {
 				? `\nSOAP fault ${result.fault.code}: ${result.fault.message}`
 				: "";
 			return `${result.status} ${result.statusText} in ${result.time} ms${fault}\n\n${body}`;
+		},
+	);
+
+	await kalem.assistant.registerTool(
+		{
+			name: "soap_test_suites",
+			description:
+				"Lists the SOAP client's test suites, as in SoapUI: each suite's test cases and their steps (SOAP requests with their assertions, property transfers, delays).",
+			parameters: { type: "object", properties: {} },
+		},
+		async () => {
+			const suites = await read("suites", []);
+			if (suites.length === 0) return "There are no test suites yet.";
+			return suites
+				.map(
+					(suite) =>
+						`${suite.name}\n${(suite.cases ?? [])
+							.map(
+								(testCase) =>
+									`  ${testCase.name}${testCase.disabled ? " (disabled)" : ""}\n${(
+										testCase.steps ?? []
+									)
+										.map(
+											(step) =>
+												`    - ${step.name} [${step.type}]${step.type === "request" ? ` ${step.endpoint}, ${(step.assertions ?? []).length} assertions` : ""}`,
+										)
+										.join("\n")}`,
+							)
+							.join("\n")}`,
+				)
+				.join("\n\n");
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "soap_run_tests",
+			description:
+				"Runs one of the SOAP client's test suites, or one test case of it, and reports each step and failed assertion. Its requests call the services, so the user is asked first.",
+			parameters: {
+				type: "object",
+				properties: {
+					suite: { type: "string", description: "The test suite's name." },
+					testCase: { type: "string", description: "Only this test case of it." },
+				},
+				required: ["suite"],
+			},
+			writes: true,
+		},
+		async (input) => {
+			const suite = (await read("suites", [])).find((each) => each.name === input?.suite);
+			if (!suite) return `There is no test suite named ${input?.suite}.`;
+			const only = {};
+			if (input?.testCase) {
+				const testCase = (suite.cases ?? []).find((each) => each.name === input.testCase);
+				if (!testCase) return `${suite.name} has no test case named ${input.testCase}.`;
+				only.caseId = testCase.id;
+			}
+			return report(await runTests(suite, only));
 		},
 	);
 }

@@ -1,6 +1,8 @@
 import { el, formatSize, highlightXml, icon, prettyXml, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
 import { parseSoapImport } from "./import.js";
+import { defaultAssertion } from "./testing.js";
+import { createTests } from "./tests-ui.js";
 
 const kalem = window.kalem;
 const t = translator(kalem.language);
@@ -18,6 +20,7 @@ let sending = false;
 let extraHeaders = [];
 const auth = { username: "", password: "" };
 let filter = "";
+let view = "services";
 
 const IMPORTED = "kalem:imported";
 const keyOf = (selection) =>
@@ -882,6 +885,91 @@ function openImport() {
 	input.focus();
 }
 
+// --- Tests ----------------------------------------------------------------------------
+
+const requestStep = (selection, values) => ({
+	type: "request",
+	name: selection.operation.name,
+	wsdl: wsdl?.url ?? "",
+	port: selection.port.name,
+	operation: selection.operation.name,
+	version: values.version,
+	endpoint: values.endpoint,
+	action: selection.operation.action ?? "",
+	envelope: values.envelope,
+	headers: values.headers,
+	username: values.username,
+	password: values.password,
+	assertions: [defaultAssertion("notFault")],
+});
+
+/** The loaded WSDL's operations, each ready to become a test step. */
+function operations() {
+	if (wsdl === null) return [];
+	return wsdl.services.flatMap((service) =>
+		service.ports.flatMap((port) =>
+			port.operations.map((operation) => {
+				const selection = { service, port, operation };
+				return {
+					label: `${port.name} › ${operation.name}`,
+					make: () =>
+						requestStep(selection, {
+							version: port.version,
+							endpoint: port.endpoint,
+							envelope: envelopes[keyOf(selection)] ?? operation.sample,
+							headers: Object.entries(operation.headers ?? {}).map(([key, value]) => ({
+								key,
+								value,
+								on: true,
+							})),
+							username: operation.username ?? "",
+							password: operation.password ?? "",
+						}),
+				};
+			}),
+		),
+	);
+}
+
+const tests = createTests({
+	kalem,
+	t,
+	operations,
+	reveal: () => {
+		view = "tests";
+		draw();
+	},
+});
+
+const addToCaseButton = el(
+	"button",
+	{
+		class: "k-button ghost small",
+		onclick: () => {
+			if (chosen === null) return;
+			tests.addToCase(
+				requestStep(chosen, {
+					version: versionSelect.value,
+					endpoint: endpointInput.value,
+					envelope: editor.value,
+					headers: extraHeaders.map((row) => ({ ...row })),
+					username: auth.username,
+					password: auth.password,
+				}),
+				{
+					suiteName: `${wsdl.url === IMPORTED ? t("Imported") : wsdl.name} TestSuite`,
+					caseName: `${chosen.operation.name} TestCase`,
+				},
+			);
+		},
+	},
+	[icon("plus"), document.createTextNode(t("Add to test case"))],
+);
+
+const viewSwitch = el("div", { class: "k-segmented soap-view-switch", role: "group" });
+const servicesSide = el("div", { class: "soap-side-part" });
+const testsSide = el("div", { class: "soap-side-part k-scroll" }, [tests.side]);
+
 // --- The page --------------------------------------------------------------------------
 
 const main = el("main", { class: "soap-main" });
@@ -889,6 +977,7 @@ const workspace = el("div", { class: "soap-workspace" }, [
 	el("div", { class: "k-toolbar soap-toolbar" }, [
 		title,
 		el("span", { class: "k-spacer" }),
+		addToCaseButton,
 		formatButton,
 		resetButton,
 	]),
@@ -911,7 +1000,38 @@ const nothing = el("div", { class: "k-empty" }, [
 	el("p", { text: t("Its request opens here, ready to fill in and send.") }),
 ]);
 
+function drawSwitch() {
+	viewSwitch.replaceChildren(
+		...[
+			["services", t("Services")],
+			["tests", t("Tests")],
+		].map(([id, label]) =>
+			el(
+				"button",
+				{
+					type: "button",
+					"aria-pressed": String(view === id),
+					"data-view": id,
+					onclick: () => {
+						view = id;
+						draw();
+					},
+				},
+				[document.createTextNode(label)],
+			),
+		),
+	);
+	servicesSide.hidden = view !== "services";
+	testsSide.hidden = view !== "tests";
+}
+
 function draw() {
+	drawSwitch();
+	if (view === "tests") {
+		tests.draw();
+		main.replaceChildren(tests.main);
+		return;
+	}
 	drawTree();
 	if (chosen === null) {
 		main.replaceChildren(nothing);
@@ -939,14 +1059,24 @@ function draw() {
 app.append(
 	el("div", { class: "soap-layout" }, [
 		el("aside", { class: "k-sidebar soap-side" }, [
-			el("div", { class: "soap-load" }, [wsdlInput, loadButton, importButton]),
-			sideNotice,
-			el("div", { class: "k-scroll k-grow" }, [tree]),
+			el("div", { class: "soap-view-bar" }, [viewSwitch]),
+			servicesSide,
+			testsSide,
 		]),
 		main,
 	]),
 	dialog,
+	tests.dialog,
+);
+servicesSide.append(
+	el("div", { class: "soap-load" }, [wsdlInput, loadButton, importButton]),
+	sideNotice,
+	el("div", { class: "k-scroll k-grow" }, [tree]),
 );
 
-[recent, envelopes] = await Promise.all([kalem.call("recent"), kalem.call("envelopes")]);
+[recent, envelopes] = await Promise.all([
+	kalem.call("recent"),
+	kalem.call("envelopes"),
+	tests.load(),
+]);
 draw();
