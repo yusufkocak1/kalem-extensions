@@ -7,14 +7,14 @@ imzalar ve GitHub Pages'te yayınlar.
 | Eklenti | Ne yapar |
 |---|---|
 | `graylog` | Graylog 5/6/7'de arama, asistana log araçları |
-| `run-configurations` | IntelliJ benzeri çalıştırma ayarları: Tomcat (artifact'leri kendisi bulur), Maven, npm (Vue/React)…; JRebel gibi hot swap (kaydedince derleyip yeniden başlatmadan yükler) |
-| `rest-client` | Postman benzeri REST istemcisi; tarayıcıdan cURL/fetch/HAR, Postman koleksiyonu içe aktarma |
-| `soap-client` | SoapUI benzeri SOAP istemcisi (WSDL'den örnek zarflar); cURL, zarf ve WSDL dosyası içe aktarma; SoapUI gibi test suite'leri (test case, adımlar, assertion'lar, property transfer) ve SoapUI proje XML'i içe aktarma |
+| `run-configurations` | Çalıştırma ayarları: Tomcat (artifact'leri kendisi bulur), Maven, npm (Vue/React)…; hot swap (kaydedince derleyip yeniden başlatmadan yükler) |
+| `rest-client` | REST istemcisi: koleksiyon, ortam değişkenleri, kimlik doğrulama; tarayıcıdan cURL/fetch/HAR, Postman koleksiyonu içe aktarma |
+| `soap-client` | SOAP istemcisi (WSDL'den örnek zarflar); cURL, zarf ve WSDL dosyası içe aktarma; test suite'leri (test case, adımlar, assertion'lar, property transfer) ve SoapUI proje XML'i içe aktarma |
 | `jenkins` | Jenkins ve içinde QuickPipeline: ortam ağacı, hızlı aksiyonlar, build takibi |
 | `log-viewer` | Log dosyalarını büyüdükçe izleme, seviye renkleri, arama |
-| `git` | IntelliJ'in Git penceresi gibi: Local Changes ve commit, Shelf, Stash, dal grafiğiyle Log ve commit işlemleri, dallar, Console; farklar belgelerin yerinde sekmede |
-| `mock-server` | WireMock/Mockoon benzeri yerel HTTP sunucusu: route'lar (`{id}`, `*`, `**`), sorgu/başlık/gövde koşulları, `{{şablonlar}}`, gecikme, eşleşmeyeni gerçek servise proxy ve cevabını mock olarak kaydetme, istek günlüğü, OpenAPI (JSON) içe aktarma; `.kalem/mocks.json` ekiple paylaşılır. Java 17+ ister |
-| `database` | IntelliJ/DBeaver benzeri veritabanı istemcisi: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite ya da herhangi bir JDBC sürücüsü (Maven'dan ya da kendi Nexus'unuzdan indirilir); şema ağacı, belgelerin yerinde SQL konsolu, sıralanabilir sonuçlar, CSV/TSV/JSON/Markdown/INSERT kopyalama, transaction'lar, geçmiş, production için salt okunur bağlantı. Java 17+ ister |
+| `git` | Git penceresi: Local Changes ve commit, Shelf, Stash, dal grafiğiyle Log ve commit işlemleri, dallar, Console; farklar belgelerin yerinde sekmede |
+| `mock-server` | Yerel HTTP sunucusu: route'lar (`{id}`, `*`, `**`), sorgu/başlık/gövde koşulları, `{{şablonlar}}`, gecikme, eşleşmeyeni gerçek servise proxy ve cevabını mock olarak kaydetme, istek günlüğü, OpenAPI (JSON) içe aktarma; `.kalem/mocks.json` ekiple paylaşılır. Java 17+ ister |
+| `database` | Veritabanı istemcisi: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite ya da herhangi bir JDBC sürücüsü (Maven'dan ya da kendi Nexus'unuzdan indirilir); şema ağacı, belgelerin yerinde SQL konsolu, sıralanabilir sonuçlar, CSV/TSV/JSON/Markdown/INSERT kopyalama, transaction'lar, geçmiş, production için salt okunur bağlantı. Java 17+ ister |
 | `sonarqube` | SonarQube (Server ya da Cloud): durum çubuğunda kalite kapısı, ölçümler (bütün kod ve yeni kod), dosyalara göre sorunlar ve süzgeçler, güvenlik hotspot'ları; bir sorun kodu ve kuralın açıklamasıyla sekmede açılır. Proje `sonar-project.properties`, `pom.xml` ya da `build.gradle`'dan bulunur |
 
 ## Kalem'e eklemek

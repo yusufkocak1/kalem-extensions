@@ -163,8 +163,8 @@ const TR = {
 		"JetBrains Runtime: değişen, yeni ve adı değişen metotlar ve alanlar yüklenir.",
 	"This JVM reloads method bodies only. Choose JetBrains Runtime as the JRE for every change.":
 		"Bu JVM yalnız metot gövdelerini yükler. Tüm değişiklikler için JRE olarak JetBrains Runtime seçin.",
-	"Hot swap: reload code changes without a restart (like JRebel)":
-		"Hot swap: kod değişikliklerini yeniden başlatmadan yükle (JRebel gibi)",
+	"Hot swap: reload code changes without a restart":
+		"Hot swap: kod değişikliklerini yeniden başlatmadan yükle",
 	"Reload as soon as a source file is saved": "Bir kaynak dosya kaydedilince hemen yükle",
 	"Methods and fields can be added or renamed when the JRE is JetBrains Runtime (IntelliJ IDEA's own); any other JVM reloads method bodies only.":
 		"JRE, JetBrains Runtime (IntelliJ IDEA'nın kendi JRE'si) olduğunda metot ve alan eklenebilir, adı değiştirilebilir; diğer JVM'ler yalnız metot gövdelerini yükler.",

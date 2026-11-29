@@ -171,7 +171,7 @@ const VM_OPTIONS = {
 const HOT_SWAP = [
 	{
 		key: "hotSwap",
-		label: "Hot swap: reload code changes without a restart (like JRebel)",
+		label: "Hot swap: reload code changes without a restart",
 		kind: "checkbox",
 		default: false,
 		hint: "Methods and fields can be added or renamed when the JRE is JetBrains Runtime (IntelliJ IDEA's own); any other JVM reloads method bodies only.",

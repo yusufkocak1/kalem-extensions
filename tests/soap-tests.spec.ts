@@ -7,7 +7,7 @@ test.afterEach(async () => {
 	for (const close of cleanup.splice(0)) await close();
 });
 
-test("the SOAP client's test suites run their steps with properties, transfers and assertions, as SoapUI's do", async () => {
+test("the SOAP client's test suites run their steps with properties, transfers and assertions", async () => {
 	const soap = await fakeSoap();
 	cleanup.push(soap.close);
 	const { app, page, errors, userData } = await launch();
