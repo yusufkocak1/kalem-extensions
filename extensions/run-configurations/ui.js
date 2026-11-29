@@ -1379,8 +1379,13 @@ for (const [id, text, mark] of [
 	["cancel", "Cancel", null],
 	["save", "Save", "check"],
 ]) {
-	$(id).replaceChildren(...(mark === null ? [] : [icon(mark)]), document.createTextNode(t(text)));
+	$(id).replaceChildren(
+		...(mark === null ? [] : [icon(mark)]),
+		el("span", { class: "label", text: t(text) }),
+	);
 }
+$("edit").setAttribute("aria-label", t("Edit Configurations…"));
+$("edit").title = t("Edit Configurations…");
 for (const [id, text, mark] of [
 	["rerun", "Rerun", "refresh"],
 	["stop", "Stop", "stop"],

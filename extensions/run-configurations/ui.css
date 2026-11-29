@@ -1,14 +1,19 @@
 body.k-app {
 	height: 100vh;
+	min-width: 0;
+	overflow: hidden;
 }
 
 .launcher {
+	flex-wrap: wrap;
 	gap: 8px;
+	min-width: 0;
 }
 
 .launcher #selected {
+	flex: 0 1 300px;
 	width: auto;
-	min-width: 220px;
+	min-width: 0;
 	max-width: 360px;
 	font-weight: 600;
 }
@@ -1120,4 +1125,187 @@ body.k-app {
 .ij-scan strong {
 	color: var(--k-text);
 	font-weight: 600;
+}
+
+/* --- Docked at the left or right: a narrow pane ------------------------------------ */
+
+@media (max-width: 640px) {
+	.launcher {
+		padding-right: 8px;
+		padding-left: 8px;
+	}
+
+	.launcher #selected {
+		flex: 1 1 0;
+		max-width: none;
+	}
+
+	.launcher .k-button.go {
+		min-width: 0;
+	}
+
+	.launcher #edit .label {
+		display: none;
+	}
+
+	#editor {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr) auto;
+	}
+
+	.list {
+		grid-row: auto;
+		max-height: 34vh;
+		border-right: 0;
+		border-bottom: 1px solid var(--k-soft-line);
+	}
+
+	.list-actions {
+		padding: 8px;
+	}
+
+	.list-foot {
+		order: -1;
+		border-top: 0;
+		padding-top: 0;
+	}
+
+	#configs {
+		padding: 0 6px 6px;
+	}
+
+	#configs li {
+		padding: 5px 8px;
+	}
+
+	.form-wrap {
+		padding: 12px;
+	}
+
+	.form {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 4px;
+	}
+
+	.form > span:empty {
+		display: none;
+	}
+
+	.form label.title {
+		padding-top: 6px;
+		text-align: left;
+	}
+
+	.form > .field,
+	.form > .checks,
+	.form > .hint {
+		margin-bottom: 6px;
+	}
+
+	.form h3 {
+		margin-top: 10px;
+	}
+
+	.editor-actions {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		padding: 8px 12px;
+	}
+
+	.problems:empty {
+		display: none;
+	}
+
+	.problems:not(:empty) {
+		flex-basis: 100%;
+	}
+
+	.ij-tabs {
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.ij-tab {
+		flex: none;
+		padding: 0 10px;
+	}
+
+	.ij-panel {
+		padding: 12px 10px;
+	}
+
+	.ij-row,
+	.ij-group-body > .ij-row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 4px;
+	}
+
+	.ij-label {
+		white-space: normal;
+	}
+
+	.ij-group-body {
+		padding-left: 0;
+	}
+
+	.ij-indent {
+		margin-left: 0;
+	}
+
+	.ij-check {
+		align-items: flex-start;
+	}
+
+	.ij-check > input {
+		flex: none;
+		margin-top: 2px;
+	}
+
+	.ij-ports {
+		max-width: none;
+	}
+
+	.ij-warning {
+		flex-wrap: wrap;
+	}
+
+	.session-head {
+		padding: 6px 10px;
+	}
+
+	.hot-last {
+		flex-basis: 100%;
+	}
+}
+
+@media (max-width: 420px) {
+	.launcher .type-badge,
+	.session-head .type-badge {
+		display: none;
+	}
+
+	.ij-line > .ij-button {
+		display: none;
+	}
+
+	.ij-combo:has(.ij-version:not(:empty)) > input {
+		padding-right: 34px !important;
+	}
+
+	.ij-version {
+		display: none;
+	}
+
+	.output {
+		padding: 8px 10px;
+		font-size: 11.5px;
+	}
+
+	.tools {
+		width: 32px;
+	}
+
+	.tab {
+		padding-left: 8px;
+	}
 }

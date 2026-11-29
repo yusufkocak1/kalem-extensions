@@ -586,6 +586,30 @@ test("the tools at the side act on the open tab, not on the configuration chosen
 		"data-status",
 		"stopped",
 	);
+
+	// Docked at the left or right, the pane is narrow: nothing goes past its edge.
+	await page.locator('iframe.ext-pane-frame[title="Run"]').evaluate((frame) => {
+		Object.assign((frame as HTMLElement).style, {
+			position: "fixed",
+			left: "0",
+			top: "0",
+			width: "320px",
+			height: "700px",
+		});
+	});
+	const overflow = () =>
+		pane.locator("body").evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+	await expect.poll(overflow).toBeLessThanOrEqual(0);
+	await expect(pane.getByRole("button", { name: "Edit Configurations…" })).toBeVisible();
+	await pane.getByRole("button", { name: "Edit Configurations…" }).click();
+	await pane.locator("#add").selectOption({ label: "Tomcat Server (local)" });
+	await expect(pane.getByRole("tab", { name: "Server" })).toBeVisible();
+	await expect.poll(overflow).toBeLessThanOrEqual(0);
+	const form = await pane
+		.locator(".form-wrap")
+		.evaluate((node) => node.scrollWidth - node.clientWidth);
+	expect(form).toBeLessThanOrEqual(0);
+	await pane.getByRole("button", { name: "Cancel" }).click();
 	expect(errors).toEqual([]);
 });
 
