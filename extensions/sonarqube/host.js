@@ -266,6 +266,15 @@ export async function activate(kalem) {
 		},
 	);
 
+	kalem.workspace.onDidChange?.(async () => {
+		const before = folder;
+		await load();
+		if (folder === before) return;
+		gate = null;
+		await refreshGate();
+		await kalem.ui.post({ type: "workspace" }).catch(() => {});
+	});
+
 	await load();
 	await schedule();
 	void refreshGate();

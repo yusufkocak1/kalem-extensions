@@ -2,6 +2,8 @@ const TR = {
 	"Git is not installed (git was not found).": "Git kurulu değil (git bulunamadı).",
 	"Trust the repository {0} before git runs in it.": "Git'in {0} deposunda çalışması için önce depoya güvenin.",
 	"{0} is not an open repository.": "{0} açık bir depo değil.",
+	"Added {0}.": "{0} eklendi.",
+	"{0} is already in the list.": "{0} zaten listede.",
 	"no commits": "commit yok",
 	"{0} changed files": "{0} değişen dosya",
 	"Choose the files to shelve.": "Rafa kaldırılacak dosyaları seçin.",

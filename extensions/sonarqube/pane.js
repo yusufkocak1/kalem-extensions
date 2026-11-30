@@ -103,6 +103,7 @@ export function startPane(kalem, t, app) {
 			overview = { ...overview, gate: message.gate };
 			if (!loading) render();
 		} else if (message.type === "refresh") void loadView();
+		else if (message.type === "workspace") void start();
 	});
 	kalem.onSettingsChanged(() => void start());
 

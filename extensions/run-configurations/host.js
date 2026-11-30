@@ -553,6 +553,12 @@ export async function activate(kalem) {
 	await load();
 	await refreshStatus();
 
+	kalem.workspace.onDidChange?.(async () => {
+		await load();
+		await refreshStatus();
+		await kalem.ui.post({ type: "workspace" }).catch(() => {});
+	});
+
 	await kalem.ui.handle("state", state);
 	await kalem.ui.handle("save", async (input) => {
 		await save(Array.isArray(input?.configurations) ? input.configurations : []);
@@ -579,6 +585,47 @@ export async function activate(kalem) {
 		return null;
 	});
 	await kalem.ui.handle("pick", (input) => kalem.ui.pickPath(input ?? {}));
+	/** Where a configuration can be copied: the first folder of each other work profile. */
+	await kalem.ui.handle("targets", async () => {
+		if (typeof kalem.workspace.profiles !== "function") return [];
+		const profiles = await kalem.workspace.profiles().catch(() => []);
+		return profiles
+			.filter((each) => !each.active && each.folders.length > 0 && each.folders[0] !== folder)
+			.map((each) => ({ folder: each.folders[0], profile: each.name }));
+	});
+	await kalem.ui.handle("copyTo", async (input) => {
+		let target = String(input?.folder ?? "");
+		if (target === "") target = (await kalem.ui.pickPath({ folder: true, title: t("Copy to…") })) ?? "";
+		if (target === "") return null;
+		if (!(await kalem.fs.exists(target))) throw new Error(t("The folder {0} is not there.", target));
+		const file = paths.join(target, ".kalem", "run.json");
+		const existing = (await kalem.fs.exists(file)) ? parseStore(await kalem.fs.readText(file)).configurations : [];
+		const incoming = parseStore(JSON.stringify({ configurations: input?.configurations ?? [] })).configurations;
+		if (incoming.length === 0) throw new Error(t("Choose a configuration."));
+		const taken = new Set(existing.map((each) => each.name));
+		const renamed = new Map();
+		for (const config of incoming) {
+			let name = config.name;
+			for (let n = 2; taken.has(name); n++) name = `${config.name} (${n})`;
+			taken.add(name);
+			renamed.set(config.name, name);
+		}
+		const copies = incoming.map((config) => {
+			const copy = { ...structuredClone(config), name: renamed.get(config.name) };
+			for (const key of ["beforeLaunch", "configurations"]) {
+				if (Array.isArray(copy[key])) copy[key] = copy[key].map((name) => renamed.get(name) ?? name);
+			}
+			return copy;
+		});
+		const list = [...existing, ...copies];
+		const names = list.map((each) => each.name);
+		for (const config of copies) {
+			const problems = problemsOf(config, names, t);
+			if (problems.length > 0) throw new Error(`${config.name}: ${problems.join(" ")}`);
+		}
+		await kalem.fs.writeText(file, `${JSON.stringify({ version: STORE_VERSION, configurations: list }, null, "\t")}\n`);
+		return { folder: target, names: copies.map((each) => each.name) };
+	});
 	await kalem.ui.handle("open", async (url) => {
 		if (/^https?:\/\//.test(String(url))) await kalem.ui.openExternal(String(url));
 		return null;

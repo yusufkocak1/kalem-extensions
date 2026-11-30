@@ -16,6 +16,10 @@ const MAX_CONSOLE = 300;
 const MAX_OUTPUT = 20_000;
 const MAX_CONTENT = 4 * 1024 * 1024;
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+const SCAN_DEPTH = 2;
+const SCAN_FOLDERS = 400;
+const MAX_REPOS = 50;
+const SKIPPED = new Set(["node_modules", "target", "build", "dist", "out", "bin", "obj", "vendor", "__pycache__"]);
 
 const COMMIT_PROMPT = `You write Git commit messages. You get the changes of a commit: the files, their diffs, and the subjects of the last commits of the repository.
 
@@ -74,7 +78,20 @@ export async function activate(kalem) {
 	const join = (...parts) => parts.join(slash).replace(/[\\/]+/g, slash);
 
 	let trusted = (await kalem.storage.get("trusted")) ?? [];
-	let extraRepos = (await kalem.storage.get("repos")) ?? [];
+	/** Added before repositories were kept for each work profile: shown in every one. */
+	let sharedRepos = (await kalem.storage.get("repos")) ?? [];
+	const currentProfile = async () =>
+		typeof kalem.workspace.profile === "function" ? await kalem.workspace.profile().catch(() => null) : null;
+	let profile = await currentProfile();
+	/** Added while a work profile is active: shown in that one. */
+	const reposKey = () => (profile === null ? "repos" : `repos@${profile.id}`);
+	const profileRepos = async () => (profile === null ? sharedRepos : ((await kalem.storage.get(reposKey())) ?? []));
+	let extraRepos = await profileRepos();
+	async function saveRepos(list) {
+		extraRepos = list;
+		if (profile === null) sharedRepos = list;
+		await kalem.storage.set(reposKey(), list);
+	}
 	const consoleEntries = [];
 	let consoleId = 0;
 
@@ -186,17 +203,52 @@ export async function activate(kalem) {
 		return null;
 	}
 
+	/** The repositories in a folder that is not in one: its sub-folders, a few levels down. */
+	async function findBelow(folder) {
+		const found = [];
+		let budget = SCAN_FOLDERS;
+		const walk = async (dir, depth) => {
+			if (depth > SCAN_DEPTH || budget <= 0 || found.length >= MAX_REPOS) return;
+			const entries = await kalem.fs.list(dir).catch(() => []);
+			for (const entry of entries) {
+				if (entry.type !== "folder" || entry.name.startsWith(".") || SKIPPED.has(entry.name)) continue;
+				if (--budget <= 0 || found.length >= MAX_REPOS) return;
+				const child = join(dir, entry.name);
+				if (await kalem.fs.exists(join(child, ".git"))) found.push(child);
+				else await walk(child, depth + 1);
+			}
+		};
+		await walk(folder, 1);
+		return found;
+	}
+
 	async function repos() {
 		const folders = await kalem.workspace.folders().catch(() => []);
 		const found = [];
-		for (const folder of [...folders, ...extraRepos]) {
-			const root = await findRoot(folder).catch(() => null);
-			if (root !== null && !found.some((each) => sameKey(each.root) === sameKey(root))) {
+		const add = (root) => {
+			if (!found.some((each) => sameKey(each.root) === sameKey(root)))
 				found.push({ root, name: nameOf(root), trusted: isTrusted(root) });
+		};
+		const plain = [];
+		for (const folder of folders) {
+			const root = await findRoot(folder).catch(() => null);
+			if (root !== null) {
+				add(root);
+				continue;
 			}
+			const below = await findBelow(folder);
+			for (const each of below) add(each);
+			if (below.length === 0) plain.push(folder);
 		}
-		const plain = folders.filter((folder) => !found.some((repo) => sameKey(folder).startsWith(sameKey(repo.root))));
-		return { repos: found, plainFolders: plain };
+		for (const folder of [...extraRepos, ...sharedRepos]) {
+			const root = await findRoot(folder).catch(() => null);
+			if (root !== null) add(root);
+		}
+		const names = found.map((each) => each.name);
+		for (const each of found) {
+			if (names.filter((name) => name === each.name).length > 1) each.name = `${each.name} (${nameOf(parentOf(each.root) ?? "")})`;
+		}
+		return { repos: found, plainFolders: plain, profile };
 	}
 
 	const repoRoot = async (root) => {
@@ -512,17 +564,19 @@ export async function activate(kalem) {
 	await ui("addRepo", async () => {
 		const folder = await kalem.ui.pickPath({ folder: true, title: t("Add a Repository…") });
 		if (folder === null) return repos();
-		const root = await findRoot(folder);
+		const root = (await findRoot(folder)) ?? (await findBelow(folder))[0] ?? null;
 		if (root === null) throw new Error(t("{0} is not a git repository.", folder));
-		if (!extraRepos.some((each) => sameKey(each) === sameKey(root))) {
-			extraRepos = [...extraRepos, root];
-			await kalem.storage.set("repos", extraRepos);
-		}
-		return repos();
+		const listed = (await repos()).repos.some((each) => sameKey(each.root) === sameKey(root));
+		if (!listed) await saveRepos([...extraRepos, root]);
+		return { ...(await repos()), added: root, already: listed };
 	});
 	await ui("removeRepo", async ({ root }) => {
-		extraRepos = extraRepos.filter((each) => sameKey(each) !== sameKey(String(root)));
-		await kalem.storage.set("repos", extraRepos);
+		const kept = (list) => list.filter((each) => sameKey(each) !== sameKey(String(root)));
+		await saveRepos(kept(extraRepos));
+		if (profile !== null && sharedRepos.length !== kept(sharedRepos).length) {
+			sharedRepos = kept(sharedRepos);
+			await kalem.storage.set("repos", sharedRepos);
+		}
 		return repos();
 	});
 	await ui("init", async ({ folder }) => {
@@ -551,6 +605,16 @@ export async function activate(kalem) {
 	});
 
 	await ui("status", withRoot((root) => status(root)));
+
+	kalem.workspace.onDidChange?.(async () => {
+		profile = await currentProfile();
+		extraRepos = await profileRepos();
+		post({ type: "workspace" });
+		// The status bar shows the branch of a repository of this workspace, not of the one left.
+		const first = (await repos()).repos.find((each) => each.trusted);
+		if (first === undefined) await kalem.ui.setStatusItem("branch", null).catch(() => {});
+		else await status(first.root).catch(() => {});
+	});
 	await ui("branches", withRoot(async (root) => parseBranches(await out(root, ["for-each-ref", `--format=${BRANCH_FORMAT}`, "refs/heads", "refs/remotes", "refs/tags"]))));
 	await ui("log", withRoot(async (root, { branch, author, text, path, skip = 0, limit = 200 }) => {
 		const args = ["log", `--format=${LOG_FORMAT}`, "--date-order", `--max-count=${Math.min(Number(limit) || 200, 1000)}`, `--skip=${Math.max(0, Number(skip) || 0)}`];

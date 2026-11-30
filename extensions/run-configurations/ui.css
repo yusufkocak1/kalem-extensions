@@ -463,6 +463,11 @@ body.k-app {
 	border-top: 1px solid var(--k-soft-line);
 }
 
+#copy-to {
+	min-width: 0;
+	max-width: 9rem;
+}
+
 .danger {
 	color: var(--k-error) !important;
 }

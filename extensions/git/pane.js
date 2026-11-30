@@ -54,6 +54,8 @@ export function startPane(kalem, t, app) {
 	let repos = [];
 	let plainFolders = [];
 	let settings = {};
+	let profileId = null;
+	const rootKey = () => (profileId === null ? "root" : `root@${profileId}`);
 	let root = stored("root", null);
 	let state = null;
 	let tab = stored("tab", "changes");
@@ -160,15 +162,27 @@ export function startPane(kalem, t, app) {
 
 	async function loadRepos() {
 		const info = await call("state");
-		repos = info.repos;
-		plainFolders = info.plainFolders;
+		applyRepos(info);
 		settings = info.settings ?? {};
 		consoleEntries = info.console ?? [];
-		if (!repos.some((each) => each.root === root)) root = repos[0]?.root ?? null;
-		store("root", root);
 	}
 
-	async function refreshStatus() {
+	function applyRepos(info, wanted = null) {
+		repos = info.repos;
+		plainFolders = info.plainFolders;
+		const nextProfile = info.profile?.id ?? null;
+		if (nextProfile !== profileId) {
+			profileId = nextProfile;
+			root = stored(rootKey(), root);
+		}
+		const before = root;
+		if (wanted !== null) root = wanted;
+		if (!repos.some((each) => each.root === root)) root = repos[0]?.root ?? null;
+		if (root !== before) resetRepoState();
+		store(rootKey(), root);
+	}
+
+	async function refreshStatus(retried = false) {
 		const current = repo();
 		if (current === null || !current.trusted) {
 			state = null;
@@ -194,6 +208,10 @@ export function startPane(kalem, t, app) {
 			}
 		} catch (error) {
 			state = null;
+			if (!retried && /is not an open repository/.test(errorText(error))) {
+				await loadRepos().catch(() => {});
+				return refreshStatus(true);
+			}
 			notice(errorText(error), "error");
 		}
 	}
@@ -227,7 +245,7 @@ export function startPane(kalem, t, app) {
 							"aria-label": t("Repository"),
 							onchange: async (event) => {
 								root = event.target.value;
-								store("root", root);
+								store(rootKey(), root);
 								resetRepoState();
 								await refreshAll();
 							},
@@ -370,14 +388,19 @@ export function startPane(kalem, t, app) {
 		if (folder) {
 			notice(t("Cloned into {0}.", folder), "ok");
 			root = folder;
-			store("root", root);
+			store(rootKey(), root);
 			await refreshAll();
 		}
 	}
 
 	async function addRepo() {
 		try {
-			await call("addRepo");
+			const info = await call("addRepo");
+			if (info?.added) {
+				applyRepos(info, info.added);
+				const name = info.repos.find((each) => each.root === root)?.name ?? info.added;
+				notice(info.already ? t("{0} is already in the list.", name) : t("Added {0}.", name), "ok");
+			}
 			await refreshAll();
 		} catch (error) {
 			notice(errorText(error), "error");
@@ -2016,6 +2039,9 @@ export function startPane(kalem, t, app) {
 		} else if (data?.type === "clone") {
 			void cloneDialog();
 		} else if (data?.type === "fetched") {
+			void refreshAll();
+		} else if (data?.type === "workspace") {
+			document.querySelector(".g-notice.error")?.remove();
 			void refreshAll();
 		}
 	});
