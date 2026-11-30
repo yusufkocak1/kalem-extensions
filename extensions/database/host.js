@@ -13,6 +13,7 @@ export async function activate(kalem) {
 	const join = (...parts) => parts.map((part, index) => (index === 0 ? part.replace(/[\\/]+$/, "") : part)).join(sep);
 
 	let connections = ((await kalem.storage.get("connections")) ?? []).map(normalizeConnection);
+	let favorites = (await kalem.storage.get("favorites")) ?? [];
 	/** id → { info, autoCommit, busy } */
 	const sessions = new Map();
 	/** Passwords typed in this session, not saved. */
@@ -35,6 +36,7 @@ export async function activate(kalem) {
 		})),
 		sessions: Object.fromEntries(sessions),
 		types: TYPES,
+		favorites,
 	});
 
 	async function saveAll() {
@@ -229,6 +231,8 @@ export async function activate(kalem) {
 		sessions.delete(id);
 		typed.delete(id);
 		connections = connections.filter((each) => each.id !== id);
+		favorites = favorites.filter((each) => each.connection !== id);
+		await kalem.storage.set("favorites", favorites);
 		await kalem.storage.remove(`console:${id}`);
 		await kalem.ui.closeEditor(id).catch(() => {});
 		await saveAll();
@@ -285,6 +289,23 @@ export async function activate(kalem) {
 	await ui("loadConsole", async (id) => (await kalem.storage.get(`console:${id}`)) ?? "");
 	await ui("saveConsole", async ({ id, text }) => kalem.storage.set(`console:${id}`, String(text ?? "").slice(0, 1_000_000)));
 	await ui("history", async (id) => ((await kalem.storage.get("history")) ?? []).filter((each) => !id || each.connection === id).reverse());
+	await ui("toggleFavorite", async (raw) => {
+		const favorite = {
+			connection: String(raw?.connection ?? ""),
+			catalog: raw?.catalog ?? null,
+			schema: raw?.schema ?? null,
+			isCatalog: Boolean(raw?.isCatalog),
+			table: String(raw?.table ?? ""),
+			view: Boolean(raw?.view),
+		};
+		if (favorite.connection === "" || favorite.table === "") throw new Error("A favorite needs its connection and table.");
+		const same = (each) =>
+			each.connection === favorite.connection && each.catalog === favorite.catalog && each.schema === favorite.schema && each.table === favorite.table;
+		favorites = favorites.some(same) ? favorites.filter((each) => !same(each)) : [...favorites, favorite];
+		await kalem.storage.set("favorites", favorites);
+		await push();
+		return favorites;
+	});
 	await ui("pickJar", () => kalem.ui.pickPath({ title: t("Choose a JDBC driver (.jar)") }));
 	await ui("pickFile", () => kalem.ui.pickPath({ title: t("Choose the database file") }));
 

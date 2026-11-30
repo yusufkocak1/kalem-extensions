@@ -4,7 +4,7 @@ import { quoteName } from "./sql.js";
 const SYSTEM_SCHEMAS = /^(?:information_schema|pg_catalog|pg_toast|sys|mysql|performance_schema|INFORMATION_SCHEMA|SYS|SYSTEM|XDB|CTXSYS|MDSYS|OLAPSYS|ORDSYS|OUTLN|WMSYS|APPQOSSYS|DBSNMP|GSMADMIN_INTERNAL|LBACSYS|OJVMSYS|AUDSYS|DVSYS|DBSFWUSER|REMOTE_SCHEDULER_AGENT|GGSYS|ANONYMOUS|ORDDATA|ORDPLUGINS|SI_INFORMTN_SCHEMA|MDDATA|DVF|GSMCATUSER|GSMUSER|SYSBACKUP|SYSDG|SYSKM|SYSRAC|XS\$NULL|DIP|ORACLE_OCM|SYSIBM|SYSCAT|SYSSTAT|SYSFUN|SYSIBMADM|SYSPROC|SYSTOOLS|NULLID|SQLJ|db_owner|db_accessadmin|db_securityadmin|db_ddladmin|db_backupoperator|db_datareader|db_datawriter|db_denydatareader|db_denydatawriter|guest)$/;
 
 export function startPane(kalem, t, app) {
-	let state = { connections: [], sessions: {}, types: [] };
+	let state = { connections: [], sessions: {}, types: [], favorites: [] };
 	const expanded = new Set();
 	const cache = new Map();
 	const progress = new Map();
@@ -146,6 +146,68 @@ export function startPane(kalem, t, app) {
 		return own ? quoteName(table.name, quote) : `${quoteName(schema.name, quote)}.${quoteName(table.name, quote)}`;
 	};
 
+	const favoriteOf = (connection, schema, table) => ({
+		connection: connection.id,
+		catalog: schema.isCatalog ? null : (schema.catalog ?? null),
+		schema: schema.name ?? null,
+		isCatalog: Boolean(schema.isCatalog),
+		table: table.name,
+		view: /view/i.test(table.type ?? ""),
+	});
+	const sameFavorite = (a, b) => a.connection === b.connection && a.catalog === b.catalog && a.schema === b.schema && a.table === b.table;
+	const isFavorite = (connection, schema, table) => state.favorites.some((each) => sameFavorite(each, favoriteOf(connection, schema, table)));
+	const favoriteSchema = (favorite) => ({ name: favorite.schema, catalog: favorite.catalog, isCatalog: favorite.isCatalog });
+	const favoriteKey = (favorite) => `f:${favorite.connection}:${favorite.catalog ?? ""}:${favorite.schema ?? ""}:${favorite.table}`;
+
+	async function toggleFavorite(favorite) {
+		const next = await quiet(call("toggleFavorite", favorite));
+		if (next) state.favorites = next;
+		render();
+	}
+
+	async function ready(connection) {
+		if (state.sessions[connection.id]) return true;
+		if (!connection.hasPassword) {
+			asking.add(connection.id);
+			render();
+			app.querySelector(`[data-connection="${connection.id}"] .db-password`)?.focus();
+			return false;
+		}
+		return Boolean(await connect(connection));
+	}
+
+	async function toggleFavoriteColumns(connection, favorite) {
+		const key = favoriteKey(favorite);
+		if (expanded.has(key)) {
+			expanded.delete(key);
+			render();
+			return;
+		}
+		if (!(await ready(connection))) return;
+		expanded.add(key);
+		const schema = favoriteSchema(favorite);
+		const columns = `t:${connection.id}:${schema.name ?? ""}:${favorite.table}`;
+		if (!cache.get(columns)?.items) await load(columns, metaInput(connection, schema, { kind: "columns", table: favorite.table }));
+		else render();
+	}
+
+	async function openFavorite(connection, favorite) {
+		if (await ready(connection)) await openData(connection, favoriteSchema(favorite), { name: favorite.table });
+	}
+
+	const star = (on, onclick) =>
+		el("button", {
+			class: `k-button small ghost icon db-star${on ? " on" : ""}`,
+			type: "button",
+			title: on ? t("Remove from favorites") : t("Add to favorites"),
+			"aria-label": on ? t("Remove from favorites") : t("Add to favorites"),
+			"aria-pressed": String(on),
+			onclick: (event) => {
+				event.stopPropagation();
+				onclick();
+			},
+		}, [icon("star")]);
+
 	const openData = (connection, schema, table) =>
 		quiet(call("openConsole", { id: connection.id, sql: `SELECT * FROM ${qualified(connection, schema, table)}`, run: true }));
 
@@ -181,9 +243,10 @@ export function startPane(kalem, t, app) {
 	function tableRows(connection, schema, depth) {
 		const key = schemaKey(connection, schema);
 		return loadingOr(key, depth, (tables) =>
-			tables.flatMap((table) => {
+			[...tables].sort((a, b) => Number(isFavorite(connection, schema, b)) - Number(isFavorite(connection, schema, a))).flatMap((table) => {
 				const open = expanded.has(`t:${connection.id}:${schema.name ?? ""}:${table.name}`);
 				const isView = /view/i.test(table.type ?? "");
+				const favorite = isFavorite(connection, schema, table);
 				return [
 					row(depth, {
 						class: "db-row db-table",
@@ -197,7 +260,9 @@ export function startPane(kalem, t, app) {
 						twisty(open),
 						icon(isView ? "view" : "table"),
 						el("span", { class: "db-name", text: table.name }),
+						favorite ? star(true, () => void toggleFavorite(favoriteOf(connection, schema, table))) : null,
 						el("span", { class: "db-actions" }, [
+							favorite ? null : star(false, () => void toggleFavorite(favoriteOf(connection, schema, table))),
 							iconButton("play", t("Show the data"), (event) => {
 								event.stopPropagation();
 								void openData(connection, schema, table);
@@ -301,6 +366,45 @@ export function startPane(kalem, t, app) {
 			busy && busy !== "…" ? row(1, { class: "db-row db-muted" }, [el("span", { text: busy })]) : null,
 			...(open && session ? schemaRows(connection, 1) : []),
 		].filter(Boolean);
+	}
+
+	function favoriteRows() {
+		const known = state.favorites.filter((favorite) => state.connections.some((each) => each.id === favorite.connection));
+		if (known.length === 0) return [];
+		const several = new Set(known.map((each) => each.connection)).size > 1 || state.connections.length > 1;
+		return [
+			row(0, { class: "db-row db-section", role: "presentation" }, [icon("star"), el("span", { text: t("Favorites") })]),
+			...known.flatMap((favorite) => {
+				const connection = state.connections.find((each) => each.id === favorite.connection);
+				const open = expanded.has(favoriteKey(favorite));
+				const where = [several ? connection.name : null, favorite.schema].filter(Boolean).join(" · ");
+				return [
+					row(0, {
+						class: "db-row db-table db-favorite",
+						role: "treeitem",
+						"aria-expanded": String(open),
+						"data-favorite": favorite.table,
+						title: `${connection.name} · ${[favorite.schema, favorite.table].filter(Boolean).join(".")}`,
+						onclick: () => void toggleFavoriteColumns(connection, favorite),
+						ondblclick: () => void openFavorite(connection, favorite),
+					}, [
+						twisty(open),
+						icon(favorite.view ? "view" : "table"),
+						el("span", { class: "db-name", text: favorite.table }),
+						where ? el("span", { class: "db-type", text: where }) : null,
+						el("span", { class: "db-actions" }, [
+							iconButton("play", t("Show the data"), (event) => {
+								event.stopPropagation();
+								void openFavorite(connection, favorite);
+							}),
+							star(true, () => void toggleFavorite(favorite)),
+						]),
+					]),
+					...(open && state.sessions[connection.id] ? columnRows(connection, favoriteSchema(favorite), { name: favorite.table }, 1) : []),
+				];
+			}),
+			row(0, { class: "db-row db-section", role: "presentation" }, [icon("database"), el("span", { text: t("Connections") })]),
+		];
 	}
 
 	function passwordRow(connection) {
@@ -532,7 +636,7 @@ export function startPane(kalem, t, app) {
 							el("span", { text: t("PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite or any JDBC driver. The driver is downloaded for you.") }),
 							button(t("New connection"), newConnection, "primary", "plus"),
 						])
-					: el("div", { class: "db-tree k-scroll k-grow", role: "tree" }, state.connections.flatMap(connectionRows)),
+					: el("div", { class: "db-tree k-scroll k-grow", role: "tree" }, [...favoriteRows(), ...state.connections.flatMap(connectionRows)]),
 		];
 		app.replaceChildren(...parts.filter(Boolean));
 		const tree = app.querySelector(".db-tree");

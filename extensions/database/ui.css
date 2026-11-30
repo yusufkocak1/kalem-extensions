@@ -102,6 +102,41 @@
 	color: var(--k-warn);
 }
 
+.db-star svg {
+	width: 14px;
+	height: 14px;
+}
+
+.db-star.on {
+	color: var(--k-warn);
+}
+
+.db-star.on svg {
+	color: var(--k-warn);
+	fill: currentColor;
+}
+
+.db-table > .db-star.on {
+	width: 20px;
+	height: 20px;
+	flex: none;
+}
+
+.db-section {
+	margin-top: 4px;
+	color: var(--k-muted);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	cursor: default;
+}
+
+.db-section svg {
+	width: 12px;
+	height: 12px;
+}
+
 .db-own {
 	font-size: 10px;
 }

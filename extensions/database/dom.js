@@ -57,6 +57,7 @@ const PATHS = {
 	external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
 	duplicate: "M8 8h11v12H8zM5 16V4h11M13.5 11v6M10.5 14h6",
 	import: "M12 4v11M7 10l5 5 5-5M4 20h16",
+	star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
 };
 
 export function icon(name) {
