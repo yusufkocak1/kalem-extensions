@@ -1,8 +1,40 @@
 {
 	"version": 1,
 	"name": "Kalem Eklentileri",
-	"updated": "2026-11-27T06:42:22.887Z",
+	"updated": "2026-11-30T06:21:57.672Z",
 	"extensions": [
+		{
+			"id": "kalem.database",
+			"name": "Database",
+			"version": "1.0.0",
+			"description": "A database client: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite or any JDBC driver, downloaded from Maven (or your own repository) the first time. Browse schemas, tables, views and columns; write SQL in a console tab beside the documents and run the statement at the cursor (Ctrl+Enter) or the whole script; see the rows in a sortable table and copy them as CSV, TSV, JSON, Markdown or INSERT statements. Auto-commit or your own transactions, a history, and read-only connections for production. The assistant can see the structure and run queries that read; a change it wants to make is asked first. Needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.database-1.0.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkRhdGFiYXNlPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwYzQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzNmNzMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxlbGxpcHNlIGN4PSIzMiIgY3k9IjE3IiByeD0iMTUiIHJ5PSI2IiBmaWxsPSIjZTNmMGZiIi8+PHBhdGggZD0iTTE3IDE3djMwYzAgMy4zIDYuNyA2IDE1IDZzMTUtMi43IDE1LTZWMTciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2UzZjBmYiIgc3Ryb2tlLXdpZHRoPSIzLjUiLz48cGF0aCBkPSJNMTcgMjdjMCAzLjMgNi43IDYgMTUgNnMxNS0yLjcgMTUtNk0xNyAzN2MwIDMuMyA2LjcgNiAxNSA2czE1LTIuNyAxNS02IiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2YwZmIiIHN0cm9rZS13aWR0aD0iMyIgb3BhY2l0eT0iLjc1Ii8+PGNpcmNsZSBjeD0iNDciIGN5PSI0NyIgcj0iOSIgZmlsbD0iI2ZmZDE2NiIvPjxwYXRoIGQ9Ik00NCA0N2g2TTQ3IDQ0djYiIHN0cm9rZT0iIzE3M2Y3MyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "5d493b8a1070c3c7c090f47cde01f79ee23f4ec7a67b102570f73cff65d75de4",
+			"size": 39210
+		},
+		{
+			"id": "kalem.dev-tools",
+			"name": "Developer Tools",
+			"version": "1.0.0",
+			"description": "Small tools a developer reaches for every day, working on this computer only. JWT: the header and payload as JSON, the times as dates, whether it has expired, and its signature checked with the secret (HS256/384/512) or a public key in PEM or JWK (RS, PS, ES, EdDSA). Base64 and Base64URL: encode text as UTF-8 and decode it, with the bytes in hex when they are not text. JSON ↔ XML: either one to the other (attributes as @name, repeated elements as arrays), formatted or on one line. Timestamps: Unix seconds, milliseconds, microseconds or nanoseconds and dates in any time zone, the current time ticking. UUIDs: version 4 or time-ordered version 7, up to a thousand at once, and what a UUID says about itself. The assistant can use each of them too.",
+			"publisher": "Kalem",
+			"engine": ">=3.37.0",
+			"permissions": {
+				"assistantTools": true
+			},
+			"url": "kalem.dev-tools-1.0.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkRldmVsb3BlciBUb29sczwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjU5ZTBiIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYjQ1MzA5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMjIgMjJsLTkgMTAgOSAxME00MiAyMmw5IDEwLTkgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZjdlNiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzYgMTdsLTggMzAiIHN0cm9rZT0iI2ZmZjdlNiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii44NSIvPjwvc3ZnPgo=",
+			"sha256": "7fde4970b65c933aa79cf07f554c4269a49efc9bda09e076c01eb5ca33a3012d",
+			"size": 27149
+		},
 		{
 			"id": "kalem.git",
 			"name": "Git",
@@ -19,6 +51,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InQiPjx0aXRsZSBpZD0idCI+R2l0PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlMjU4M2UiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM5YTJmMWMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0yMiAxNnYzMk0yMiAyNmMwIDggMjAgNCAyMCAxNHY4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMjIiIGN5PSIxNiIgcj0iNSIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjIyIiBjeT0iNDgiIHI9IjUiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSI0MiIgY3k9IjQ4IiByPSI1IiBmaWxsPSIjZmZkOWNmIi8+PC9zdmc+Cg==",
 			"sha256": "b6eced20094cd93a33d7af726b7565292702e74318a7b7a1e80d53527fc1e309",
 			"size": 55720
+		},
+		{
+			"id": "kalem.git",
+			"name": "Git",
+			"version": "1.0.1",
+			"description": "Git in a window of its own: Local Changes with a commit box (amend, commit and push, a message written by the assistant), Shelf, Stash, a Log with the branch graph and every commit action (cherry-pick, revert, reset, edit message, fixup, squash, drop, new branch or tag), branches, and a Console of the git commands run. Diffs open as tabs in the documents' place, side by side.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.git-1.0.1.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InQiPjx0aXRsZSBpZD0idCI+R2l0PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlMjU4M2UiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM5YTJmMWMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0yMiAxNnYzMk0yMiAyNmMwIDggMjAgNCAyMCAxNHY4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMjIiIGN5PSIxNiIgcj0iNSIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjIyIiBjeT0iNDgiIHI9IjUiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSI0MiIgY3k9IjQ4IiByPSI1IiBmaWxsPSIjZmZkOWNmIi8+PC9zdmc+Cg==",
+			"sha256": "49569e46e847123cd3cc9cc528ac801b5c9f81a222dda003de227a42160e024a",
+			"size": 55719
 		},
 		{
 			"id": "kalem.graylog",
@@ -91,6 +140,23 @@
 			"size": 15680
 		},
 		{
+			"id": "kalem.mock-server",
+			"name": "Mock Server",
+			"version": "1.0.0",
+			"description": "A local HTTP server that answers as the real service would: routes with path parameters ({id}, *, **), conditions on query parameters, headers and body, responses with status, headers, body and a delay, and {{templates}} filled from the request (path, query, headers, JSON body, uuid, now). What no route answers can go to the real service, and its answers can be saved as mocks. Every request is logged with its response. Routes are imported from OpenAPI (JSON) and kept in the folder (.kalem/mocks.json) to share with the team. The assistant can see the requests and add routes. Needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.37.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.mock-server-1.0.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPk1vY2sgU2VydmVyPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4YjVjZjYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0YzFkOTUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjEzIiB5PSIxNCIgd2lkdGg9IjM4IiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iI2VkZTlmZSIvPjxyZWN0IHg9IjEzIiB5PSIzNiIgd2lkdGg9IjM4IiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWRlOWZlIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1kYXNoYXJyYXk9IjUgNCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjEiIHI9IjIuNSIgZmlsbD0iIzdjM2FlZCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iNDMiIHI9IjIuNSIgZmlsbD0iI2VkZTlmZSIvPjxwYXRoIGQ9Ik0yNyAyMWgxN00yNyA0M2gxNyIgc3Ryb2tlPSIjN2MzYWVkIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yNyA0M2gxNyIgc3Ryb2tlPSIjZWRlOWZlIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "b249359f4a5031a8b292661d86733e1fc7f4fbab69b5777a8979600a872b3fb9",
+			"size": 35661
+		},
+		{
 			"id": "kalem.rest-client",
 			"name": "REST Client",
 			"version": "1.0.0",
@@ -125,6 +191,24 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJFU1QgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZjhhM2QiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNlMjUzMWMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNCAzNGwzNC0xNS05IDI3LTYtMTEtMTktMXoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMzMgMzVsMTUtMTYiIHN0cm9rZT0iI2UyNTMxYyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "3a038f6b3c9b6c36a3b95fc9a4cf6dd263b6e0fd5db58e4bc78d0574aef4e1d7",
 			"size": 28290
+		},
+		{
+			"id": "kalem.rest-client",
+			"name": "REST Client",
+			"version": "1.1.1",
+			"description": "Sends HTTP requests: a saved collection, environments with {{variables}}, parameters, headers, JSON, XML and form bodies, Bearer, Basic and API key auth, and the response pretty and coloured. The assistant can send requests too, when you allow each one. Import a request copied from the browser (cURL, fetch, PowerShell, HAR), a raw HTTP request or a Postman collection; pasting a cURL command into the address opens it.",
+			"publisher": "Kalem",
+			"engine": ">=3.36.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.rest-client-1.1.1.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJFU1QgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZjhhM2QiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNlMjUzMWMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNCAzNGwzNC0xNS05IDI3LTYtMTEtMTktMXoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMzMgMzVsMTUtMTYiIHN0cm9rZT0iI2UyNTMxYyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "d55e308943c2a840aeb35f8780aef7b8818b279612d453ff90660947c4b39703",
+			"size": 28283
 		},
 		{
 			"id": "kalem.run-configurations",
@@ -195,6 +279,23 @@
 			"size": 33991
 		},
 		{
+			"id": "kalem.run-configurations",
+			"name": "Run Configurations",
+			"version": "1.2.1",
+			"description": "Runs your applications: Tomcat, Java applications and JARs, Maven, Gradle, npm scripts (Vue, React, Angular…) and any command, with their output in a Run panel. The configurations are kept in the folder (.kalem/run.json), to share with the team. Tomcat is set up for you: the WAR and exploded artifacts of the folder's Maven and Gradle modules are found and built before launch, several deployed each at its own context. Hot swap: the changes are compiled when a file is saved and reloaded in the running Java application or Tomcat without a restart (with JetBrains Runtime, new and renamed methods and fields too).",
+			"publisher": "Kalem",
+			"engine": ">=3.35.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.run-configurations-1.2.1.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJ1biBDb25maWd1cmF0aW9uczwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMzRjMzhmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTI3YTViIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMjUgMTkuNXYyNWEyIDIgMCAwIDAgMy4wNSAxLjdsMjAtMTIuNWEyIDIgMCAwIDAgMC0zLjRsLTIwLTEyLjVBMiAyIDAgMCAwIDI1IDE5LjV6IiBmaWxsPSIjZmZmIi8+PC9zdmc+Cg==",
+			"sha256": "fdf366a0e0e47c1f6a3091d058425d92b05fffe7fbc03174c83c8430d2679e91",
+			"size": 45020
+		},
+		{
 			"id": "kalem.soap-client",
 			"name": "SOAP Client",
 			"version": "1.0.0",
@@ -229,6 +330,43 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
 			"sha256": "8a6f055a9c57fa2e90acdebb55dddcf61f5a9a9e58c8f7717f8d069134bf6d95",
 			"size": 29932
+		},
+		{
+			"id": "kalem.soap-client",
+			"name": "SOAP Client",
+			"version": "1.2.1",
+			"description": "Calls SOAP web services from their WSDL: the services, endpoints and operations listed, a sample envelope made from the schema for each, SOAP 1.1 and 1.2, Basic auth, the response pretty and coloured, and faults shown as such. The assistant can read a WSDL and call it, when you allow each call. Import a call copied from the browser as cURL (or fetch, PowerShell, HAR, raw HTTP), a bare envelope, or a WSDL from a file. Test suites: test cases of SOAP request, property transfer and delay steps, properties used as ${name}, assertions (SOAP fault, contains, XPath match, HTTP status, SLA), run one step, a case or the whole suite, and by the assistant when you allow it. A SoapUI project (its XML) imports with its test suites and requests.",
+			"publisher": "Kalem",
+			"engine": ">=3.36.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.soap-client-1.2.1.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
+			"sha256": "eee466782f6dc32498c0fb167c0a500c2ff4b2323056b919dec8320c831fe182",
+			"size": 53037
+		},
+		{
+			"id": "kalem.sonarqube",
+			"name": "SonarQube",
+			"version": "1.0.0",
+			"description": "SonarQube (Server or Cloud) beside your code: the quality gate in the status bar, with its failing conditions; bugs, vulnerabilities, code smells, coverage and duplications, overall and on new code; the open issues by file, filtered by severity, type and new code; the security hotspots to review. An issue opens as a tab with its code (from the folder, or as analysed) and its rule's explanation of why it matters and how to fix it. The project is found in sonar-project.properties, pom.xml or build.gradle, branches too. The assistant can read the gate, the issues and the rules, and fix them in the code.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"httpFromSettings": [
+					"url"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.sonarqube-1.0.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNvbmFyUXViZTwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMWY4ZWEzIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMGQ0NTUyIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMTQgNDhjMTYgMCAzMC0xMiAzMi0zMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTZmN2ZhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xNCAzOGMxMCAwIDIwLTggMjItMjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U2ZjdmYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii44Ii8+PHBhdGggZD0iTTE0IDI4YzUgMCAxMC00IDExLTEwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlNmY3ZmEiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuNiIvPjxjaXJjbGUgY3g9IjQ2IiBjeT0iNDYiIHI9IjgiIGZpbGw9IiM3ZmQ2YTQiLz48cGF0aCBkPSJNNDIuNSA0NmwyLjUgMi41IDQuNS01IiBmaWxsPSJub25lIiBzdHJva2U9IiMwZDQ1NTIiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K",
+			"sha256": "3ced22017a6f45fe5781d69170e0fb2ef4e64adb73ddb5e89ccf2c8b38e88c58",
+			"size": 22764
 		}
 	],
 	"blocked": []
