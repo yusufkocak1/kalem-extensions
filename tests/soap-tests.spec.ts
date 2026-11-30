@@ -1,8 +1,23 @@
+import { readdir, readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { fakeSoap, installSample } from "./api-fakes.js";
 import { clickMenu, launch } from "./launch.js";
 
 const cleanup: (() => Promise<void>)[] = [];
+
+const profileHolds = async (dir: string, texts: readonly string[]): Promise<boolean> => {
+	for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) {
+			if (await profileHolds(path, texts)) return true;
+		} else if (entry.isFile() && (await stat(path)).size < 4_000_000) {
+			const content = await readFile(path, "utf8").catch(() => "");
+			if (texts.every((text) => content.includes(text))) return true;
+		}
+	}
+	return false;
+};
 test.afterEach(async () => {
 	for (const close of cleanup.splice(0)) await close();
 });
@@ -105,6 +120,12 @@ test("the SOAP client's test suites run their steps with properties, transfers a
 	await expect(client.locator('.soap-assert-results [data-status="pass"]')).toHaveCount(2);
 	await expect(client.locator(".soap-assert-results")).toContainText("XPath gives “5”");
 	expect(errors).toEqual([]);
+	// Closing before the suites reach the disk loses the last of them.
+	await expect
+		.poll(() => profileHolds(userData, ["X-Order", "${orderId}", "Divide", "//ns1:AddResult"]), {
+			timeout: 15_000,
+		})
+		.toBe(true);
 	await app.close();
 
 	const again = await launch({ userData });
