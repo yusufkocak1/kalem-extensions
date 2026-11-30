@@ -33,6 +33,7 @@ import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -47,6 +48,15 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
 /**
  * Kalem's way to databases: JDBC drivers loaded from the jars Kalem names, driven by
@@ -457,6 +467,10 @@ public class JdbcBridge {
     }
 
     static Object download(String url, String file, String sha1Url) throws Exception {
+        MavenSettings settings = MavenSettings.load();
+        url = settings.mirrored(url);
+        sha1Url = settings.mirrored(sha1Url);
+        String authorization = settings.authorization(url);
         HttpClient client = HttpClient.newBuilder()
             .proxy(ProxySelector.getDefault())
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -467,15 +481,21 @@ public class JdbcBridge {
         Files.createDirectories(target.getParent());
         Path temp = target.resolveSibling(target.getFileName() + ".part");
         HttpResponse<Path> response = client.send(
-            HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(5)).build(),
+            request(url, authorization).timeout(Duration.ofMinutes(5)).build(),
             HttpResponse.BodyHandlers.ofFile(temp));
         if (response.statusCode() != 200) {
             Files.deleteIfExists(temp);
-            throw new IllegalStateException(url + " answered " + response.statusCode());
+            int status = response.statusCode();
+            if ((status == 401 || status == 403) && authorization == null)
+                throw new IllegalStateException(url + " answered " + status + " and " + MavenSettings.USER
+                    + " has no <server> with credentials for it");
+            if (status == 401 || status == 403)
+                throw new IllegalStateException(url + " answered " + status + " to the credentials in " + MavenSettings.USER);
+            throw new IllegalStateException(url + " answered " + status);
         }
         if (!sha1Url.isEmpty()) {
             HttpResponse<String> sum = client.send(
-                HttpRequest.newBuilder(URI.create(sha1Url)).timeout(Duration.ofSeconds(30)).build(),
+                request(sha1Url, authorization).timeout(Duration.ofSeconds(30)).build(),
                 HttpResponse.BodyHandlers.ofString());
             if (sum.statusCode() == 200) {
                 String expected = sum.body().trim().split("\\s+")[0].toLowerCase();
@@ -494,6 +514,11 @@ public class JdbcBridge {
         }
         Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         return Map.of("bytes", Files.size(target));
+    }
+
+    static HttpRequest.Builder request(String url, String authorization) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url));
+        return authorization == null ? builder : builder.header("Authorization", authorization);
     }
 
     // Corporate TLS inspection signs with a root the OS trusts but the JDK's cacerts does not.
@@ -546,6 +571,184 @@ public class JdbcBridge {
         for (TrustManager manager : factory.getTrustManagers())
             if (manager instanceof X509TrustManager x509) return x509;
         throw new IllegalStateException("No X509 trust manager");
+    }
+}
+
+/** The mirrors, repositories and server credentials of the user's Maven settings, as Maven would use them. */
+final class MavenSettings {
+    static final Path USER = Path.of(System.getProperty("user.home"), ".m2", "settings.xml");
+    static final List<String> CENTRAL = List.of("https://repo1.maven.org/maven2/", "https://repo.maven.apache.org/maven2/");
+
+    record Place(String id, String url, String mirrorOf) {}
+
+    final Map<String, String[]> servers = new LinkedHashMap<>();
+    final List<Place> places = new ArrayList<>();
+
+    static MavenSettings load() {
+        MavenSettings settings = new MavenSettings();
+        for (Path file : files()) {
+            try {
+                if (Files.isRegularFile(file)) settings.read(file);
+            } catch (Exception unreadable) {
+            }
+        }
+        return settings;
+    }
+
+    static List<Path> files() {
+        List<Path> files = new ArrayList<>();
+        files.add(USER);
+        for (String home : new String[] { System.getProperty("maven.home"), System.getenv("MAVEN_HOME"), System.getenv("M2_HOME") })
+            if (home != null && !home.isBlank()) files.add(Path.of(home, "conf", "settings.xml"));
+        return files;
+    }
+
+    void read(Path file) throws Exception {
+        Element root = parse(file).getDocumentElement();
+        String master = null;
+        for (Element server : all(root, "server")) {
+            String id = text(server, "id");
+            if (id == null || servers.containsKey(id)) continue;
+            String password = text(server, "password");
+            if (password != null && encrypted(password) != null) {
+                if (master == null) master = master();
+                password = master == null ? null : decrypt(encrypted(password), master);
+            }
+            servers.put(id, new String[] { text(server, "username"), password });
+        }
+        for (Element mirror : all(root, "mirror"))
+            add(new Place(text(mirror, "id"), text(mirror, "url"), text(mirror, "mirrorOf")));
+        for (Element repository : all(root, "repository")) add(new Place(text(repository, "id"), text(repository, "url"), null));
+        for (Element repository : all(root, "pluginRepository")) add(new Place(text(repository, "id"), text(repository, "url"), null));
+    }
+
+    void add(Place place) {
+        if (place.id() != null && place.url() != null) places.add(new Place(place.id(), slash(place.url()), place.mirrorOf()));
+    }
+
+    String mirrored(String url) {
+        if (url.isEmpty()) return url;
+        for (String central : CENTRAL) {
+            if (!url.startsWith(central)) continue;
+            for (Place place : places) {
+                if (place.mirrorOf() == null) continue;
+                List<String> of = Arrays.stream(place.mirrorOf().split(",")).map(String::trim).toList();
+                if (of.contains("!central")) continue;
+                if (of.contains("*") || of.contains("central") || of.contains("external:*") || of.contains("external:https:*"))
+                    return place.url() + url.substring(central.length());
+            }
+        }
+        return url;
+    }
+
+    String authorization(String url) {
+        String[] credentials = null;
+        int longest = -1;
+        for (Place place : places) {
+            String[] server = servers.get(place.id());
+            if (server != null && server[0] != null && url.startsWith(place.url()) && place.url().length() > longest) {
+                credentials = server;
+                longest = place.url().length();
+            }
+        }
+        if (credentials == null) {
+            String host = URI.create(url).getHost();
+            for (Place place : places) {
+                String[] server = servers.get(place.id());
+                if (server != null && server[0] != null && host != null && host.equalsIgnoreCase(URI.create(place.url()).getHost())) {
+                    credentials = server;
+                    break;
+                }
+            }
+        }
+        if (credentials == null) return null;
+        String pair = credentials[0] + ":" + (credentials[1] == null ? "" : credentials[1]);
+        return "Basic " + Base64.getEncoder().encodeToString(pair.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static String master() {
+        try {
+            Path file = Path.of(System.getProperty("settings.security", USER.resolveSibling("settings-security.xml").toString()));
+            if (!Files.isRegularFile(file)) return null;
+            Element root = parse(file).getDocumentElement();
+            String relocation = text(root, "relocation");
+            if (relocation != null) root = parse(Path.of(relocation)).getDocumentElement();
+            String master = text(root, "master");
+            if (master == null) return null;
+            String inner = encrypted(master);
+            return inner == null ? master : decrypt(inner, "settings.security");
+        } catch (Exception unreadable) {
+            return null;
+        }
+    }
+
+    static String encrypted(String value) {
+        int start = value.indexOf('{');
+        int end = value.lastIndexOf('}');
+        while (start != -1 && start > 0 && value.charAt(start - 1) == '\\') start = value.indexOf('{', start + 1);
+        if (start == -1 || end <= start) return null;
+        return value.substring(start + 1, end);
+    }
+
+    static String decrypt(String base64, String password) {
+        try {
+            byte[] all = Base64.getMimeDecoder().decode(base64);
+            byte[] salt = Arrays.copyOfRange(all, 0, 8);
+            int pad = all[8];
+            byte[] body = Arrays.copyOfRange(all, 9, all.length - pad);
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            sha.update(password.getBytes(StandardCharsets.UTF_8));
+            sha.update(salt);
+            byte[] keyAndIv = sha.digest();
+            Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(keyAndIv, 0, 16, "AES"), new IvParameterSpec(keyAndIv, 16, 16));
+            return new String(cipher.doFinal(body), StandardCharsets.UTF_8);
+        } catch (Exception undecryptable) {
+            return null;
+        }
+    }
+
+    static Document parse(Path file) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setExpandEntityReferences(false);
+        return factory.newDocumentBuilder().parse(file.toFile());
+    }
+
+    static List<Element> all(Element root, String tag) {
+        List<Element> found = new ArrayList<>();
+        NodeList nodes = root.getElementsByTagName(tag);
+        for (int i = 0; i < nodes.getLength(); i++) found.add((Element) nodes.item(i));
+        return found;
+    }
+
+    static String text(Element parent, String tag) {
+        for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element element && tag.equals(element.getTagName())) {
+                String value = interpolate(element.getTextContent().trim());
+                return value.isEmpty() ? null : value;
+            }
+        }
+        return null;
+    }
+
+    static String interpolate(String value) {
+        StringBuilder out = new StringBuilder();
+        int at = 0;
+        while (true) {
+            int start = value.indexOf("${", at);
+            int end = start == -1 ? -1 : value.indexOf('}', start);
+            if (end == -1) return out.append(value.substring(at)).toString();
+            String name = value.substring(start + 2, end);
+            String replacement = name.startsWith("env.") ? System.getenv(name.substring(4)) : System.getProperty(name);
+            out.append(value, at, start).append(replacement != null ? replacement : value.substring(start, end + 1));
+            at = end + 1;
+        }
+    }
+
+    static String slash(String url) {
+        return url.endsWith("/") ? url : url + "/";
     }
 }
 
