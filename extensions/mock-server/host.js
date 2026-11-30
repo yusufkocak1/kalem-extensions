@@ -500,8 +500,24 @@ export async function activate(kalem) {
 		},
 	);
 
+	const autoStart = () => {
+		for (const server of servers.filter((each) => each.autoStart && !running.has(each.id))) {
+			start(server.id).catch((error) => kalem.log(`${server.name}: ${error.message}`));
+		}
+	};
+
+	kalem.workspace.onDidChange?.(async () => {
+		const before = folder;
+		await load();
+		if (folder === before) return;
+		// The servers of the folder left behind could no longer be seen or stopped here.
+		for (const id of [...running.keys()]) {
+			if (!servers.some((each) => each.id === id)) await stop(id).catch(() => {});
+		}
+		await push();
+		autoStart();
+	});
+
 	await load();
-	for (const server of servers.filter((each) => each.autoStart)) {
-		start(server.id).catch((error) => kalem.log(`${server.name}: ${error.message}`));
-	}
+	autoStart();
 }

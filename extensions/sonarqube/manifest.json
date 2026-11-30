@@ -1,7 +1,7 @@
 {
   "id": "kalem.sonarqube",
   "name": "SonarQube",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SonarQube (Server or Cloud) beside your code: the quality gate in the status bar, with its failing conditions; bugs, vulnerabilities, code smells, coverage and duplications, overall and on new code; the open issues by file, filtered by severity, type and new code; the security hotspots to review. An issue opens as a tab with its code (from the folder, or as analysed) and its rule's explanation of why it matters and how to fix it. The project is found in sonar-project.properties, pom.xml or build.gradle, branches too. The assistant can read the gate, the issues and the rules, and fix them in the code.",
   "publisher": "Kalem",
   "icon": "icon.svg",

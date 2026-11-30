@@ -35,6 +35,7 @@ const view = {
 	editor: $("editor"),
 	add: $("add"),
 	copy: $("copy"),
+	copyTo: $("copy-to"),
 	remove: $("remove"),
 	configs: $("configs"),
 	form: $("form"),
@@ -460,6 +461,12 @@ kalem.onMessage((message) => {
 		}
 	} else if (message.type === "edit") {
 		void openEditor();
+	} else if (message.type === "workspace") {
+		if (draft !== null) closeEditor();
+		artifactCache = null;
+		void refresh().then(() =>
+			say(state.folder === null ? "" : t("The configurations of {0}.", state.folder)),
+		);
 	}
 });
 
@@ -563,6 +570,7 @@ async function openEditor() {
 		),
 	);
 	view.problems.textContent = "";
+	void fillCopyTargets();
 	view.console.hidden = true;
 	view.editor.hidden = false;
 	renderList();
@@ -602,7 +610,7 @@ function renderList() {
 			),
 		),
 	);
-	view.copy.disabled = view.remove.disabled = draft.length === 0;
+	view.copy.disabled = view.remove.disabled = view.copyTo.disabled = draft.length === 0;
 }
 
 function field(label, control, id) {
@@ -1352,6 +1360,47 @@ view.copy.addEventListener("click", () => {
 	renderList();
 	renderForm();
 });
+/** The configuration with those it runs before it or as a part of it. */
+function withNeeded(config) {
+	const found = [];
+	const visit = (each) => {
+		if (each === undefined || found.includes(each)) return;
+		found.push(each);
+		for (const name of [...(each.beforeLaunch ?? []), ...(each.configurations ?? [])])
+			visit(draft.find((other) => other.name === name));
+	};
+	visit(config);
+	return found;
+}
+
+async function fillCopyTargets() {
+	const targets = (await kalem.call("targets").catch(() => [])) ?? [];
+	view.copyTo.replaceChildren(
+		el("option", { value: "", text: t("Copy to…") }),
+		...targets.map((each) =>
+			el("option", { value: each.folder, title: each.folder, text: `${each.profile} — ${each.folder.split(/[\\/]/).filter(Boolean).pop() ?? each.folder}` }),
+		),
+		el("option", { value: "*", text: t("Another folder…") }),
+	);
+}
+
+view.copyTo.addEventListener("change", async () => {
+	const target = view.copyTo.value;
+	view.copyTo.value = "";
+	const source = draft?.[draftIndex];
+	if (target === "" || source === undefined) return;
+	view.problems.textContent = "";
+	try {
+		const done = await kalem.call("copyTo", {
+			folder: target === "*" ? "" : target,
+			configurations: clone(withNeeded(source)),
+		});
+		if (done !== null) view.problems.textContent = t("Copied {0} to {1}.", done.names.join(", "), done.folder);
+	} catch (error) {
+		view.problems.textContent = error.message.replace(/^Error: /, "");
+	}
+});
+
 view.remove.addEventListener("click", () => {
 	const removed = draft.splice(draftIndex, 1)[0];
 	if (removed !== undefined) {
@@ -1417,5 +1466,6 @@ for (const [id, text, mark] of [
 }
 $("clear").title = t("Clear the output");
 $("selected").setAttribute("aria-label", t("Configuration"));
+$("copy-to").setAttribute("aria-label", t("Copy to another workspace"));
 $("tools").setAttribute("aria-label", t("The open tab"));
 renderSession();
