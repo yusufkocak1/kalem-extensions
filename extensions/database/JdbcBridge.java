@@ -16,7 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.KeyStore;
 import java.security.MessageDigest;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
 import java.sql.Array;
 import java.sql.Blob;
 import java.sql.Clob;
@@ -30,6 +33,7 @@ import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +43,10 @@ import java.util.ServiceLoader;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
 
 /**
  * Kalem's way to databases: JDBC drivers loaded from the jars Kalem names, driven by
@@ -453,6 +461,7 @@ public class JdbcBridge {
             .proxy(ProxySelector.getDefault())
             .followRedirects(HttpClient.Redirect.NORMAL)
             .connectTimeout(Duration.ofSeconds(20))
+            .sslContext(javaAndSystemTrust())
             .build();
         Path target = Path.of(file);
         Files.createDirectories(target.getParent());
@@ -485,6 +494,58 @@ public class JdbcBridge {
         }
         Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         return Map.of("bytes", Files.size(target));
+    }
+
+    // Corporate TLS inspection signs with a root the OS trusts but the JDK's cacerts does not.
+    static SSLContext javaAndSystemTrust() throws Exception {
+        List<X509TrustManager> managers = new ArrayList<>();
+        managers.add(trustManager(null));
+        String os = System.getProperty("os.name", "").toLowerCase();
+        String type = os.startsWith("windows") ? "Windows-ROOT" : os.startsWith("mac") ? "KeychainStore" : null;
+        if (type != null) {
+            try {
+                KeyStore store = KeyStore.getInstance(type);
+                store.load(null, null);
+                managers.add(trustManager(store));
+            } catch (Exception unavailable) {
+            }
+        }
+        X509TrustManager any = new X509TrustManager() {
+            @Override
+            public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                managers.get(0).checkClientTrusted(chain, authType);
+            }
+
+            @Override
+            public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                CertificateException last = null;
+                for (X509TrustManager manager : managers) {
+                    try {
+                        manager.checkServerTrusted(chain, authType);
+                        return;
+                    } catch (CertificateException error) {
+                        last = error;
+                    }
+                }
+                throw last;
+            }
+
+            @Override
+            public X509Certificate[] getAcceptedIssuers() {
+                return managers.stream().flatMap(m -> Arrays.stream(m.getAcceptedIssuers())).toArray(X509Certificate[]::new);
+            }
+        };
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(null, new TrustManager[] { any }, null);
+        return context;
+    }
+
+    static X509TrustManager trustManager(KeyStore store) throws Exception {
+        TrustManagerFactory factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        factory.init(store);
+        for (TrustManager manager : factory.getTrustManagers())
+            if (manager instanceof X509TrustManager x509) return x509;
+        throw new IllegalStateException("No X509 trust manager");
     }
 }
 
