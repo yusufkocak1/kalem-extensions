@@ -136,7 +136,12 @@ test("the SOAP client's test suites run their steps with properties, transfers a
 		(document.querySelector(".tool-dock.dock-bottom") as HTMLElement).style.height = "560px";
 	});
 	const reopened = again.page.frameLocator('iframe.ext-pane-frame[title="SOAP"]');
-	await reopened.getByRole("button", { name: "Tests" }).click();
+	// Chromium drops input to the just-opened pane's frame until it can hit-test it.
+	const testsView = reopened.getByRole("button", { name: "Tests" });
+	await expect(async () => {
+		await testsView.click();
+		await expect(testsView).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
+	}).toPass();
 	await reopened.locator('.soap-test-tree [data-step="Divide"]').click();
 	await reopened.getByRole("tab", { name: "Headers" }).click();
 	await expect(reopened.locator('.k-kv input[data-col="value"]').first()).toHaveValue("${orderId}");

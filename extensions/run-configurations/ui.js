@@ -401,10 +401,25 @@ function renderSelect() {
 	renderButtons();
 }
 
+let sessionChanges = 0;
+const changedAt = new Map();
+
 async function refresh() {
+	const asked = sessionChanges;
 	const next = await attempt(() => kalem.call("state"));
 	if (next === undefined) return;
-	state = next;
+	// A snapshot asked for before a run's messages came must not undo them.
+	const newer = new Map(
+		state.sessions.filter((each) => (changedAt.get(each.id) ?? 0) > asked).map((each) => [each.id, each]),
+	);
+	const listed = new Set(next.sessions.map((each) => each.id));
+	state = {
+		...next,
+		sessions: [
+			...next.sessions.map((each) => newer.get(each.id) ?? each),
+			...[...newer.values()].filter((each) => !listed.has(each.id)),
+		],
+	};
 	renderSelect();
 	renderTabs();
 	if (current === null && state.sessions.length > 0) await choose(state.sessions.at(-1).id);
@@ -420,15 +435,17 @@ const atEnd = () =>
 kalem.onMessage((message) => {
 	if (message.type === "session") {
 		const at = state.sessions.findIndex((each) => each.id === message.session.id);
-		if (at === -1) {
-			state.sessions.push(message.session);
+		changedAt.set(message.session.id, ++sessionChanges);
+		if (at !== -1) state.sessions[at] = message.session;
+		else state.sessions.push(message.session);
+		if (!outputs.has(message.session.id)) {
 			outputs.set(message.session.id, []);
 			if (message.session.parent === null || current === null) {
 				current = message.session.id;
 				follow = true;
 				showOutput();
 			}
-		} else state.sessions[at] = message.session;
+		}
 		renderTabs();
 		renderButtons();
 		renderHead();
