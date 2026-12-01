@@ -24,6 +24,7 @@ imzalar ve GitHub Pages'te yayınlar.
 | `elasticsearch` | Elasticsearch ve OpenSearch istemcisi, doğrudan ya da Kibana / OpenSearch Dashboards üzerinden: küme sağlığı, indeksler, alias'lar, data stream'ler; dokümanları sorgu metniyle ya da JSON ile arama, seçilen sütunlar, sayfalama; doküman düzenleme ve silme; mapping ve ayarlar; Dev Tools benzeri konsol |
 | `prometheus` | Prometheus (ya da Thanos, Mimir, VictoriaMetrics) ve Grafana: PromQL sorgularını zaman aralığında grafikle ya da anlık değerleriyle görme, otomatik yenileme; alarm veren uyarılar, kurallar, çökmüş hedefler; Grafana'nın Prometheus veri kaynakları, kendi uyarıları ve dashboard'ları |
 | `mq` | Mesaj kuyrukları, web API'leri üzerinden: RabbitMQ (management), ActiveMQ Classic ve Artemis (Jolokia), IBM MQ (mqweb REST). Kuyruklar ve bekleyen mesaj sayısı, mesajlara göz atma, başlıklı mesaj gönderme, tek mesaj silme, mesajları başka kuyruğa taşıma (dead-letter'ı geri oynatma), kuyruğu boşaltma |
+| `terminal` | Kalem içinde sekmeli terminaller (alt panelde): kabuğunuz (bash, zsh, fish, PowerShell…) açık klasörde ya da seçtiğiniz başka bir klasörde. Renkler, sekme tamamlama, geçmiş, Ctrl+C ve panelin boyutuna uyan tam ekran programlar (vi, top, less) çalışır. Linux ve macOS'ta gerçek terminal python3 ile (yoksa sistemin `script` komutuyla) kurulur; diğer sistemlerde satır Enter'da çalışır. Asistan terminalin çıktısını okuyup hatayı açıklayabilir; terminale komut yazması önce sorulur |
 
 ## Kalem'e eklemek
 

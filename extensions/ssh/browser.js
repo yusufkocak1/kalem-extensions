@@ -161,7 +161,8 @@ export function startBrowser(kalem, t, app) {
 		for (const part of parts) {
 			built = target.crumbs === "slash" ? `${built}/${part}` : `${built}${part}/`;
 			const to = built;
-			items.push(el("span", { class: "fb-sep", text: "/" }), el("button", { class: "fb-crumb", type: "button", onclick: () => go(to), text: part }));
+			const after = items.length > 1 || target.rootLabel !== "/";
+			items.push(after ? el("span", { class: "fb-sep", text: "/" }) : null, el("button", { class: "fb-crumb", type: "button", onclick: () => go(to), text: part }));
 		}
 		const editable = el("input", {
 			class: "k-input k-mono fb-path",
@@ -171,7 +172,7 @@ export function startBrowser(kalem, t, app) {
 				if (event.key === "Enter") go(event.target.value.trim());
 			},
 		});
-		return el("div", { class: "fb-crumbs" }, [el("div", { class: "fb-crumb-list" }, items), editable]);
+		return el("div", { class: "fb-crumbs" }, [el("div", { class: "fb-crumb-list" }, items.filter(Boolean)), editable]);
 	}
 
 	function parentOf(current) {

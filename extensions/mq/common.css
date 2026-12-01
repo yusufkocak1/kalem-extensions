@@ -104,7 +104,8 @@ body {
 	gap: 0;
 	padding-left: 6px;
 	border-radius: 6px;
-	background: var(--k-hover);
+	background: linear-gradient(var(--k-hover), var(--k-hover)), var(--k-panel);
+	box-shadow: -10px 0 8px -4px var(--k-panel);
 	opacity: 0;
 	transform: translateY(-50%);
 }
