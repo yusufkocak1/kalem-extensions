@@ -1,0 +1,63 @@
+{
+  "id": "kalem.terminal",
+  "name": "Terminal",
+  "version": "1.0.0",
+  "description": "Terminals in Kalem, in a pane with tabs: your shell (bash, zsh, fish, PowerShell…) in the open folder or any other, with colours, tab completion, history, Ctrl+C, and full-screen programs (vi, top, less) that follow the pane's size. On Linux and macOS a real terminal is made with python3 (or the system's script); elsewhere the line you type runs on Enter. Copy with Ctrl+Shift+C (or Ctrl+C with a selection), paste with Ctrl+V. The assistant can read what a terminal shows to explain an error; typing a command into one is asked first.",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": {
+    "kalem": ">=3.41.0"
+  },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "process": true,
+    "files": true,
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [
+      {
+        "id": "terminals",
+        "title": "Terminal",
+        "dock": "bottom"
+      }
+    ],
+    "commands": [
+      {
+        "id": "new",
+        "title": "New Terminal"
+      },
+      {
+        "id": "open",
+        "title": "Show the Terminals"
+      }
+    ],
+    "settings": [
+      {
+        "key": "shell",
+        "type": "string",
+        "title": "Shell (empty: your login shell, or PowerShell on Windows)",
+        "default": ""
+      },
+      {
+        "key": "mode",
+        "type": "string",
+        "title": "How the terminal is made: auto, pty (python3), script or pipe",
+        "default": "auto"
+      },
+      {
+        "key": "python",
+        "type": "string",
+        "title": "python3 to make a real terminal with (empty: the PATH's)",
+        "default": ""
+      },
+      {
+        "key": "fontSize",
+        "type": "number",
+        "title": "Font size",
+        "default": 13
+      }
+    ]
+  }
+}

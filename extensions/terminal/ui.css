@@ -1,0 +1,142 @@
+.tm-bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 2px;
+	min-height: 34px;
+	padding: 0 6px;
+	border-bottom: 1px solid var(--k-soft-line);
+	background: var(--k-panel);
+}
+
+.tm-tabs {
+	display: flex;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.tm-tab {
+	display: flex;
+	flex: none;
+	align-items: center;
+	max-width: 240px;
+	border-radius: 6px;
+}
+
+.tm-tab[aria-selected="true"] {
+	background: var(--k-accent-soft);
+}
+
+.tm-tab[data-ended="true"] .tm-tab-name {
+	color: var(--k-muted);
+	text-decoration: line-through;
+}
+
+.tm-tab-name,
+.tm-tab-close {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 26px;
+	padding: 0 6px;
+	border: 0;
+	background: transparent;
+	color: var(--k-text);
+	font: inherit;
+	font-size: 12.5px;
+	cursor: pointer;
+}
+
+.tm-tab-name {
+	min-width: 0;
+}
+
+.tm-tab-name span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tm-tab svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	color: var(--k-muted);
+}
+
+.tm-tab-close {
+	padding: 0 4px;
+	opacity: 0.6;
+}
+
+.tm-tab-close:hover {
+	opacity: 1;
+}
+
+.tm-chooser {
+	display: grid;
+	gap: 2px;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--k-soft-line);
+	background: var(--k-panel);
+}
+
+.tm-choice {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 6px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--k-text);
+	font-family: var(--k-mono);
+	font-size: 12px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.tm-choice:hover {
+	background: var(--k-hover);
+}
+
+.tm-choice svg {
+	width: 14px;
+	height: 14px;
+	color: var(--k-muted);
+}
+
+.tm-stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	background: var(--k-bg);
+}
+
+.tm-term {
+	position: absolute;
+	inset: 4px 0 0 8px;
+}
+
+.tm-term[hidden] {
+	display: none;
+}
+
+.tm-term .xterm {
+	height: 100%;
+}
+
+.tm-term .xterm-viewport {
+	background: transparent !important;
+}
+
+.tm-chrome {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+}
+
+.tm-chrome:has(.k-empty) {
+	flex: 1;
+}
