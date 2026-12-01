@@ -60,7 +60,7 @@ export function startIndex(kalem, t, app) {
 		try {
 			result = await kalem.call("search", { id: target.id, index: target.index, query, size: PAGE, from, sort });
 			if (columns.length === 0) columns = chooseColumns();
-			selected = null;
+			if (!result.hits.some((hit) => `${hit.index}/${hit.id}` === selected)) selected = null;
 		} catch (failure) {
 			error = failure.message;
 		}

@@ -75,7 +75,7 @@ export function startTopic(kalem, t, app) {
 				if (fresh.length > 0) records = [...records, ...fresh].slice(-2000);
 			} else {
 				records = result.records;
-				selected = null;
+				if (!records.some((record) => `${record.partition}:${record.offset}` === selected)) selected = null;
 			}
 		} catch (failure) {
 			error = failure.message;

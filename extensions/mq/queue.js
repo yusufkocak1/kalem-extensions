@@ -47,7 +47,7 @@ export function startQueue(kalem, t, app) {
 			note = result.note;
 			canRemoveOne = result.canRemoveOne;
 			info = result.queue;
-			selected = null;
+			if (!messages.some((each) => each.id === selected)) selected = null;
 		} catch (failure) {
 			error = failure.message;
 		}
