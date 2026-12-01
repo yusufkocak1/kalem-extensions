@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeRedis } from "./fake-redis.js";
-import { editorFrame, installExtension, openPane } from "./install.js";
+import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -157,8 +157,7 @@ test("a read-only Redis connection refuses changes and the assistant reads keys,
 	await console.getByLabel("Redis command").press("Enter");
 	await expect(console.locator(".rd-reply").last()).toHaveText("(error) Prod is read-only: FLUSHALL changes data.");
 
-	await page.locator(".assistant-rail-button").click();
-	const assistant = page.locator(".assistant");
+	const assistant = await showAssistant(page);
 	await assistant.locator(".assistant-input").fill("Prod'daki kullanıcılara bak");
 	await assistant.locator(".assistant-input").press("Enter");
 	const card = assistant.locator(".assistant-approval").last();

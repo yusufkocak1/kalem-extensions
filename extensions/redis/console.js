@@ -1,4 +1,4 @@
-import { el, icon, iconButton } from "./dom.js";
+import { el, icon, iconButton, mount } from "./dom.js";
 import { formatReply } from "./redis.js";
 
 /** A redis-cli in a tab: type a command, see its reply; ↑ and ↓ walk the history. */
@@ -79,7 +79,7 @@ export function startConsole(kalem, t, app) {
 	kalem.onEditorData(async (data) => {
 		target = data;
 		await updatePrompt();
-		app.replaceChildren(
+		mount(app,
 			el("div", { class: "k-toolbar x-toolbar" }, [
 				icon("terminal"),
 				el("span", { class: "x-title", text: name }),

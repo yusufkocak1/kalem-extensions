@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton } from "./dom.js";
+import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
 import { connectionForm } from "./form.js";
 
 export const TYPES = ["string", "hash", "list", "set", "zset", "stream"];
@@ -207,7 +207,7 @@ export function startPane(kalem, t, app) {
 		const body = el("div", { class: "rd-create-fields" });
 		const drawFields = () => {
 			const type = values.type;
-			body.replaceChildren(
+			mount(body,
 				type === "hash" || type === "stream" ? input("field", t("Field")) : null,
 				type === "zset" ? input("score", t("Score"), { value: "0" }) : null,
 				input("value", type === "set" || type === "zset" ? t("Member") : t("Value")),
@@ -355,7 +355,7 @@ export function startPane(kalem, t, app) {
 						{ class: "x-tree", role: "tree", "aria-label": t("Redis connections") },
 						state.connections.map((connection) => el("div", { class: "rd-connection-block", "data-for": connection.id }, connectionRows(connection))),
 					);
-		app.replaceChildren(
+		mount(app,
 			el("div", { class: "k-toolbar x-toolbar" }, [
 				el("span", { class: "x-title", text: "Redis" }),
 				el("span", { class: "k-spacer" }),

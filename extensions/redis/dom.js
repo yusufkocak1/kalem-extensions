@@ -182,3 +182,8 @@ export function plainErrors(kalem) {
 			throw new Error(String(error?.message ?? error).replace(/^(?:Error: )+/, ""));
 		});
 }
+
+/** Replaces a container's children, leaving out the empty ones (`replaceChildren` would write "null"). */
+export function mount(container, ...children) {
+	container.replaceChildren(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+}

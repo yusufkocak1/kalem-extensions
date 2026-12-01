@@ -40,3 +40,11 @@ export async function openPane(page: Page, extension: string, pane: string, titl
 
 /** An editor tab of an extension, by its title. */
 export const editorFrame = (page: Page, title: string): FrameLocator => page.frameLocator(`iframe.ext-pane-frame[title="${title}"]`);
+
+/** Shows the assistant: its rail button toggles it, so it is clicked only when the assistant is hidden. */
+export async function showAssistant(page: Page): Promise<Locator> {
+	const assistant = page.locator(".assistant");
+	if (!(await assistant.locator(".assistant-input").isVisible())) await page.locator(".assistant-rail-button").click();
+	await expect(assistant.locator(".assistant-input")).toBeVisible();
+	return assistant;
+}

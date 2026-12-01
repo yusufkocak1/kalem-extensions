@@ -1,4 +1,4 @@
-import { button, el } from "./dom.js";
+import { button, el, mount } from "./dom.js";
 
 let nextField = 0;
 
@@ -86,7 +86,7 @@ export function connectionForm({ t, title, fields, values: initial, onSave, onTe
 
 	function draw() {
 		const focused = document.activeElement?.id;
-		root.replaceChildren(
+		mount(root,
 			el("div", { class: "x-form-title", text: title }),
 			...fields.map(field),
 			el("div", { class: "x-form-actions" }, [
