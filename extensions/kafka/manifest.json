@@ -1,0 +1,57 @@
+{
+  "id": "kalem.kafka",
+  "name": "Kafka",
+  "version": "1.0.0",
+  "description": "A Kafka client: topics with their partitions, offsets and settings; consumer groups with their members and lag; messages read from the end, the beginning, an offset or a time (without joining a group, nothing is committed), filtered by key, value or header, shown as JSON and followed live; sending messages with a key and headers; creating topics, changing their settings, emptying and deleting them; moving a group's offsets. PLAINTEXT, SSL and SASL (PLAIN, SCRAM) with any extra client property. Read-only connections for production. The assistant can list topics, read messages and check lag; sending one is asked first. Needs Java 17 or later (the Kafka client is downloaded from Maven the first time).",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": {
+    "kalem": ">=3.41.0"
+  },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "process": true,
+    "files": true,
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [
+      {
+        "id": "clusters",
+        "title": "Kafka",
+        "dock": "right"
+      }
+    ],
+    "editors": [
+      {
+        "id": "topic",
+        "title": "Kafka Topic"
+      },
+      {
+        "id": "group",
+        "title": "Consumer Group"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open",
+        "title": "Open Kafka"
+      }
+    ],
+    "settings": [
+      {
+        "key": "java",
+        "type": "string",
+        "title": "Java: the java program or a JDK folder",
+        "default": "java"
+      },
+      {
+        "key": "mavenRepository",
+        "type": "string",
+        "title": "Maven repository the Kafka client is downloaded from (e.g. your Nexus or Artifactory)",
+        "default": "https://repo1.maven.org/maven2"
+      }
+    ]
+  }
+}

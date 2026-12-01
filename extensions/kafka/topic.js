@@ -1,0 +1,367 @@
+import { button, bytes, confirmButton, copyText, el, icon, iconButton, mount, prettyJson, when } from "./dom.js";
+
+const shown = (value) => {
+	if (value === null || value === undefined) return null;
+	if (typeof value === "string") return value;
+	if (value.schemaId !== undefined) return `⟨schema ${value.schemaId}⟩ ${value.base64}`;
+	if (value.base64 !== undefined) return `⟨base64⟩ ${value.base64}`;
+	return value.text;
+};
+
+/** A topic's tab: its messages, partitions and settings; sending a message. */
+export function startTopic(kalem, t, app) {
+	let target = null;
+	let readOnly = false;
+	let tab = "messages";
+	let info = null;
+	let records = [];
+	let total = null;
+	let selected = null;
+	let error = "";
+	let status = "";
+	let loading = false;
+	let following = null;
+	let producing = false;
+	let showDefaults = false;
+	const query = { from: "end", offset: "0", time: "", partition: "", limit: "100", filter: "" };
+	const draft = { key: "", value: "", headers: "", partition: "" };
+
+	kalem.onEditorData(async (data) => {
+		target = data;
+		readOnly = await kalem.call("readOnly", { id: data.id });
+		await Promise.all([describe(), read()]);
+	});
+
+	function flash(text) {
+		status = text;
+		render();
+		setTimeout(() => {
+			if (status === text) {
+				status = "";
+				render();
+			}
+		}, 2500);
+	}
+
+	async function describe() {
+		try {
+			info = await kalem.call("topic", { id: target.id, topic: target.topic });
+		} catch (failure) {
+			error = failure.message;
+		}
+		render();
+	}
+
+	async function read({ quiet = false } = {}) {
+		if (!quiet) {
+			loading = true;
+			error = "";
+			render();
+		}
+		try {
+			const result = await kalem.call("consume", {
+				id: target.id,
+				topic: target.topic,
+				from: quiet ? "end" : query.from,
+				offset: Number(query.offset) || 0,
+				timestamp: query.time ? Date.parse(query.time) : 0,
+				partition: query.partition,
+				limit: Number(query.limit) || 100,
+			});
+			total = result.total;
+			if (quiet) {
+				const seen = new Set(records.map((record) => `${record.partition}:${record.offset}`));
+				const fresh = result.records.filter((record) => !seen.has(`${record.partition}:${record.offset}`));
+				if (fresh.length > 0) records = [...records, ...fresh].slice(-2000);
+			} else {
+				records = result.records;
+				selected = null;
+			}
+		} catch (failure) {
+			error = failure.message;
+			stopFollowing();
+		}
+		loading = false;
+		render();
+		if (quiet || query.from === "end") {
+			const wrap = app.querySelector(".kf-records");
+			if (wrap) wrap.scrollTop = wrap.scrollHeight;
+		}
+	}
+
+	function stopFollowing() {
+		if (following !== null) clearInterval(following);
+		following = null;
+	}
+
+	function toggleFollow() {
+		if (following !== null) {
+			stopFollowing();
+			render();
+			return;
+		}
+		following = setInterval(() => void read({ quiet: true }), 2000);
+		void read({ quiet: true });
+	}
+
+	async function send() {
+		const headers = {};
+		for (const line of draft.headers.split(/\r?\n/)) {
+			const at = line.indexOf("=");
+			if (at > 0) headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+		}
+		try {
+			const sent = await kalem.call("produce", { id: target.id, topic: target.topic, key: draft.key === "" ? null : draft.key, value: draft.value, headers, partition: draft.partition });
+			flash(t("Sent to partition {0} at offset {1}", sent.partition, sent.offset));
+			draft.value = "";
+			if (following === null) await read({ quiet: true });
+			await describe();
+		} catch (failure) {
+			error = failure.message;
+			render();
+		}
+	}
+
+	const visible = () => {
+		const needle = query.filter.trim().toLocaleLowerCase(kalem.language);
+		if (needle === "") return records;
+		return records.filter((record) => `${shown(record.key) ?? ""}\n${shown(record.value) ?? ""}\n${JSON.stringify(record.headers ?? {})}`.toLocaleLowerCase(kalem.language).includes(needle));
+	};
+
+	function controls() {
+		const field = (key, extra) => el("input", { class: "k-input", value: query[key], oninput: (event) => (query[key] = event.target.value), onkeydown: (event) => event.key === "Enter" && read(), ...extra });
+		const partitions = info?.partitions ?? [];
+		return el("div", { class: "kf-controls" }, [
+			el(
+				"select",
+				{ class: "k-select", "aria-label": t("Read from"), onchange: (event) => ((query.from = event.target.value), render()) },
+				[
+					["end", t("The latest")],
+					["beginning", t("The beginning")],
+					["offset", t("An offset")],
+					["timestamp", t("A time")],
+				].map(([value, label]) => el("option", { value, text: label, selected: query.from === value })),
+			),
+			query.from === "offset" ? field("offset", { type: "number", min: "0", "aria-label": t("Offset"), class: "k-input kf-number" }) : null,
+			query.from === "timestamp" ? field("time", { type: "datetime-local", step: "1", "aria-label": t("Time") }) : null,
+			el(
+				"select",
+				{ class: "k-select", "aria-label": t("Partition"), onchange: (event) => (query.partition = event.target.value) },
+				[el("option", { value: "", text: t("All partitions") }), ...partitions.map((each) => el("option", { value: String(each.partition), text: t("Partition {0}", each.partition), selected: query.partition === String(each.partition) }))],
+			),
+			el("select", { class: "k-select", "aria-label": t("How many"), onchange: (event) => (query.limit = event.target.value) }, ["20", "100", "500", "2000"].map((value) => el("option", { value, text: value, selected: query.limit === value }))),
+			button(t("Read"), () => read(), "primary small", "play"),
+			el("span", { class: "kf-divider" }),
+			el("input", {
+				class: "k-input kf-search",
+				type: "search",
+				placeholder: t("Filter by key, value or header"),
+				"aria-label": t("Filter by key, value or header"),
+				value: query.filter,
+				oninput: (event) => {
+					query.filter = event.target.value;
+					render();
+					const again = app.querySelector(".kf-search");
+					again?.focus();
+					again?.setSelectionRange(again.value.length, again.value.length);
+				},
+			}),
+			el("span", { class: "k-spacer" }),
+			button(following ? t("Stop following") : t("Follow"), toggleFollow, following ? "stop small" : "small", following ? "pause" : "play", { "aria-pressed": String(following !== null) }),
+			readOnly ? null : button(t("Send a message"), () => ((producing = !producing), render()), "small", "send", { "aria-pressed": String(producing) }),
+		]);
+	}
+
+	function producer() {
+		const area = (key, label, rows) => {
+			const element = el("textarea", { class: "k-textarea k-mono x-textarea", rows, "aria-label": label, placeholder: label, oninput: (event) => (draft[key] = event.target.value) });
+			element.value = draft[key];
+			return element;
+		};
+		return el("div", { class: "kf-producer" }, [
+			el("div", { class: "kf-producer-row" }, [
+				el("input", { class: "k-input k-mono", "aria-label": t("Key (optional)"), placeholder: t("Key (optional)"), value: draft.key, oninput: (event) => (draft.key = event.target.value) }),
+				el("select", { class: "k-select", "aria-label": t("Partition to send to"), onchange: (event) => (draft.partition = event.target.value) }, [
+					el("option", { value: "", text: t("Partition by key") }),
+					...(info?.partitions ?? []).map((each) => el("option", { value: String(each.partition), text: t("Partition {0}", each.partition) })),
+				]),
+			]),
+			area("value", t("Value"), 5),
+			area("headers", t("Headers, one name=value per line"), 2),
+			el("div", { class: "x-inline" }, [
+				button(t("Send"), send, "primary small", "send"),
+				prettyJson(draft.value) ? button(t("Format JSON"), () => ((draft.value = prettyJson(draft.value)), render()), "small ghost") : null,
+				el("span", { class: "k-spacer" }),
+				button(t("Close"), () => ((producing = false), render()), "small ghost"),
+			]),
+		]);
+	}
+
+	function detail(record) {
+		const value = shown(record.value);
+		const json = typeof record.value === "string" ? prettyJson(record.value) : null;
+		return el("div", { class: "kf-detail" }, [
+			el("div", { class: "x-inline" }, [
+				el("strong", { text: t("Partition {0}, offset {1}", record.partition, record.offset) }),
+				el("span", { class: "k-muted k-small", text: when(record.timestamp, kalem.language) }),
+				el("span", { class: "k-muted k-small", text: bytes(record.size) }),
+				el("span", { class: "k-spacer" }),
+				button(t("Copy the value"), () => copyText(value ?? "") && flash(t("Copied")), "small ghost", "copy"),
+				button(t("Copy as JSON"), () => copyText(JSON.stringify(record, null, 2)) && flash(t("Copied")), "small ghost", "copy"),
+				iconButton("close", t("Close"), () => ((selected = null), render())),
+			]),
+			el("div", { class: "fb-kv" }, [
+				el("span", { class: "k-muted", text: t("Key") }),
+				el("span", { class: "x-mono", text: shown(record.key) ?? "null" }),
+				...Object.entries(record.headers ?? {}).flatMap(([name, each]) => [el("span", { class: "k-muted", text: name }), el("span", { class: "x-mono", text: shown(each) ?? "null" })]),
+			]),
+			el("pre", { class: "x-pre kf-value", text: json ?? value ?? "null" }),
+		]);
+	}
+
+	function messages() {
+		const list = visible();
+		return [
+			controls(),
+			producing ? producer() : null,
+			el("div", { class: "x-table-wrap kf-records" }, [
+				el("table", { class: "x-table" }, [
+					el("thead", {}, [el("tr", {}, [t("Partition"), t("Offset"), t("Time"), t("Key"), t("Value")].map((name, index) => el("th", { class: index < 2 ? "num" : "", text: name })))]),
+					el(
+						"tbody",
+						{},
+						list.map((record) => {
+							const key = `${record.partition}:${record.offset}`;
+							return el("tr", { class: "clickable kf-record", "aria-selected": String(selected === key), onclick: () => ((selected = selected === key ? null : key), render()) }, [
+								el("td", { class: "num", text: String(record.partition) }),
+								el("td", { class: "num", text: String(record.offset) }),
+								el("td", { class: "kf-time", text: when(record.timestamp, kalem.language) }),
+								el("td", { class: "x-mono", text: shown(record.key) ?? "" }),
+								el("td", { class: "x-mono kf-cell", text: (shown(record.value) ?? "null").slice(0, 400) }),
+							]);
+						}),
+					),
+				]),
+				!loading && list.length === 0 ? el("div", { class: "x-empty-small", text: records.length === 0 ? t("No messages here.") : t("No message matches the filter.") }) : null,
+			]),
+			selected ? detail(records.find((record) => `${record.partition}:${record.offset}` === selected)) : null,
+		];
+	}
+
+	function partitions() {
+		if (!info) return [];
+		return [
+			el("div", { class: "x-table-wrap" }, [
+				el("table", { class: "x-table" }, [
+					el("thead", {}, [el("tr", {}, [t("Partition"), t("Leader"), t("Replicas"), t("In sync"), t("First offset"), t("End offset"), t("Messages")].map((name) => el("th", { text: name })))]),
+					el(
+						"tbody",
+						{},
+						info.partitions.map((row) =>
+							el("tr", {}, [
+								el("td", { class: "num", text: String(row.partition) }),
+								el("td", { text: String(row.leader ?? "-") }),
+								el("td", { text: row.replicas.join(", ") }),
+								el("td", { class: row.isr.length < row.replicas.length ? "kf-lag" : "", text: row.isr.join(", ") }),
+								el("td", { class: "num", text: String(row.earliest) }),
+								el("td", { class: "num", text: String(row.latest) }),
+								el("td", { class: "num", text: String(row.latest - row.earliest) }),
+							]),
+						),
+					),
+				]),
+			]),
+			readOnly
+				? null
+				: el("div", { class: "kf-danger" }, [
+						el("span", { class: "k-muted k-small", text: t("These cannot be undone.") }),
+						el("span", { class: "k-spacer" }),
+						confirmButton("eraser", t("Delete all messages"), t("Delete all messages?"), async () => {
+							try {
+								await kalem.call("deleteRecords", { id: target.id, topic: target.topic });
+								records = [];
+								await describe();
+								flash(t("Deleted"));
+							} catch (failure) {
+								error = failure.message;
+								render();
+							}
+						}, { small: false }),
+						confirmButton("trash", t("Delete the topic"), t("Delete the topic?"), async () => {
+							try {
+								await kalem.call("deleteTopic", { id: target.id, topic: target.topic });
+							} catch (failure) {
+								error = failure.message;
+								render();
+							}
+						}, { small: false }),
+					]),
+		];
+	}
+
+	function settings() {
+		if (!info) return [];
+		const rows = info.configs.filter((each) => showDefaults || !each.default);
+		let name = "";
+		let value = "";
+		return [
+			el("div", { class: "kf-controls" }, [
+				el("label", { class: "k-check k-small" }, [el("input", { type: "checkbox", checked: showDefaults, onchange: (event) => ((showDefaults = event.target.checked), render()) }), el("span", { text: t("Show the defaults too") })]),
+				el("span", { class: "k-spacer" }),
+				readOnly
+					? null
+					: [
+							el("input", { class: "k-input k-mono", list: "kf-config-names", placeholder: t("Setting"), "aria-label": t("Setting"), oninput: (event) => (name = event.target.value) }),
+							el("datalist", { id: "kf-config-names" }, info.configs.map((each) => el("option", { value: each.name }))),
+							el("input", { class: "k-input k-mono", placeholder: t("Value (empty: back to the default)"), "aria-label": t("New value"), oninput: (event) => (value = event.target.value) }),
+							button(t("Set"), async () => {
+								if (!name) return;
+								try {
+									await kalem.call("alterConfig", { id: target.id, topic: target.topic, name, value });
+									await describe();
+									flash(t("Saved"));
+								} catch (failure) {
+									error = failure.message;
+									render();
+								}
+							}, "small primary"),
+						],
+			]),
+			el("div", { class: "x-table-wrap" }, [
+				el("table", { class: "x-table" }, [
+					el("thead", {}, [el("tr", {}, [t("Setting"), t("Value"), t("Source")].map((label) => el("th", { text: label })))]),
+					el("tbody", {}, rows.map((each) => el("tr", { class: each.default ? "kf-default" : "" }, [el("td", { class: "x-mono", text: each.name }), el("td", { class: "x-mono", text: each.value ?? "" }), el("td", { class: "k-muted", text: each.source.toLowerCase().replaceAll("_", " ") })]))),
+				]),
+			]),
+		];
+	}
+
+	function render() {
+		if (!target) return;
+		const messagesCount = info ? info.partitions.reduce((sum, row) => sum + row.latest - row.earliest, 0) : total;
+		mount(
+			app,
+			el("div", { class: "k-toolbar x-toolbar" }, [
+				icon("inbox"),
+				el("span", { class: "x-title", text: target.topic }),
+				info ? el("span", { class: "k-muted k-small", text: t("{0} partitions · {1} messages", info.partitions.length, messagesCount) }) : null,
+				readOnly ? el("span", { class: "k-badge warn", text: t("read-only") }) : null,
+				el("span", { class: "k-spacer" }),
+				status ? el("span", { class: "k-badge ok", role: "status", text: status }) : null,
+				loading ? el("span", { class: "k-spinner" }) : null,
+				iconButton("refresh", t("Refresh"), () => Promise.all([describe(), tab === "messages" ? read() : null])),
+			]),
+			el(
+				"div",
+				{ class: "k-tabs kf-tabs", role: "tablist" },
+				[
+					["messages", t("Messages")],
+					["partitions", t("Partitions")],
+					["settings", t("Settings")],
+				].map(([id, label]) => el("button", { class: "k-tab", role: "tab", type: "button", "aria-selected": String(tab === id), onclick: () => ((tab = id), render()), text: label })),
+			),
+			error ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: error }), iconButton("close", t("Close"), () => ((error = ""), render()))]) : null,
+			...(tab === "messages" ? messages() : tab === "partitions" ? partitions() : settings()),
+		);
+	}
+}
