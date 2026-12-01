@@ -17,6 +17,13 @@ imzalar ve GitHub Pages'te yayınlar.
 | `database` | Veritabanı istemcisi: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite ya da herhangi bir JDBC sürücüsü (Maven'dan ya da kendi Nexus'unuzdan indirilir); şema ağacı, belgelerin yerinde SQL konsolu, sıralanabilir sonuçlar, CSV/TSV/JSON/Markdown/INSERT kopyalama, transaction'lar, geçmiş, production için salt okunur bağlantı. Java 17+ ister |
 | `dev-tools` | Geliştirici araçları, yalnız bu bilgisayarda: JWT çözme ve imza doğrulama (HS/RS/PS/ES/EdDSA), Base64/Base64URL, JSON ↔ XML dönüşümü ve biçimlendirme, zaman damgası (s/ms/µs/ns, ISO, saat dilimleri), UUID v4/v7 üretme ve inceleme; hepsi asistanın da aracı |
 | `sonarqube` | SonarQube (Server ya da Cloud): durum çubuğunda kalite kapısı, ölçümler (bütün kod ve yeni kod), dosyalara göre sorunlar ve süzgeçler, güvenlik hotspot'ları; bir sorun kodu ve kuralın açıklamasıyla sekmede açılır. Proje `sonar-project.properties`, `pom.xml` ya da `build.gradle`'dan bulunur |
+| `redis` | Redis istemcisi (Redis, Valkey, TLS'li yönetilen Redis): anahtarları SCAN ile ön eklerine göre ağaçta gezme, desen ve tipe göre süzme; string, hash, list, set, sorted set, stream ve JSON değerlerini görme ve değiştirme, TTL, yeniden adlandırma, silme; belgelerin yanında redis-cli konsolu; production için salt okunur bağlantı. Java 17+ ister |
+| `kafka` | Kafka istemcisi: topic'ler, partition ve offset'ler, ayarlar; consumer group'lar, üyeleri ve lag'i; mesajları sondan, baştan, bir offset'ten ya da bir zamandan okuma (group'a katılmadan), anahtar/değer/başlığa göre süzme, canlı takip; anahtar ve başlıklarla mesaj gönderme; topic oluşturma, ayar değiştirme, boşaltma, silme; group offset'lerini taşıma. PLAINTEXT, SSL, SASL (PLAIN, SCRAM). Kafka istemcisi Maven'dan iner, Java 17+ ister |
+| `s3` | AWS S3 ve S3 uyumlu sunucular (MinIO, Ceph, Wasabi, R2) için dosya yöneticisi: bucket'ları klasör gibi gezme, metin dosyalarını sekmede açıp kaydetme, dosya/klasör yükleme (sürükle-bırak da), indirme, yeniden adlandırma, silme, metadata, 7 gün geçerli bağlantı. İmza (SigV4) eklentinin içinde, Java 17+ ister |
+| `ssh` | SSH (SFTP) ile sunucu dosya yöneticisi: klasörleri gezme, metin dosyalarını sekmede açıp kaydetme, yükleme, indirme, yeniden adlandırma, silme, izinler; sunucuda komut çalıştıran sekme (cd ile gidilen klasörü hatırlar). Parola ya da özel anahtar; sunucu anahtarı ilk bağlantıda kaydedilir, değişirse bağlanmaz. JSch Maven'dan iner, Java 17+ ister |
+| `elasticsearch` | Elasticsearch ve OpenSearch istemcisi, doğrudan ya da Kibana / OpenSearch Dashboards üzerinden: küme sağlığı, indeksler, alias'lar, data stream'ler; dokümanları sorgu metniyle ya da JSON ile arama, seçilen sütunlar, sayfalama; doküman düzenleme ve silme; mapping ve ayarlar; Dev Tools benzeri konsol |
+| `prometheus` | Prometheus (ya da Thanos, Mimir, VictoriaMetrics) ve Grafana: PromQL sorgularını zaman aralığında grafikle ya da anlık değerleriyle görme, otomatik yenileme; alarm veren uyarılar, kurallar, çökmüş hedefler; Grafana'nın Prometheus veri kaynakları, kendi uyarıları ve dashboard'ları |
+| `mq` | Mesaj kuyrukları, web API'leri üzerinden: RabbitMQ (management), ActiveMQ Classic ve Artemis (Jolokia), IBM MQ (mqweb REST). Kuyruklar ve bekleyen mesaj sayısı, mesajlara göz atma, başlıklı mesaj gönderme, tek mesaj silme, mesajları başka kuyruğa taşıma (dead-letter'ı geri oynatma), kuyruğu boşaltma |
 
 ## Kalem'e eklemek
 
@@ -44,9 +51,12 @@ npx playwright test tests/jenkins   # biri
 
 Linux'ta ekransız ortamda `xvfb-run -a npx playwright test`. Tomcat testi
 yalnızca `KALEM_TEST_TOMCAT` bir Tomcat klasörünü gösterdiğinde çalışır.
-Mock Server ve Database testleri PATH'te Java 17+ (`java`, `javac`, `jar`)
-ister; Database testi `tests/fake-jdbc` altındaki sahte sürücüyü derleyip
-yerel bir sahte Maven deposundan indirtir, internete çıkmaz.
+Mock Server, Database, Redis, S3, SSH ve Kafka testleri PATH'te Java 17+
+(`java`, `javac`, `jar`) ister; SSH ve Kafka testleri gerekenleri (Apache MINA
+SSHD, JSch, Kafka istemcisi) bir kez Maven Central'dan indirir, Kafka testi
+broker'ı `mvn` ile toplayıp yerelde çalıştırır (erişilemezlerse atlanır).
+Database testi `tests/fake-jdbc` altındaki sahte sürücüyü derleyip yerel bir
+sahte Maven deposundan indirtir, internete çıkmaz.
 
 Eklenti API'si (`window.kalem`, izinler, panel kiti) Kalem'in belgelerinde:
 `kalem` reposunda `apps/desktop/extension-samples/README.md`. En küçük

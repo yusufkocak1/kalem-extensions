@@ -17,6 +17,7 @@ export function connectionForm({ t, title, fields, values: initial, onSave, onTe
 	function field(spec) {
 		if (spec.show && !spec.show(values)) return null;
 		const id = `${prefix}-${spec.key}`;
+		const label = typeof spec.label === "function" ? spec.label(values) : spec.label;
 		const value = values[spec.key];
 		const set = (next) => {
 			values[spec.key] = next;
@@ -31,7 +32,7 @@ export function connectionForm({ t, title, fields, values: initial, onSave, onTe
 						draw();
 					},
 				}),
-				el("span", { text: spec.label }),
+				el("span", { text: label }),
 			]);
 		let input;
 		if (spec.type === "select") {
@@ -49,7 +50,7 @@ export function connectionForm({ t, title, fields, values: initial, onSave, onTe
 				spec.options.map((option) => el("option", { value: option.value, text: option.label, selected: option.value === value })),
 			);
 		} else if (spec.type === "textarea") {
-			input = el("textarea", { class: "k-textarea k-mono x-textarea", id, rows: spec.rows ?? 3, placeholder: spec.placeholder ?? "", oninput: (event) => set(event.target.value) });
+			input = el("textarea", { class: "k-textarea k-mono x-textarea", id, rows: spec.rows ?? 3, placeholder: (typeof spec.placeholder === "function" ? spec.placeholder(values) : spec.placeholder) ?? "", oninput: (event) => set(event.target.value) });
 			input.value = value ?? "";
 		} else {
 			input = el("input", {
@@ -57,14 +58,14 @@ export function connectionForm({ t, title, fields, values: initial, onSave, onTe
 				id,
 				type: spec.type === "password" ? "password" : spec.type === "number" ? "number" : "text",
 				value: value ?? "",
-				placeholder: spec.placeholder ?? "",
+				placeholder: (typeof spec.placeholder === "function" ? spec.placeholder(values) : spec.placeholder) ?? "",
 				autocomplete: "off",
 				spellcheck: "false",
 				oninput: (event) => set(event.target.value),
 			});
 		}
 		return el("div", { class: `x-field${spec.wide === false ? " narrow" : ""}` }, [
-			el("label", { for: id, text: spec.label }),
+			el("label", { for: id, text: label }),
 			input,
 			spec.hint ? el("div", { class: "k-small k-muted", text: typeof spec.hint === "function" ? spec.hint(values) : spec.hint }) : null,
 		]);

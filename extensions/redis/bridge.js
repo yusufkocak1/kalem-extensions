@@ -35,7 +35,7 @@ export function javaBridge(kalem, t, { file, folder, title, classpath = async ()
 			await kalem.fs.mkdir(dir);
 			const source = join(dir, file);
 			await kalem.fs.writeText(source, await ownFile(file));
-			const jars = await classpath(home, join);
+			const jars = await classpath({ home, join, java });
 			const args = jars.length > 0 ? ["-cp", jars.join(kalem.platform === "win32" ? ";" : ":"), source] : [source];
 			helper = await startHelper(kalem, {
 				java,
