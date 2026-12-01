@@ -1,0 +1,42 @@
+{
+  "id": "kalem.elasticsearch",
+  "name": "Elasticsearch",
+  "version": "1.0.0",
+  "description": "A client for Elasticsearch and OpenSearch, directly or through Kibana / OpenSearch Dashboards: cluster health; indices, aliases and data streams with their documents and sizes; documents searched with a query string or a JSON query, in columns you choose, sorted by time, with paging and aggregations; a document's JSON, edited or deleted; mappings and settings; and a console like Dev Tools (GET /_cat/indices?v, Ctrl+Enter). Basic, bearer token or API key sign-in. Read-only connections send only requests that read. The assistant can list indices, search, read mappings and send requests that read; a change is asked first.",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": {
+    "kalem": ">=3.41.0"
+  },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "http": ["*"],
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [
+      {
+        "id": "clusters",
+        "title": "Search",
+        "dock": "left"
+      }
+    ],
+    "editors": [
+      {
+        "id": "index",
+        "title": "Index"
+      },
+      {
+        "id": "console",
+        "title": "Search Console"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open",
+        "title": "Open Elasticsearch"
+      }
+    ]
+  }
+}

@@ -1,0 +1,127 @@
+.kf-filter {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 6px 4px 26px;
+}
+
+.kf-filter .k-input {
+	height: 28px;
+}
+
+.kf-create {
+	display: grid;
+	gap: 6px;
+	margin: 4px 6px 8px 26px;
+	padding: 8px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: var(--k-radius);
+}
+
+.kf-create .k-input {
+	height: 28px;
+}
+
+.kf-number {
+	width: 80px !important;
+}
+
+.kf-lag {
+	color: var(--k-warn);
+	font-weight: 600;
+}
+
+.kf-tabs {
+	flex: none;
+	padding: 0 12px;
+}
+
+.kf-controls {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--k-soft-line);
+}
+
+.kf-controls .k-input,
+.kf-controls .k-select {
+	width: auto;
+	height: 30px;
+}
+
+.kf-search {
+	min-width: 200px;
+}
+
+.kf-divider {
+	width: 1px;
+	height: 22px;
+	background: var(--k-line);
+}
+
+.kf-producer {
+	display: grid;
+	gap: 6px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--k-line);
+	background: var(--k-panel);
+}
+
+.kf-producer-row {
+	display: flex;
+	gap: 6px;
+}
+
+.kf-producer-row .k-input {
+	flex: 1;
+}
+
+.kf-producer-row .k-select {
+	width: auto;
+}
+
+.kf-records .kf-cell {
+	max-width: 640px;
+}
+
+.kf-time {
+	color: var(--k-muted);
+	white-space: nowrap;
+}
+
+.kf-detail {
+	display: grid;
+	gap: 8px;
+	max-height: 45%;
+	padding: 8px 12px;
+	overflow: auto;
+	border-top: 1px solid var(--k-line);
+	background: var(--k-panel);
+}
+
+.kf-value {
+	max-height: 320px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: var(--k-radius);
+	background: var(--k-bg);
+}
+
+.kf-danger {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-top: 1px solid var(--k-line);
+}
+
+.kf-default td {
+	color: var(--k-muted);
+}
+
+.kf-reset {
+	border-top: 1px solid var(--k-line);
+	border-bottom: 0;
+	background: var(--k-panel);
+}

@@ -1,0 +1,51 @@
+{
+  "id": "kalem.s3",
+  "name": "S3",
+  "version": "1.0.0",
+  "description": "A file manager for AWS S3 and the servers that speak its API (MinIO, Ceph, Wasabi, Cloudflare R2…): browse buckets like folders, sort and filter, open text files (JSON, CSV, logs, configuration) in a tab and save them back, upload files and folders (or drop them in), download, rename, delete, see an object's metadata and copy a link that works for a week. Read-only connections, temporary credentials, path-style addresses. The assistant can list and read objects; writing one is asked first. Needs Java 17 or later.",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": {
+    "kalem": ">=3.41.0"
+  },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "process": true,
+    "files": true,
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [
+      {
+        "id": "buckets",
+        "title": "S3",
+        "dock": "left"
+      }
+    ],
+    "editors": [
+      {
+        "id": "browser",
+        "title": "S3 Bucket"
+      },
+      {
+        "id": "file",
+        "title": "S3 File"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open",
+        "title": "Open S3"
+      }
+    ],
+    "settings": [
+      {
+        "key": "java",
+        "type": "string",
+        "title": "Java: the java program or a JDK folder",
+        "default": "java"
+      }
+    ]
+  }
+}
