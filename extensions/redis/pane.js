@@ -342,7 +342,7 @@ export function startPane(kalem, t, app) {
 		const focused = document.activeElement;
 		const focusKey = focused?.classList?.contains("rd-filter") ? focused.closest("[data-for]")?.dataset.for : null;
 		const body = editing
-			? form()
+			? (editing.form ??= form())
 			: state.connections.length === 0
 				? el("div", { class: "k-empty" }, [
 						el("div", { class: "k-empty-icon" }, [icon("database")]),

@@ -1,0 +1,61 @@
+{
+  "id": "kalem.ssh",
+  "name": "SSH",
+  "version": "1.0.0",
+  "description": "A file manager for servers over SSH (SFTP): browse folders, sort and filter, open text files (logs, configuration) in a tab and save them back, upload files and folders (or drop them in), download, rename, delete and see permissions; and a tab that runs commands on the server, keeping the folder you cd'd to. Sign in with a password or a private key; the server's host key is remembered the first time and a changed one is refused. Read-only connections. The assistant can list folders and read files; running a command or writing a file is asked first. Needs Java 17 or later (JSch is downloaded from Maven the first time).",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": {
+    "kalem": ">=3.41.0"
+  },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "process": true,
+    "files": true,
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [
+      {
+        "id": "hosts",
+        "title": "SSH",
+        "dock": "left"
+      }
+    ],
+    "editors": [
+      {
+        "id": "browser",
+        "title": "Remote Files"
+      },
+      {
+        "id": "file",
+        "title": "Remote File"
+      },
+      {
+        "id": "terminal",
+        "title": "SSH Commands"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open",
+        "title": "Open SSH"
+      }
+    ],
+    "settings": [
+      {
+        "key": "java",
+        "type": "string",
+        "title": "Java: the java program or a JDK folder",
+        "default": "java"
+      },
+      {
+        "key": "mavenRepository",
+        "type": "string",
+        "title": "Maven repository JSch is downloaded from (e.g. your Nexus or Artifactory)",
+        "default": "https://repo1.maven.org/maven2"
+      }
+    ]
+  }
+}

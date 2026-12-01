@@ -158,7 +158,7 @@ export function startPane(kalem, t, app) {
 			notice ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: notice }), iconButton("close", t("Close"), () => ((notice = ""), render()))]) : null,
 			el("div", { class: "x-scroll" }, [
 				editing
-					? form()
+					? (editing.form ??= form())
 					: state.connections.length === 0
 						? el("div", { class: "k-empty" }, [
 								el("div", { class: "k-empty-icon" }, [icon("bucket")]),
