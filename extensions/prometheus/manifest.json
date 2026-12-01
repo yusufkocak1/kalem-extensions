@@ -1,0 +1,42 @@
+{
+  "id": "kalem.prometheus",
+  "name": "Prometheus & Grafana",
+  "version": "1.0.0",
+  "description": "Metrics from Prometheus (or Thanos, Mimir, VictoriaMetrics) and Grafana: PromQL queries charted over a time range or shown as they are now, with metric names offered as you type, a crosshair with each series' value and auto refresh; firing and pending alerts, alerting rules and scrape targets that are down; through Grafana, its Prometheus data sources, its own alerts and its dashboards (opened in the browser). Basic or token sign-in (a Grafana service account token). The assistant can run PromQL, list alerts and down targets, and find dashboards.",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": {
+    "kalem": ">=3.41.0"
+  },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "http": ["*"],
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [
+      {
+        "id": "sources",
+        "title": "Metrics",
+        "dock": "left"
+      }
+    ],
+    "editors": [
+      {
+        "id": "query",
+        "title": "PromQL"
+      },
+      {
+        "id": "status",
+        "title": "Alerts and Targets"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open",
+        "title": "Open Prometheus & Grafana"
+      }
+    ]
+  }
+}
