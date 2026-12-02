@@ -71,10 +71,11 @@ test("the Terminal extension runs the shell in a real terminal: commands, cd, co
 	expect(errors).toEqual([]);
 });
 
-test("without a real terminal, each line runs on Enter; and the assistant reads a terminal and types into it", async () => {
+test("without a real terminal, each line runs on Enter; and the assistant reads a terminal, types into it and changes its font size", async () => {
 	const claude = await fakeClaude(await tempDir("terminal-agent"), "Terminal okundu.", [
 		{ name: "terminal_read", input: {} },
 		{ name: "terminal_send", input: { text: "echo from-assistant" } },
+		{ name: "extension_settings_set", input: { extension: "kalem.terminal", changes: [{ key: "fontSize", value: 18 }] } },
 	]);
 	const { app, page } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
 	await page.setViewportSize({ width: 1400, height: 900 });
@@ -95,12 +96,17 @@ test("without a real terminal, each line runs on Enter; and the assistant reads 
 	const card = assistant.locator(".assistant-approval").last();
 	await expect(card).toContainText("Terminal: run terminal_send?");
 	await card.getByRole("button", { name: "Allow" }).click();
+	const settingsCard = assistant.locator(".assistant-approval").last();
+	await expect(settingsCard).toContainText("Terminal › Font size: 13 → 18");
+	await settingsCard.getByRole("button", { name: "Allow" }).click();
 	await expect(assistant.locator(".assistant-assistant").last().locator(".assistant-markdown")).toContainText("Terminal okundu.", { timeout: 40_000 });
 	await expect(screen(pane)).toContainText("from-assistant");
 	const [call] = await claude.calls();
-	const [read, sent] = call?.tools ?? [];
+	const [read, sent, font] = call?.tools ?? [];
 	expect(read?.text).toContain("Open terminals: t1 (bash");
 	expect(read?.text).toContain("Hata: disk dolu");
 	expect(read?.text).not.toContain("\u001b");
 	expect(sent?.text).toMatch(/^Typed into t1 \(bash — [^)]+\)\.$/);
+	expect(font?.text).toBe("Changed: Terminal › Font size: 13 → 18.");
+	await expect(screen(pane)).toHaveCSS("font-size", "18px");
 });
