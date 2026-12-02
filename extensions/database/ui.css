@@ -359,6 +359,8 @@
 
 .dc-body {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
 	min-height: 0;
 }
 
@@ -395,6 +397,7 @@
 .dc-results {
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
 	min-height: 0;
 	background: var(--k-bg);
 }
@@ -429,6 +432,8 @@
 
 .dc-table-wrap {
 	flex: 1;
+	min-height: 0;
+	overflow: auto;
 }
 
 .dc-table {
