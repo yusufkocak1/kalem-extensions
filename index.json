@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"name": "Kalem Eklentileri",
-	"updated": "2026-12-01T19:07:22.592Z",
+	"updated": "2026-12-02T06:53:26.715Z",
 	"extensions": [
 		{
 			"id": "kalem.database",
@@ -36,6 +36,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkRhdGFiYXNlPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwYzQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzNmNzMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxlbGxpcHNlIGN4PSIzMiIgY3k9IjE3IiByeD0iMTUiIHJ5PSI2IiBmaWxsPSIjZTNmMGZiIi8+PHBhdGggZD0iTTE3IDE3djMwYzAgMy4zIDYuNyA2IDE1IDZzMTUtMi43IDE1LTZWMTciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2UzZjBmYiIgc3Ryb2tlLXdpZHRoPSIzLjUiLz48cGF0aCBkPSJNMTcgMjdjMCAzLjMgNi43IDYgMTUgNnMxNS0yLjcgMTUtNk0xNyAzN2MwIDMuMyA2LjcgNiAxNSA2czE1LTIuNyAxNS02IiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2YwZmIiIHN0cm9rZS13aWR0aD0iMyIgb3BhY2l0eT0iLjc1Ii8+PGNpcmNsZSBjeD0iNDciIGN5PSI0NyIgcj0iOSIgZmlsbD0iI2ZmZDE2NiIvPjxwYXRoIGQ9Ik00NCA0N2g2TTQ3IDQ0djYiIHN0cm9rZT0iIzE3M2Y3MyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "c9e15a8c50711b4ef98e5a608f6b8b8dcaf94b4492bd22417c92dc8973e97d54",
 			"size": 43405
+		},
+		{
+			"id": "kalem.database",
+			"name": "Database",
+			"version": "1.1.1",
+			"description": "A database client: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite or any JDBC driver, downloaded from Maven (or your own repository) the first time. Browse schemas, tables, views and columns; write SQL in a console tab beside the documents and run the statement at the cursor (Ctrl+Enter) or the whole script; see the rows in a sortable table and copy them as CSV, TSV, JSON, Markdown or INSERT statements. Auto-commit or your own transactions, a history, and read-only connections for production. The assistant can see the structure and run queries that read; a change it wants to make is asked first. Needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.database-1.1.1.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkRhdGFiYXNlPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwYzQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzNmNzMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxlbGxpcHNlIGN4PSIzMiIgY3k9IjE3IiByeD0iMTUiIHJ5PSI2IiBmaWxsPSIjZTNmMGZiIi8+PHBhdGggZD0iTTE3IDE3djMwYzAgMy4zIDYuNyA2IDE1IDZzMTUtMi43IDE1LTZWMTciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2UzZjBmYiIgc3Ryb2tlLXdpZHRoPSIzLjUiLz48cGF0aCBkPSJNMTcgMjdjMCAzLjMgNi43IDYgMTUgNnMxNS0yLjcgMTUtNk0xNyAzN2MwIDMuMyA2LjcgNiAxNSA2czE1LTIuNyAxNS02IiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2YwZmIiIHN0cm9rZS13aWR0aD0iMyIgb3BhY2l0eT0iLjc1Ii8+PGNpcmNsZSBjeD0iNDciIGN5PSI0NyIgcj0iOSIgZmlsbD0iI2ZmZDE2NiIvPjxwYXRoIGQ9Ik00NCA0N2g2TTQ3IDQ0djYiIHN0cm9rZT0iIzE3M2Y3MyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "0d580abcdb6e557a59f95780fdd5d8a0e80ff74e6eca3ffbd4d8f8bbc6f954b8",
+			"size": 43441
 		},
 		{
 			"id": "kalem.dev-tools",
@@ -174,6 +191,24 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkplbmtpbnM8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2QzMzgzMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzljMWYxYiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxOCIgY3k9IjMyIiByPSI1Ii8+PGNpcmNsZSBjeD0iNDYiIGN5PSIyMCIgcj0iNSIvPjxjaXJjbGUgY3g9IjQ2IiBjeT0iNDQiIHI9IjUiLz48cGF0aCBkPSJNMjMgMzBsMTgtOE0yMyAzNGwxOCA4Ii8+PC9nPjwvc3ZnPgo=",
 			"sha256": "761e7b484059052d305617e8fb6a568a18a0d921606915a970d8f9c627a1b911",
 			"size": 36780
+		},
+		{
+			"id": "kalem.jenkins",
+			"name": "Jenkins",
+			"version": "1.0.1",
+			"description": "Jenkins in Kalem, with QuickPipeline inside: parameterized pipelines read from Jenkins, a tree of environments whose variables targets inherit, quick actions (Start, Stop, Restart…) run on one target or a whole group after a preview, and the builds followed to their result. Browse jobs and builds, read consoles and stages, and let the assistant find why a build failed. Imports QuickPipeline's config.json.",
+			"publisher": "Kalem",
+			"engine": ">=3.37.0",
+			"permissions": {
+				"httpFromSettings": [
+					"url"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.jenkins-1.0.1.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkplbmtpbnM8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2QzMzgzMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzljMWYxYiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxOCIgY3k9IjMyIiByPSI1Ii8+PGNpcmNsZSBjeD0iNDYiIGN5PSIyMCIgcj0iNSIvPjxjaXJjbGUgY3g9IjQ2IiBjeT0iNDQiIHI9IjUiLz48cGF0aCBkPSJNMjMgMzBsMTgtOE0yMyAzNGwxOCA4Ii8+PC9nPjwvc3ZnPgo=",
+			"sha256": "6d573bfaa60e2e94bbad5aa400de68a4ce603d80a03e6ad5eb188e3d6aac0eb7",
+			"size": 36804
 		},
 		{
 			"id": "kalem.kafka",
@@ -578,6 +613,25 @@
 			"size": 22828
 		},
 		{
+			"id": "kalem.sonarqube",
+			"name": "SonarQube",
+			"version": "1.0.2",
+			"description": "SonarQube (Server or Cloud) beside your code: the quality gate in the status bar, with its failing conditions; bugs, vulnerabilities, code smells, coverage and duplications, overall and on new code; the open issues by file, filtered by severity, type and new code; the security hotspots to review. An issue opens as a tab with its code (from the folder, or as analysed) and its rule's explanation of why it matters and how to fix it. The project is found in sonar-project.properties, pom.xml or build.gradle, branches too. The assistant can read the gate, the issues and the rules, and fix them in the code.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"httpFromSettings": [
+					"url"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.sonarqube-1.0.2.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNvbmFyUXViZTwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMWY4ZWEzIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMGQ0NTUyIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMTQgNDhjMTYgMCAzMC0xMiAzMi0zMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTZmN2ZhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xNCAzOGMxMCAwIDIwLTggMjItMjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U2ZjdmYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii44Ii8+PHBhdGggZD0iTTE0IDI4YzUgMCAxMC00IDExLTEwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlNmY3ZmEiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuNiIvPjxjaXJjbGUgY3g9IjQ2IiBjeT0iNDYiIHI9IjgiIGZpbGw9IiM3ZmQ2YTQiLz48cGF0aCBkPSJNNDIuNSA0NmwyLjUgMi41IDQuNS01IiBmaWxsPSJub25lIiBzdHJva2U9IiMwZDQ1NTIiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K",
+			"sha256": "efde6e5f6f1f050bb78d9f128269bad260ed162e558a785de58d80c16c517ba1",
+			"size": 22845
+		},
+		{
 			"id": "kalem.ssh",
 			"name": "SSH",
 			"version": "1.0.0",
@@ -610,6 +664,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlRlcm1pbmFsPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFlMjQzMCIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iNDYiIGhlaWdodD0iMzgiIHJ4PSI1IiBmaWxsPSIjMGYxNDFjIiBzdHJva2U9IiMzYTQ1NTgiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0xOCAyNmw4IDYtOCA2IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZWVhZDQiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgMzloMTQiIHN0cm9rZT0iI2U1ZTdlYiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "cd968e362a73732bc15cdc7a14b5337cce36651d45452077b59cc0abc04f02c8",
 			"size": 89262
+		},
+		{
+			"id": "kalem.terminal",
+			"name": "Terminal",
+			"version": "1.1.0",
+			"description": "Terminals in Kalem, in a pane with tabs: your shell (bash, zsh, fish, PowerShell…) in the open folder or any other, with colours, tab completion, history, Ctrl+C, and full-screen programs (vi, top, less) that follow the pane's size. On Linux and macOS a real terminal is made with python3 (or the system's script); elsewhere the line you type runs on Enter. Copy with Ctrl+Shift+C (or Ctrl+C with a selection), paste with Ctrl+V. The assistant can read what a terminal shows to explain an error; typing a command into one is asked first.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.terminal-1.1.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlRlcm1pbmFsPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFlMjQzMCIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iNDYiIGhlaWdodD0iMzgiIHJ4PSI1IiBmaWxsPSIjMGYxNDFjIiBzdHJva2U9IiMzYTQ1NTgiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0xOCAyNmw4IDYtOCA2IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZWVhZDQiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgMzloMTQiIHN0cm9rZT0iI2U1ZTdlYiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "eebfa122d29f618461e76178154899cc2aed931bd6e289ad52e13175d1281b43",
+			"size": 89406
 		}
 	],
 	"blocked": []
