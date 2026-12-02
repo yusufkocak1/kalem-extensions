@@ -35,11 +35,13 @@ test("the Terminal extension runs the shell in a real terminal: commands, cd, co
 	await expect(pane.locator(".tm-term:not([hidden]) .xterm-fg-1", { hasText: "kirmizi" })).toBeVisible();
 
 	await type(page, "stty size");
-	const size = await screen(pane).evaluate((rows) => {
-		const lines = [...rows.children].map((row) => row.textContent?.trim() ?? "");
-		return lines.filter((line) => /^\d+ \d+$/.test(line)).at(-1);
-	});
-	const [rows, cols] = String(size).split(" ").map(Number);
+	const stty = () =>
+		screen(pane).evaluate((rows) => {
+			const lines = [...rows.children].map((row) => row.textContent?.trim() ?? "");
+			return lines.filter((line) => /^\d+ \d+$/.test(line)).at(-1) ?? "";
+		});
+	await expect.poll(stty).toMatch(/^\d+ \d+$/);
+	const [rows, cols] = (await stty()).split(" ").map(Number);
 	expect(rows).toBeGreaterThan(5);
 	expect(cols).toBeGreaterThan(60);
 
