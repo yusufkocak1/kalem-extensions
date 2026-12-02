@@ -24,8 +24,12 @@ export async function installExtension(
 	const card = block.locator(`.ext-card[data-extension="kalem.${name}"]`);
 	await expect(card.locator(".ext-badge")).toHaveText("Running");
 	for (const [label, value] of Object.entries(settings)) {
-		const field = card.locator("label", { hasText: label }).locator("input");
+		const field = card.locator("label", { hasText: label }).locator("input, select");
 		if (!(await field.isVisible())) await card.getByRole("button", { name: "Settings", exact: true }).click();
+		if (await field.evaluate((element) => element.tagName === "SELECT")) {
+			await field.selectOption(value);
+			continue;
+		}
 		await field.fill(value);
 		await field.press("Tab");
 	}

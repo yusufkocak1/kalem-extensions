@@ -75,7 +75,8 @@ test("without a real terminal, each line runs on Enter; and the assistant reads 
 	const claude = await fakeClaude(await tempDir("terminal-agent"), "Terminal okundu.", [
 		{ name: "terminal_read", input: {} },
 		{ name: "terminal_send", input: { text: "echo from-assistant" } },
-		{ name: "extension_settings_set", input: { extension: "kalem.terminal", changes: [{ key: "fontSize", value: 18 }] } },
+		{ name: "extension_settings_find", input: { query: "terminal" } },
+		{ name: "extension_settings_set", input: { extension: "kalem.terminal", changes: [{ key: "fontSize", value: 18 }, { key: "mode", value: "A real terminal with python3" }] } },
 	]);
 	const { app, page } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
 	await page.setViewportSize({ width: 1400, height: 900 });
@@ -98,15 +99,18 @@ test("without a real terminal, each line runs on Enter; and the assistant reads 
 	await card.getByRole("button", { name: "Allow" }).click();
 	const settingsCard = assistant.locator(".assistant-approval").last();
 	await expect(settingsCard).toContainText("Terminal › Font size: 13 → 18");
+	await expect(settingsCard).toContainText('Terminal › How the terminal is made: "pipe" → "pty"');
 	await settingsCard.getByRole("button", { name: "Allow" }).click();
 	await expect(assistant.locator(".assistant-assistant").last().locator(".assistant-markdown")).toContainText("Terminal okundu.", { timeout: 40_000 });
 	await expect(screen(pane)).toContainText("from-assistant");
 	const [call] = await claude.calls();
-	const [read, sent, font] = call?.tools ?? [];
+	const [read, sent, found, font] = call?.tools ?? [];
 	expect(read?.text).toContain("Open terminals: t1 (bash");
 	expect(read?.text).toContain("Hata: disk dolu");
 	expect(read?.text).not.toContain("\u001b");
 	expect(sent?.text).toMatch(/^Typed into t1 \(bash — [^)]+\)\.$/);
-	expect(font?.text).toBe("Changed: Terminal › Font size: 13 → 18.");
+	expect(found?.text).toContain('- mode: "How the terminal is made" = "pipe"; default "auto"; one of: "auto" (Automatic: python3, else script, else line by line), "pty" (A real terminal with python3)');
+	expect(found?.text).toContain('- fontSize: "Font size" = 13; default 13; a number');
+	expect(font?.text).toBe('Changed: Terminal › Font size: 13 → 18; Terminal › How the terminal is made: "pipe" → "pty".');
 	await expect(screen(pane)).toHaveCSS("font-size", "18px");
 });
