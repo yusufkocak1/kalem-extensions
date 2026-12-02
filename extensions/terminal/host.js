@@ -189,7 +189,9 @@ export async function activate(kalem) {
 	}
 
 	const ui = (name, handler) => kalem.ui.handle(name, handler);
-	ui("list", async () => ({ terminals: [...terminals].map(([id, each]) => ({ ...view(id, each), buffer: each.buffer })), fontSize: Number((await kalem.settings.get("fontSize")) || 13) }));
+	const fontSize = async () => Number((await kalem.settings.get("fontSize")) || 13);
+	ui("list", async () => ({ terminals: [...terminals].map(([id, each]) => ({ ...view(id, each), buffer: each.buffer })), fontSize: await fontSize() }));
+	ui("fontSize", async () => ({ fontSize: await fontSize() }));
 	ui("folders", async () => {
 		const env = await detect();
 		const folders = await kalem.workspace.folders().catch(() => []);

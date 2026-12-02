@@ -18,6 +18,7 @@ export async function activate(kalem) {
 		settings = await kalem.settings.all();
 		return settings;
 	};
+	kalem.settings.onDidChange?.(() => void refreshSettings());
 	const client = async () => {
 		await refreshSettings();
 		return createClient(kalem, {

@@ -1,7 +1,7 @@
 {
   "id": "kalem.terminal",
   "name": "Terminal",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Terminals in Kalem, in a pane with tabs: your shell (bash, zsh, fish, PowerShell…) in the open folder or any other, with colours, tab completion, history, Ctrl+C, and full-screen programs (vi, top, less) that follow the pane's size. On Linux and macOS a real terminal is made with python3 (or the system's script); elsewhere the line you type runs on Enter. Copy with Ctrl+Shift+C (or Ctrl+C with a selection), paste with Ctrl+V. The assistant can read what a terminal shows to explain an error; typing a command into one is asked first.",
   "publisher": "Kalem",
   "icon": "icon.svg",
@@ -43,8 +43,14 @@
       {
         "key": "mode",
         "type": "string",
-        "title": "How the terminal is made: auto, pty (python3), script or pipe",
-        "default": "auto"
+        "title": "How the terminal is made",
+        "default": "auto",
+        "values": [
+          { "value": "auto", "title": "Automatic: python3, else script, else line by line" },
+          { "value": "pty", "title": "A real terminal with python3" },
+          { "value": "script", "title": "A real terminal with the system's script" },
+          { "value": "pipe", "title": "Line by line, run on Enter" }
+        ]
       },
       {
         "key": "python",

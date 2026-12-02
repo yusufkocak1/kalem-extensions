@@ -275,6 +275,8 @@ export async function activate(kalem) {
 		await kalem.ui.post({ type: "workspace" }).catch(() => {});
 	});
 
+	kalem.settings.onDidChange?.(() => void schedule());
+
 	await load();
 	await schedule();
 	void refreshGate();

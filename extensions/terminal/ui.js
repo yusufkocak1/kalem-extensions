@@ -271,6 +271,14 @@ kalem.onMessage((message) => {
 	} else if (message.type === "new") open(message.cwd ?? undefined);
 });
 
+kalem.onSettingsChanged(async () => {
+	const next = (await kalem.call("fontSize")).fontSize;
+	if (next === fontSize) return;
+	fontSize = next;
+	for (const view of views.values()) view.term.options.fontSize = fontSize;
+	fitActive();
+});
+
 const first = await kalem.call("list");
 fontSize = first.fontSize;
 for (const info of first.terminals) attach(info, info.buffer);
