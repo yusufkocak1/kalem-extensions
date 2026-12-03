@@ -1,0 +1,54 @@
+{
+  "id": "kalem.kubernetes",
+  "name": "Kubernetes",
+  "version": "1.0.0",
+  "description": "Kubernetes and OpenShift clusters through your own kubectl (or oc) and kubeconfig, so every sign-in that works there works here (OpenShift login, EKS, GKE, AKS…). Choose a context, a namespace (an OpenShift project) and a kind: pods, deployments, statefulsets, daemonsets, jobs, cronjobs, services, ingresses, OpenShift routes and deployment configs, config maps, secrets, volume claims, autoscalers, events, nodes or any other resource, in a table that refreshes itself, with what is failing marked. A resource opens as a tab: its summary (containers, restarts, conditions, its pods), its YAML to edit and apply, kubectl describe and its events. Follow logs of a pod or of every pod of a deployment, open a shell in a container, forward a port to this computer, restart, scale, delete or run a cronjob now. Contexts can be made read-only; those with prod in their name start so. The assistant can see what is wrong in a namespace, read logs and resources, and, when you allow it, restart or scale.",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": { "kalem": ">=3.41.0" },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "process": true,
+    "files": true,
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [{ "id": "kubernetes", "title": "Kubernetes", "dock": "bottom" }],
+    "editors": [
+      { "id": "resource", "title": "Kubernetes Resource" },
+      { "id": "logs", "title": "Pod Logs" },
+      { "id": "shell", "title": "Pod Shell" }
+    ],
+    "commands": [
+      { "id": "open", "title": "Open Kubernetes" },
+      { "id": "refresh", "title": "Reload the Kubernetes Contexts" }
+    ],
+    "settings": [
+      {
+        "key": "kubectl",
+        "type": "string",
+        "title": "kubectl or oc: the program, or its full path",
+        "default": "kubectl"
+      },
+      {
+        "key": "refreshSeconds",
+        "type": "number",
+        "title": "Refresh the list every (seconds)",
+        "default": 10
+      },
+      {
+        "key": "logLines",
+        "type": "number",
+        "title": "Log lines read at first",
+        "default": 500
+      },
+      {
+        "key": "python",
+        "type": "string",
+        "title": "python3 for a real terminal in pod shells",
+        "default": "python3"
+      }
+    ]
+  }
+}
