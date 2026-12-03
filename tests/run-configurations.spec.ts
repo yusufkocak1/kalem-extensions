@@ -300,26 +300,26 @@ test("the assistant lists, runs and reads a run configuration once the user allo
 });
 
 async function multiModuleProject(): Promise<string> {
-	const folder = await tempDir("quickres");
+	const folder = await tempDir("orion");
 	await writeFile(
 		join(folder, "pom.xml"),
-		`<project><modelVersion>4.0.0</modelVersion><groupId>acme</groupId><artifactId>quickres</artifactId><version>1.0</version><packaging>pom</packaging>
+		`<project><modelVersion>4.0.0</modelVersion><groupId>acme</groupId><artifactId>orion</artifactId><version>1.0</version><packaging>pom</packaging>
 <modules><module>webapp</module><module>core</module></modules></project>`,
 	);
-	await mkdir(join(folder, "webapp", "target", "quickres", "WEB-INF"), { recursive: true });
-	await writeFile(join(folder, "webapp", "target", "quickres", "index.html"), "<h1>quickres</h1>");
+	await mkdir(join(folder, "webapp", "target", "orion", "WEB-INF"), { recursive: true });
+	await writeFile(join(folder, "webapp", "target", "orion", "index.html"), "<h1>orion</h1>");
 	await writeFile(
 		join(folder, "webapp", "pom.xml"),
 		`<project><modelVersion>4.0.0</modelVersion>
-<parent><groupId>acme</groupId><artifactId>quickres</artifactId><version>1.0</version></parent>
-<artifactId>quickres.webapp</artifactId><packaging>war</packaging>
-<dependencies><dependency><artifactId>quickres.core</artifactId></dependency></dependencies>
-<build><finalName>quickres</finalName></build></project>`,
+<parent><groupId>acme</groupId><artifactId>orion</artifactId><version>1.0</version></parent>
+<artifactId>orion.webapp</artifactId><packaging>war</packaging>
+<dependencies><dependency><artifactId>orion.core</artifactId></dependency></dependencies>
+<build><finalName>orion</finalName></build></project>`,
 	);
 	await mkdir(join(folder, "core"), { recursive: true });
 	await writeFile(
 		join(folder, "core", "pom.xml"),
-		`<project><parent><artifactId>quickres</artifactId><version>1.0</version></parent><artifactId>quickres.core</artifactId></project>`,
+		`<project><parent><artifactId>orion</artifactId><version>1.0</version></parent><artifactId>orion.core</artifactId></project>`,
 	);
 	return folder;
 }
@@ -335,25 +335,25 @@ test("a Tomcat configuration finds the folder's WAR artifacts, and deploys those
 
 	await pane.getByRole("tab", { name: "Deployment" }).click();
 	const list = pane.getByRole("listbox", { name: "Deploy at the server startup" });
-	await expect(list.getByRole("option")).toHaveText(["quickres.webapp:war exploded"]);
-	await expect(pane.getByLabel("Application context:")).toHaveValue("/quickres");
+	await expect(list.getByRole("option")).toHaveText(["orion.webapp:war exploded"]);
+	await expect(pane.getByLabel("Application context:")).toHaveValue("/orion");
 
 	await pane.getByRole("button", { name: "Add", exact: true }).click();
 	await pane.getByRole("button", { name: "Artifact…" }).click();
 	const dialog = pane.locator(".ij-dialog");
 	await expect(dialog).toContainText("Select Artifacts to Deploy");
-	await expect(dialog.getByRole("option")).toHaveText(["quickres.webapp:warnot built yet"]);
+	await expect(dialog.getByRole("option")).toHaveText(["orion.webapp:warnot built yet"]);
 	await dialog.getByRole("option").click();
 	await dialog.getByRole("button", { name: "OK" }).click();
 	await expect(list.getByRole("option")).toHaveCount(2);
-	await pane.getByLabel("Application context:").fill("/quickres-war");
+	await pane.getByLabel("Application context:").fill("/orion-war");
 
 	await pane.getByRole("tab", { name: "Server" }).click();
 	await pane.getByLabel("Application server:").fill("/opt/tomcat");
 	await pane.getByLabel("HTTP port:").fill("1453");
 	await expect(pane.getByLabel("URL:")).toHaveAttribute(
 		"placeholder",
-		"http://localhost:1453/quickres/",
+		"http://localhost:1453/orion/",
 	);
 	await pane.getByRole("button", { name: "Save" }).click();
 	await expect(pane.locator("#editor")).toBeHidden();
@@ -366,17 +366,17 @@ test("a Tomcat configuration finds the folder's WAR artifacts, and deploys those
 		buildArtifacts: true,
 		deployments: [
 			{
-				id: "quickres.webapp:war exploded",
-				artifact: "webapp/target/quickres",
+				id: "orion.webapp:war exploded",
+				artifact: "webapp/target/orion",
 				kind: "exploded",
 				module: "webapp",
 				build: "maven",
-				context: "/quickres",
+				context: "/orion",
 			},
 			{
-				id: "quickres.webapp:war",
-				artifact: "webapp/target/quickres.war",
-				context: "/quickres-war",
+				id: "orion.webapp:war",
+				artifact: "webapp/target/orion.war",
+				context: "/orion-war",
 			},
 		],
 	});
@@ -414,9 +414,9 @@ test("Tomcat deploys each artifact of its list at its own context, and is named 
 	await pane.getByRole("button", { name: "Run", exact: true }).click();
 	const output = pane.locator(".output");
 	await expect(output).toContainText("Server startup in", { timeout: 60_000 });
-	await expect.poll(() => opened(app)).toEqual([`http://localhost:${port}/quickres/`]);
-	expect(await (await fetch(`http://localhost:${port}/quickres/`)).text()).toBe(
-		"<h1>quickres</h1>",
+	await expect.poll(() => opened(app)).toEqual([`http://localhost:${port}/orion/`]);
+	expect(await (await fetch(`http://localhost:${port}/orion/`)).text()).toBe(
+		"<h1>orion</h1>",
 	);
 	expect(await (await fetch(`http://localhost:${port}/admin/`)).text()).toBe("<h1>admin</h1>");
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
@@ -428,11 +428,11 @@ test("a Tomcat configuration finds the artifacts of its working directory, Intel
 	const project = await tempDir("legacy");
 	await mkdir(join(project, ".idea", "artifacts"), { recursive: true });
 	await writeFile(
-		join(project, ".idea", "artifacts", "quickres_webapp_war_exploded.xml"),
+		join(project, ".idea", "artifacts", "orion_webapp_war_exploded.xml"),
 		`<component name="ArtifactManager">
-  <artifact type="exploded-war" name="quickres.webapp:war exploded">
-    <output-path>$PROJECT_DIR$/out/artifacts/quickres_webapp_war_exploded</output-path>
-    <root id="root"><element id="javaee-facet-resources" facet="quickres.webapp/web/Web" /></root>
+  <artifact type="exploded-war" name="orion.webapp:war exploded">
+    <output-path>$PROJECT_DIR$/out/artifacts/orion_webapp_war_exploded</output-path>
+    <root id="root"><element id="javaee-facet-resources" facet="orion.webapp/web/Web" /></root>
   </artifact>
 </component>`,
 	);
@@ -461,11 +461,11 @@ test("a Tomcat configuration finds the artifacts of its working directory, Intel
 	await expect(dialog.getByRole("option")).toHaveText([
 		"admin/target/admin-1.0",
 		"admin/target/legacy.war",
-		"quickres.webapp:war explodednot built yet",
+		"orion.webapp:war explodednot built yet",
 	]);
 	await dialog.getByRole("option").last().dblclick();
 	await expect(pane.getByLabel("Application context:")).toHaveValue(
-		"/quickres_webapp_war_exploded",
+		"/orion_webapp_war_exploded",
 	);
 	await pane.getByRole("tab", { name: "Server" }).click();
 	await pane.getByLabel("Application server:").fill("/opt/tomcat");
@@ -474,13 +474,13 @@ test("a Tomcat configuration finds the artifacts of its working directory, Intel
 	const stored = JSON.parse(await readFile(join(notes, ".kalem", "run.json"), "utf8"));
 	expect(stored.configurations[0].deployments).toEqual([
 		{
-			artifact: join(project, "out", "artifacts", "quickres_webapp_war_exploded"),
-			id: "quickres.webapp:war exploded",
+			artifact: join(project, "out", "artifacts", "orion_webapp_war_exploded"),
+			id: "orion.webapp:war exploded",
 			kind: "exploded",
 			module: "",
 			build: null,
 			project,
-			context: "/quickres_webapp_war_exploded",
+			context: "/orion_webapp_war_exploded",
 		},
 	]);
 	expect(errors).toEqual([]);
@@ -505,11 +505,11 @@ test("Tomcat builds its Maven artifact before launch, with Maven's output shown 
 	await mkdir(join(folder, "webapp", "src", "main", "webapp", "WEB-INF"), { recursive: true });
 	await writeFile(
 		join(folder, "pom.xml"),
-		"<project><modelVersion>4.0.0</modelVersion><groupId>acme</groupId><artifactId>quickres</artifactId><version>1.0</version><packaging>pom</packaging><modules><module>webapp</module></modules></project>",
+		"<project><modelVersion>4.0.0</modelVersion><groupId>acme</groupId><artifactId>orion</artifactId><version>1.0</version><packaging>pom</packaging><modules><module>webapp</module></modules></project>",
 	);
 	await writeFile(
 		join(folder, "webapp", "pom.xml"),
-		"<project><modelVersion>4.0.0</modelVersion><parent><groupId>acme</groupId><artifactId>quickres</artifactId><version>1.0</version></parent><artifactId>quickres.webapp</artifactId><packaging>war</packaging><build><finalName>quickres</finalName></build></project>",
+		"<project><modelVersion>4.0.0</modelVersion><parent><groupId>acme</groupId><artifactId>orion</artifactId><version>1.0</version></parent><artifactId>orion.webapp</artifactId><packaging>war</packaging><build><finalName>orion</finalName></build></project>",
 	);
 	await writeFile(join(folder, "webapp", "src", "main", "webapp", "index.html"), "<h1>built</h1>");
 	await writeFile(
@@ -527,12 +527,12 @@ test("Tomcat builds its Maven artifact before launch, with Maven's output shown 
 			buildArtifacts: true,
 			deployments: [
 				{
-					artifact: "webapp/target/quickres",
-					id: "quickres.webapp:war exploded",
+					artifact: "webapp/target/orion",
+					id: "orion.webapp:war exploded",
 					kind: "exploded",
 					module: "webapp",
 					build: "maven",
-					context: "/quickres",
+					context: "/orion",
 				},
 			],
 		},
@@ -542,10 +542,10 @@ test("Tomcat builds its Maven artifact before launch, with Maven's output shown 
 	await pane.getByRole("button", { name: "Run", exact: true }).click();
 	const output = pane.locator(".output");
 	await expect(output).toContainText("mvn package -DskipTests -pl webapp -am");
-	await expect(output).toContainText("Building quickres.webapp", { timeout: 120_000 });
+	await expect(output).toContainText("Building orion.webapp", { timeout: 120_000 });
 	await expect(output).toContainText("BUILD SUCCESS", { timeout: 120_000 });
 	await expect(output).toContainText("Server startup in", { timeout: 60_000 });
-	expect(await (await fetch(`http://localhost:${port}/quickres/`)).text()).toBe("<h1>built</h1>");
+	expect(await (await fetch(`http://localhost:${port}/orion/`)).text()).toBe("<h1>built</h1>");
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
 	await expect(output).toContainText("Process finished with exit code");
 });
