@@ -94,6 +94,12 @@
 	overflow: auto;
 }
 
+/* In a narrow column the empty state's buttons go one under the other. */
+.jk-empty-actions {
+	flex-wrap: wrap;
+	justify-content: center;
+}
+
 /* The group tree */
 
 .jk-tree {
