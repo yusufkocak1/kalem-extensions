@@ -82,10 +82,12 @@ export async function activate(kalem) {
 			const dir = join(home, "database");
 			await kalem.fs.mkdir(dir);
 			const file = join(dir, "JdbcBridge.java");
-			await kalem.fs.writeText(file, await ownFile("JdbcBridge.java"));
+			const text = await ownFile("JdbcBridge.java");
+			await kalem.fs.writeText(file, text);
 			const started = await startHelper(kalem, {
 				java,
-				file,
+				source: file,
+				text,
 				onMessage: (message) => {
 					if (message.event === "log") {
 						kalem.log(message.message);
@@ -229,7 +231,7 @@ export async function activate(kalem) {
 
 	async function remember(connection, sql, ok, ms, origin) {
 		const history = (await kalem.storage.get("history")) ?? [];
-		history.push({ connection: connection.id, sql: sql.slice(0, 20_000), ok, ms, at: new Date().toISOString(), origin });
+		history.push({ connection: connection.id, sql: sql.slice(0, 4000), ok, ms, at: new Date().toISOString(), origin });
 		await kalem.storage.set("history", history.slice(-HISTORY));
 	}
 

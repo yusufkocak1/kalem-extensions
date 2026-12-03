@@ -161,6 +161,8 @@ function schedule() {
 	clearInterval(timer);
 	timer = setInterval(
 		() => {
+			// A hidden pane catches up when it is shown: it reads on from where it left off.
+			if (document.hidden) return;
 			for (const file of files) void poll(logOf(file.path));
 		},
 		Math.max(250, Number(settings.pollMs) || 1000),

@@ -1,7 +1,7 @@
 {
   "id": "kalem.dev-tools",
   "name": "Developer Tools",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Small tools a developer reaches for every day, working on this computer only. JWT: the header and payload as JSON, the times as dates, whether it has expired, and its signature checked with the secret (HS256/384/512) or a public key in PEM or JWK (RS, PS, ES, EdDSA). Base64 and Base64URL: encode text as UTF-8 and decode it, with the bytes in hex when they are not text. JSON ↔ XML: either one to the other (attributes as @name, repeated elements as arrays), formatted or on one line. Timestamps: Unix seconds, milliseconds, microseconds or nanoseconds and dates in any time zone, the current time ticking. UUIDs: version 4 or time-ordered version 7, up to a thousand at once, and what a UUID says about itself. The assistant can use each of them too.",
   "publisher": "Kalem",
   "icon": "icon.svg",

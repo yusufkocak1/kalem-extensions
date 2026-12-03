@@ -340,6 +340,7 @@ function renderHead() {
 }
 
 function tick() {
+	if (document.hidden) return;
 	const time = view.head.querySelector(".head-time");
 	const session = sessionOf(current);
 	if (time === null || session === undefined) return;

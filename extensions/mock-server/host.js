@@ -109,10 +109,12 @@ export async function activate(kalem) {
 			const dir = join(properties["user.home"], ".kalem", "mock-server");
 			await kalem.fs.mkdir(dir);
 			const file = join(dir, "MockServer.java");
-			await kalem.fs.writeText(file, await ownFile("MockServer.java"));
+			const text = await ownFile("MockServer.java");
+			await kalem.fs.writeText(file, text);
 			const started = await startHelper(kalem, {
 				java,
-				file,
+				source: file,
+				text,
 				onMessage: (message) => void onHelper(message),
 				onLog: (text) => kalem.log(text),
 				onExit: (message) => {

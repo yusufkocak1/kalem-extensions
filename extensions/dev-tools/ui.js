@@ -450,6 +450,7 @@ function timeTool() {
 
 	tick();
 	const timer = setInterval(() => {
+		if (document.hidden) return;
 		tick();
 		if (options.input.trim() === "" || /^now$/i.test(options.input.trim())) update();
 	}, 1000);
