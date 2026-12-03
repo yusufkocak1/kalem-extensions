@@ -1,0 +1,242 @@
+.k-app {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+}
+
+.ns-kind {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	border-radius: 4px;
+	background: #2e9e6e;
+	color: #fff;
+	font-size: 10px;
+	font-weight: 700;
+}
+
+.ns-kind[data-kind="couchbase"] {
+	background: #d63a3a;
+}
+
+.ns-head {
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.ns-head > svg {
+	width: 16px;
+	height: 16px;
+	color: var(--k-accent);
+}
+
+.ns-tabs {
+	flex: none;
+	padding-inline: 10px;
+}
+
+.ns-notice,
+.ns-error,
+.ns-hint {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 8px 12px 0;
+	white-space: pre-wrap;
+}
+
+.ns-content {
+	flex: 1;
+	min-height: 0;
+	padding: 10px 14px 18px;
+}
+
+.ns-documents,
+.ns-aggregate,
+.ns-indexes {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.ns-query {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+}
+
+.ns-query-field {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 150px;
+}
+
+.ns-query-field.wide {
+	flex: 1;
+	min-width: 260px;
+}
+
+.ns-query-field .k-input,
+.ns-query-field .k-select {
+	height: 30px;
+}
+
+.ns-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.ns-count {
+	font-variant-numeric: tabular-nums;
+}
+
+.ns-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.ns-doc {
+	border: 1px solid var(--k-soft-line);
+	border-radius: var(--k-radius);
+	background: var(--k-panel);
+}
+
+.ns-doc-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+}
+
+.ns-doc-id {
+	overflow: hidden;
+	font-size: 12px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ns-fold {
+	display: inline-grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--k-muted);
+	cursor: pointer;
+}
+
+.ns-fold svg {
+	width: 12px;
+	height: 12px;
+	transition: transform 120ms var(--k-ease);
+}
+
+.ns-doc.open .ns-fold svg {
+	transform: rotate(90deg);
+}
+
+.ns-json {
+	max-height: 7.5em;
+	margin: 0;
+	overflow: hidden;
+	border-top: 1px solid var(--k-soft-line);
+	background: var(--k-field);
+	font-size: 12px;
+	-webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+	mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+
+.ns-doc.open .ns-json {
+	max-height: none;
+	overflow: auto;
+	-webkit-mask-image: none;
+	mask-image: none;
+}
+
+.tok-special {
+	color: var(--tok-literal);
+}
+
+.ns-table-wrap {
+	max-height: 70vh;
+	overflow: auto;
+}
+
+.ns-table {
+	width: max-content;
+	min-width: 100%;
+	font-size: 12px;
+}
+
+.ns-table td {
+	max-width: 360px;
+	overflow: hidden;
+	font-family: var(--k-mono);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.ns-table td.ns-missing {
+	background: color-mix(in srgb, var(--k-hover) 60%, transparent);
+}
+
+.ns-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px;
+	border: 1px solid var(--k-accent);
+	border-radius: var(--k-radius);
+	background: var(--k-panel);
+}
+
+.ns-editor-area {
+	min-height: 260px;
+	padding: 10px 12px;
+	resize: vertical;
+	font-size: 12.5px;
+	line-height: 1.5;
+	tab-size: 2;
+}
+
+.ns-key {
+	width: 280px;
+	height: 28px;
+}
+
+.ns-pipeline {
+	min-height: 150px;
+	padding: 10px 12px;
+	resize: vertical;
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+
+.ns-index-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.ns-index-form .k-input {
+	width: 240px;
+	height: 28px;
+}
+
+.ns-actions-cell {
+	width: 1%;
+	text-align: right;
+}
