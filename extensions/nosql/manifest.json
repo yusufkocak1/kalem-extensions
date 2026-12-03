@@ -1,7 +1,7 @@
 {
   "id": "kalem.nosql",
   "name": "NoSQL",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MongoDB and Couchbase in Kalem. MongoDB through its official Java driver (downloaded from Maven, or your own repository, the first time; needs Java 17 or later): databases and collections, documents found with a filter, projection and sort in Extended JSON and paged, shown as documents or a table; insert, edit and delete; aggregation pipelines; indexes made and dropped. Couchbase Server or Capella through its REST and query services: buckets, scopes and collections; documents read by key or a SQL++ condition, written and deleted; a SQL++ console; indexes and a primary index when one is needed. Connections can be read-only for production. The assistant can see the structure, find documents, aggregate and run SQL++ that reads.",
   "publisher": "Kalem",
   "icon": "icon.svg",

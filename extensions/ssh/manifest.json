@@ -1,7 +1,7 @@
 {
   "id": "kalem.ssh",
   "name": "SSH",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A file manager for servers over SSH (SFTP): browse folders, sort and filter, open text files (logs, configuration) in a tab and save them back, upload files and folders (or drop them in), download, rename, delete and see permissions; and a tab that runs commands on the server, keeping the folder you cd'd to. Sign in with a password or a private key; the server's host key is remembered the first time and a changed one is refused. Read-only connections. The assistant can list folders and read files; running a command or writing a file is asked first. Needs Java 17 or later (JSch is downloaded from Maven the first time).",
   "publisher": "Kalem",
   "icon": "icon.svg",

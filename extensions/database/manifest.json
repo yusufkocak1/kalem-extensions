@@ -1,7 +1,7 @@
 {
   "id": "kalem.database",
   "name": "Database",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "A database client: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite or any JDBC driver, downloaded from Maven (or your own repository) the first time. Browse schemas, tables, views and columns; write SQL in a console tab beside the documents and run the statement at the cursor (Ctrl+Enter) or the whole script; see the rows in a sortable table and copy them as CSV, TSV, JSON, Markdown or INSERT statements. Auto-commit or your own transactions, a history, and read-only connections for production. The assistant can see the structure and run queries that read; a change it wants to make is asked first. Needs Java 17 or later.",
   "publisher": "Kalem",
   "icon": "icon.svg",

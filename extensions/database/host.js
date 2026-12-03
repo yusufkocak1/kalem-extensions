@@ -6,6 +6,10 @@ import { isReadOnly, splitStatements } from "./sql.js";
 const HISTORY = 200;
 const TOOL_ROWS = 200;
 const TOOL_CELL = 300;
+const LOST =
+	/closed|broken pipe|connection reset|I\/O error|Communications link failure|No more data to read from socket|connection (?:is |was )?(?:lost|aborted|dropped|terminated)|terminating connection|ORA-(?:03113|03114|03135|02396|01012)|Not connected\./i;
+
+const isLost = (error) => String(error?.sqlState ?? "").startsWith("08") || LOST.test(String(error?.message ?? ""));
 
 export async function activate(kalem) {
 	const t = translator(kalem.language);
@@ -78,10 +82,12 @@ export async function activate(kalem) {
 			const dir = join(home, "database");
 			await kalem.fs.mkdir(dir);
 			const file = join(dir, "JdbcBridge.java");
-			await kalem.fs.writeText(file, await ownFile("JdbcBridge.java"));
+			const text = await ownFile("JdbcBridge.java");
+			await kalem.fs.writeText(file, text);
 			const started = await startHelper(kalem, {
 				java,
-				file,
+				source: file,
+				text,
 				onMessage: (message) => {
 					if (message.event === "log") {
 						kalem.log(message.message);
@@ -180,15 +186,36 @@ export async function activate(kalem) {
 		await connect(connection.id);
 	}
 
-	async function runSql(connection, sql, { maxRows = 500, timeout = 0, origin = "console" } = {}) {
+	/** Runs `work` on the connection; when the server dropped it, connects again and, if `retry`, runs it once more. */
+	async function onConnection(connection, work, retry) {
 		await ensureConnected(connection);
+		try {
+			return await work();
+		} catch (error) {
+			if (!isLost(error)) throw error;
+			const pending = sessions.get(connection.id)?.pending === true;
+			await command("close", { cid: connection.id }).catch(() => {});
+			sessions.delete(connection.id);
+			await push();
+			if (!retry || pending || error.sqlState === "08007") throw error;
+			kalem.log(`${connection.name}: the connection was dropped, connecting again`);
+			await ensureConnected(connection);
+			return work();
+		}
+	}
+
+	async function runSql(connection, sql, { maxRows = 500, timeout = 0, origin = "console" } = {}) {
 		if (connection.readOnly && !isReadOnly(sql))
 			throw new Error(t("{0} is read-only: only statements that read can run on it.", connection.name));
 		const qid = `q${++nextQuery}`;
 		running.set(connection.id, qid);
 		const started = Date.now();
 		try {
-			const result = await command("query", { cid: connection.id, qid, sql, maxRows, timeout });
+			const result = await onConnection(
+				connection,
+				() => command("query", { cid: connection.id, qid, sql, maxRows, timeout }),
+				isReadOnly(sql),
+			);
 			const session = sessions.get(connection.id);
 			if (session) session.autoCommit = result.autoCommit;
 			if (!result.autoCommit && !isReadOnly(sql) && session) session.pending = true;
@@ -196,10 +223,6 @@ export async function activate(kalem) {
 			return result;
 		} catch (error) {
 			await remember(connection, sql, false, Date.now() - started, origin);
-			if (/closed|broken pipe|connection reset|I\/O error|Communications link failure/i.test(error.message)) {
-				sessions.delete(connection.id);
-				await push();
-			}
 			throw error;
 		} finally {
 			if (running.get(connection.id) === qid) running.delete(connection.id);
@@ -208,7 +231,7 @@ export async function activate(kalem) {
 
 	async function remember(connection, sql, ok, ms, origin) {
 		const history = (await kalem.storage.get("history")) ?? [];
-		history.push({ connection: connection.id, sql: sql.slice(0, 20_000), ok, ms, at: new Date().toISOString(), origin });
+		history.push({ connection: connection.id, sql: sql.slice(0, 4000), ok, ms, at: new Date().toISOString(), origin });
 		await kalem.storage.set("history", history.slice(-HISTORY));
 	}
 
@@ -254,8 +277,11 @@ export async function activate(kalem) {
 	});
 	await ui("meta", async ({ id, kind, catalog, schema, table }) => {
 		const connection = connectionOf(id);
-		await ensureConnected(connection);
-		return command("meta", { cid: connection.id, kind, catalog: catalog ?? null, schema: schema ?? null, table: table ?? null });
+		return onConnection(
+			connection,
+			() => command("meta", { cid: connection.id, kind, catalog: catalog ?? null, schema: schema ?? null, table: table ?? null }),
+			true,
+		);
 	});
 	await ui("query", ({ id, sql, maxRows }) => runSql(connectionOf(id), String(sql ?? ""), { maxRows: Number(maxRows) || 500 }));
 	await ui("cancel", async (id) => {

@@ -1,7 +1,7 @@
 {
   "id": "kalem.redis",
   "name": "Redis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A Redis client (Redis, Valkey, KeyDB, managed Redis over TLS): browse keys by their prefix with SCAN, filter by pattern and type, see and change strings, hashes, lists, sets, sorted sets, streams and JSON values, set and clear time to live, rename and delete keys, and type commands in a redis-cli console beside your documents. Read-only connections for production. The assistant can find keys and read values; a change it wants to make is asked first. Needs Java 17 or later.",
   "publisher": "Kalem",
   "icon": "icon.svg",

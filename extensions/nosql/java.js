@@ -44,11 +44,58 @@ export async function ownFile(name) {
 	return response.text();
 }
 
+/** FNV-1a of the source: the folder its classes are compiled into is named after it. */
+function hashOf(text) {
+	let hash = 0x811c9dc5;
+	for (let index = 0; index < text.length; index++) {
+		hash ^= text.charCodeAt(index);
+		hash = Math.imul(hash, 0x01000193) >>> 0;
+	}
+	return hash.toString(16).padStart(8, "0");
+}
+
+const javacOf = (java) => java.replace(/java(\.exe)?$/i, (_, exe) => `javac${exe ?? ""}`);
+
+function exitCode(kalem, command, args) {
+	return new Promise((resolve, reject) => {
+		kalem.process
+			.spawn({ command, args }, (event) => {
+				if (event.type === "error") reject(new Error(event.message));
+				else if (event.type === "exit") resolve(event.code);
+			})
+			.catch(reject);
+	});
+}
+
 /**
- * Starts the helper; `onMessage` gets each JSON line it writes, `onExit` its end.
- * Resolves once the helper says it is ready.
+ * The helper's classes, compiled once into a folder beside its source: `java Helper.java` compiles it
+ * again at every start, which takes seconds. Null when it cannot be compiled here (no javac).
  */
-export function startHelper(kalem, { java, file, args = [], onMessage, onExit, onLog }) {
+export async function compiled(kalem, { java, source, text, classpath = [] }) {
+	const sep = kalem.platform === "win32" ? "\\" : "/";
+	const dir = `${source.replace(/[\\/][^\\/]*$/, "")}${sep}classes-${hashOf(`${text}\n${classpath.join("\n")}`)}`;
+	const done = `${dir}${sep}.compiled`;
+	if (await kalem.fs.exists(done)) return dir;
+	await kalem.fs.mkdir(dir);
+	const cp = classpath.length > 0 ? ["-cp", classpath.join(kalem.platform === "win32" ? ";" : ":")] : [];
+	const code = await exitCode(kalem, javacOf(java), ["--release", "17", "-encoding", "UTF-8", "-nowarn", "-d", dir, ...cp, source]).catch(() => null);
+	if (code !== 0) return null;
+	await kalem.fs.writeText(done, "");
+	return dir;
+}
+
+/**
+ * Starts the helper from its `source` (whose `text` it is), with the jars of `classpath`;
+ * `onMessage` gets each JSON line it writes, `onExit` its end. Resolves once the helper says it is ready.
+ */
+export async function startHelper(kalem, { java, source, text, classpath = [], args = [], onMessage, onExit, onLog }) {
+	const dir = await compiled(kalem, { java, source, text, classpath });
+	const separator = kalem.platform === "win32" ? ";" : ":";
+	const main = source.replace(/^.*[\\/]/, "").replace(/\.java$/, "");
+	const launch =
+		dir === null
+			? [...(classpath.length > 0 ? ["-cp", classpath.join(separator)] : []), source]
+			: ["-cp", [dir, ...classpath].join(separator), main];
 	return new Promise((resolve, reject) => {
 		let buffer = "";
 		let ready = false;
@@ -61,7 +108,8 @@ export function startHelper(kalem, { java, file, args = [], onMessage, onExit, o
 		};
 		kalem.process
 			.spawn(
-				{ command: java, args: ["-Dfile.encoding=UTF-8", "-Djava.net.useSystemProxies=true", file, ...args] },
+				// The serial collector keeps a small helper small: the default one reserves memory for many threads.
+				{ command: java, args: ["-Dfile.encoding=UTF-8", "-Djava.net.useSystemProxies=true", "-XX:+UseSerialGC", ...launch, ...args] },
 				(event) => {
 					if (event.type === "output" && event.stream === "stdout") {
 						buffer += event.text;

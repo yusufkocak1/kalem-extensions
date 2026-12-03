@@ -70,13 +70,17 @@ public class JdbcBridge {
     static final Map<String, Statement> RUNNING = new ConcurrentHashMap<>();
     static final Map<String, ClassLoader> LOADERS = new ConcurrentHashMap<>();
     static final ExecutorService SIDE = Executors.newCachedThreadPool(daemon("side"));
+    static final long IDLE_CHECK_MS = Long.getLong("kalem.idleCheckMs", 30_000);
 
     static final class Session {
-        final Connection connection;
+        volatile Connection connection;
+        final Map<String, Object> opened;
         final ExecutorService worker = Executors.newSingleThreadExecutor(daemon("db"));
+        volatile long used = System.currentTimeMillis();
 
-        Session(Connection connection) {
+        Session(Connection connection, Map<String, Object> opened) {
             this.connection = connection;
+            this.opened = opened;
         }
     }
 
@@ -160,7 +164,7 @@ public class JdbcBridge {
             case "connect":
                 return connect(cid, command);
             case "query":
-                return query(session(cid), Json.string(command.get("qid")), Json.string(command.get("sql")),
+                return query(live(cid), Json.string(command.get("qid")), Json.string(command.get("sql")),
                     (int) Json.number(command.get("maxRows")), (int) Json.number(command.get("timeout")));
             case "cancel": {
                 Statement statement = RUNNING.get(Json.string(command.get("qid")));
@@ -168,16 +172,27 @@ public class JdbcBridge {
                 return statement != null;
             }
             case "meta":
-                return meta(session(cid).connection, command);
-            case "commit":
-                session(cid).connection.commit();
+                return meta(live(cid).connection, command);
+            case "commit": {
+                Session session = session(cid);
+                session.connection.commit();
+                session.opened.put("pending", false);
                 return true;
-            case "rollback":
-                session(cid).connection.rollback();
+            }
+            case "rollback": {
+                Session session = session(cid);
+                session.connection.rollback();
+                session.opened.put("pending", false);
                 return true;
-            case "autoCommit":
-                session(cid).connection.setAutoCommit(Boolean.TRUE.equals(command.get("value")));
+            }
+            case "autoCommit": {
+                Session session = live(cid);
+                boolean value = Boolean.TRUE.equals(command.get("value"));
+                session.connection.setAutoCommit(value);
+                session.opened.put("autoCommit", value);
+                session.opened.put("pending", false);
                 return true;
+            }
             case "close": {
                 Session session = SESSIONS.remove(cid);
                 if (session != null) {
@@ -199,6 +214,46 @@ public class JdbcBridge {
         return session;
     }
 
+    /**
+     * The session, its connection checked first when it sat idle: servers, firewalls and poolers
+     * drop idle connections without a word, and the next statement would fail on the dead socket.
+     */
+    static Session live(String cid) throws Exception {
+        Session session = session(cid);
+        long now = System.currentTimeMillis();
+        if (now - session.used >= IDLE_CHECK_MS && !alive(session.connection)) {
+            boolean autoCommit = !Boolean.FALSE.equals(session.opened.get("autoCommit"));
+            Connection dead = session.connection;
+            // On a dead socket closing can block until the network gives up.
+            SIDE.submit(() -> {
+                try {
+                    dead.close();
+                } catch (Exception gone) {
+                    // Already closed.
+                }
+            });
+            session.connection = open(session.opened);
+            emit(Map.of("event", "log", "message", "Reconnected " + cid + " after the connection was dropped while idle."));
+            boolean lost = !autoCommit && Boolean.TRUE.equals(session.opened.get("pending"));
+            session.opened.put("pending", false);
+            if (lost)
+                throw new SQLException("The connection was dropped while idle; changes that were not committed are lost. It is connected again: run the statement again.", "08007");
+        }
+        session.used = now;
+        return session;
+    }
+
+    static boolean alive(Connection connection) {
+        try {
+            if (connection.isClosed()) return false;
+            return connection.isValid(5);
+        } catch (AbstractMethodError | java.sql.SQLFeatureNotSupportedException unsupported) {
+            return true;
+        } catch (Throwable broken) {
+            return false;
+        }
+    }
+
     static ClassLoader loaderFor(List<Object> jars) throws Exception {
         List<String> paths = new ArrayList<>();
         for (Object jar : jars) paths.add(String.valueOf(jar));
@@ -217,6 +272,31 @@ public class JdbcBridge {
     }
 
     static Object connect(String cid, Map<String, Object> command) throws Exception {
+        Map<String, Object> opened = new LinkedHashMap<>(command);
+        opened.put("pending", false);
+        Connection connection = open(opened);
+        Session old = SESSIONS.put(cid, new Session(connection, opened));
+        if (old != null) {
+            old.worker.shutdownNow();
+            try {
+                old.connection.close();
+            } catch (Exception ignored) {
+                // Replaced.
+            }
+        }
+        DatabaseMetaData meta = connection.getMetaData();
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("product", meta.getDatabaseProductName());
+        info.put("version", meta.getDatabaseProductVersion());
+        info.put("driver", meta.getDriverName() + " " + meta.getDriverVersion());
+        info.put("catalog", safe(connection::getCatalog));
+        info.put("schema", safe(connection::getSchema));
+        info.put("user", safe(meta::getUserName));
+        info.put("quote", safe(meta::getIdentifierQuoteString));
+        return info;
+    }
+
+    static Connection open(Map<String, Object> command) throws Exception {
         String url = Json.string(command.get("url"));
         List<Object> jars = command.get("jars") instanceof List<?> list ? new ArrayList<>(list) : new ArrayList<>();
         ClassLoader loader = loaderFor(jars);
@@ -253,25 +333,7 @@ public class JdbcBridge {
             // Kalem refuses changes on its side too.
         }
         connection.setAutoCommit(!Boolean.FALSE.equals(command.get("autoCommit")));
-        Session old = SESSIONS.put(cid, new Session(connection));
-        if (old != null) {
-            old.worker.shutdownNow();
-            try {
-                old.connection.close();
-            } catch (Exception ignored) {
-                // Replaced.
-            }
-        }
-        DatabaseMetaData meta = connection.getMetaData();
-        Map<String, Object> info = new LinkedHashMap<>();
-        info.put("product", meta.getDatabaseProductName());
-        info.put("version", meta.getDatabaseProductVersion());
-        info.put("driver", meta.getDriverName() + " " + meta.getDriverVersion());
-        info.put("catalog", safe(connection::getCatalog));
-        info.put("schema", safe(connection::getSchema));
-        info.put("user", safe(meta::getUserName));
-        info.put("quote", safe(meta::getIdentifierQuoteString));
-        return info;
+        return connection;
     }
 
     interface SqlSupplier<T> {
@@ -322,7 +384,10 @@ public class JdbcBridge {
             reply.put("results", results);
             reply.put("warnings", warnings);
             reply.put("ms", (System.nanoTime() - started) / 1_000_000);
-            reply.put("autoCommit", session.connection.getAutoCommit());
+            boolean autoCommit = session.connection.getAutoCommit();
+            if (!autoCommit && results.stream().anyMatch(each -> each instanceof Map<?, ?> map && map.containsKey("updateCount")))
+                session.opened.put("pending", true);
+            reply.put("autoCommit", autoCommit);
             return reply;
         } finally {
             RUNNING.remove(qid);

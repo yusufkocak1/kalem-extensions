@@ -1746,7 +1746,7 @@ function renderRuns() {
 }
 
 setInterval(() => {
-	if (runs.some((run) => run.status === "running" || run.status === "queued")) renderRuns();
+	if (!document.hidden && runs.some((run) => run.status === "running" || run.status === "queued")) renderRuns();
 }, 1000);
 
 // --- Import / export --------------------------------------------------------------------
