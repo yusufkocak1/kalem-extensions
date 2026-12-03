@@ -35,10 +35,15 @@ public class FakeDriver implements Driver {
         if (!"secret".equals(info.getProperty("password")))
             throw new SQLException("password authentication failed for user \"" + info.getProperty("user") + "\"", "28P01");
         boolean[] autoCommit = {true};
+        boolean[] dropped = {false};
         List<Object[]> pending = new ArrayList<>();
         Connection[] self = new Connection[1];
         self[0] = (Connection) proxy(Connection.class, (p, method, args) -> switch (method.getName()) {
-            case "createStatement" -> statement(self[0], autoCommit, pending);
+            case "createStatement" -> {
+                if (dropped[0]) throw new SQLException("I/O error: Connection reset", "08006");
+                yield statement(self[0], autoCommit, pending, dropped);
+            }
+            case "isValid" -> !dropped[0];
             case "getMetaData" -> metaData(info.getProperty("user"));
             case "setAutoCommit" -> {
                 autoCommit[0] = (Boolean) args[0];
@@ -61,12 +66,18 @@ public class FakeDriver implements Driver {
         return self[0];
     }
 
-    static Statement statement(Connection connection, boolean[] autoCommit, List<Object[]> pending) {
+    static Statement statement(Connection connection, boolean[] autoCommit, List<Object[]> pending, boolean[] dropped) {
         Object[] state = {null, -1, false, 0};
         return (Statement) proxy(Statement.class, (p, method, args) -> switch (method.getName()) {
             case "execute" -> {
                 String sql = ((String) args[0]).trim().toLowerCase(Locale.ROOT);
                 int max = (Integer) state[3];
+                // As a server or a firewall does to an idle connection: the next statement fails on it.
+                if (sql.equals("kill sessions")) {
+                    dropped[0] = true;
+                    state[1] = -1;
+                    yield false;
+                }
                 if (sql.contains("nope")) throw new SQLException("Table \"NOPE\" not found", "42S02");
                 if (sql.startsWith("select sleep")) {
                     long until = System.currentTimeMillis() + 20_000;

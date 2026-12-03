@@ -192,6 +192,24 @@ test("the Database extension downloads the driver, browses the schema, runs SQL 
 	await expect(rows).toHaveCount(2);
 	await expect(rows.nth(1)).toContainText("insert into orders values (4, 'Zeynep', 10, 'NEW')");
 
+	await sql.fill("kill sessions");
+	await sql.press("Control+Enter");
+	await expect(console.locator(".dc-update")).toContainText("Not committed yet");
+	await sql.fill("select * from audit");
+	await sql.press("Control+Enter");
+	await expect(console.locator(".dc-error")).toContainText("Connection reset");
+	await sql.press("Control+Enter");
+	await expect(rows).toHaveCount(2);
+
+	await console.getByRole("button", { name: "Auto-commit" }).click();
+	await sql.fill("kill sessions");
+	await sql.press("Control+Enter");
+	await expect(console.locator(".dc-update")).toContainText("0 rows affected");
+	await sql.fill("select * from audit");
+	await sql.press("Control+Enter");
+	await expect(rows).toHaveCount(2);
+	await expect(console.locator(".dc-error")).toHaveCount(0);
+
 	await sql.fill("select sleep(30)");
 	await sql.press("Control+Enter");
 	await console.getByRole("button", { name: "Stop" }).click();
@@ -199,7 +217,7 @@ test("the Database extension downloads the driver, browses the schema, runs SQL 
 
 	await console.getByRole("button", { name: "History" }).click();
 	await expect(console.locator(".dc-history-item").first()).toContainText("select sleep(30)");
-	await expect(console.locator(".dc-history-item")).toHaveCount(8);
+	await expect(console.locator(".dc-history-item")).toHaveCount(13);
 	expect(errors).toEqual([]);
 });
 
