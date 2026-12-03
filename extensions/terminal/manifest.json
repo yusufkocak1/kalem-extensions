@@ -1,7 +1,7 @@
 {
   "id": "kalem.terminal",
   "name": "Terminal",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Terminals in Kalem, in a pane with tabs: your shell (bash, zsh, fish, PowerShell…) in the open folder or any other, with colours, tab completion, history, Ctrl+C, and full-screen programs (vi, top, less) that follow the pane's size. On Linux and macOS a real terminal is made with python3 (or the system's script); elsewhere the line you type runs on Enter. Copy with Ctrl+Shift+C (or Ctrl+C with a selection), paste with Ctrl+V. The assistant can read what a terminal shows to explain an error; typing a command into one is asked first.",
   "publisher": "Kalem",
   "icon": "icon.svg",
