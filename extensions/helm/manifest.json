@@ -1,0 +1,29 @@
+{
+  "id": "kalem.helm",
+  "name": "Helm",
+  "version": "1.0.0",
+  "description": "Helm charts and releases through your own helm and kubeconfig. Releases of a context and namespace with their chart, revision and status; a release opens as a tab with its notes, the values it was installed with, its manifest and its history: change the values and see what would change in the cluster before you upgrade, roll back to any revision, compare two revisions. Chart repositories: add, update, search, and install a chart with its version and values after a dry run. The charts in the open folders: lint, render them with a values file as helm template does, update their dependencies, install them. Contexts can be made read-only; those with prod in their name start so. The assistant can read releases, their values and history, and check a chart; a rollback it wants to make is asked first.",
+  "publisher": "Kalem",
+  "icon": "icon.svg",
+  "engines": { "kalem": ">=3.41.0" },
+  "host": "host.js",
+  "ui": "ui.html",
+  "permissions": {
+    "process": true,
+    "files": true,
+    "assistantTools": true
+  },
+  "contributes": {
+    "panes": [{ "id": "helm", "title": "Helm", "dock": "bottom" }],
+    "editors": [
+      { "id": "release", "title": "Helm Release" },
+      { "id": "install", "title": "Install a Chart" },
+      { "id": "template", "title": "Chart Template" }
+    ],
+    "commands": [{ "id": "open", "title": "Open Helm" }],
+    "settings": [
+      { "key": "helm", "type": "string", "title": "helm: the program, or its full path", "default": "helm" },
+      { "key": "kubectl", "type": "string", "title": "kubectl (or oc), to list the contexts and namespaces", "default": "kubectl" }
+    ]
+  }
+}
