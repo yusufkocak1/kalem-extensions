@@ -132,6 +132,9 @@ const savedBar = el("div", {
 });
 const trendBox = el("section", { class: "graylog-trend", "aria-label": t("Trend") });
 
+/** What the host said went wrong, in the user's language where it is one of its fixed sentences. */
+const problem = (error) => t(String(error?.message ?? error).replace(/^Error: /, ""));
+
 const say = (text, error = false) => {
 	status.textContent = text;
 	status.classList.toggle("error", error);
@@ -369,7 +372,7 @@ async function run() {
 			el("div", { class: "graylog-error" }, [
 				el("div", { class: "k-notice error" }, [
 					icon("alert"),
-					el("span", { text: error.message }),
+					el("span", { text: problem(error) }),
 				]),
 			]),
 		);
@@ -387,7 +390,7 @@ const connect = () =>
 		},
 		(error) => {
 			showConnection(false);
-			if (!searched) say(error.message, true);
+			if (!searched) say(problem(error), true);
 		},
 	);
 
@@ -564,7 +567,7 @@ async function showTopValues(field) {
 		values = await kalem.call("topValues", { ...searchInput(), field, limit: 10 });
 	} catch (error) {
 		body.replaceChildren(
-			el("div", { class: "k-notice error" }, [icon("alert"), el("span", { text: error.message })]),
+			el("div", { class: "k-notice error" }, [icon("alert"), el("span", { text: problem(error) })]),
 		);
 		return;
 	}
@@ -835,7 +838,7 @@ async function pickFields() {
 			fields.unshift({ name: "timestamp", type: "date" });
 	} catch (error) {
 		list.replaceChildren(
-			el("div", { class: "k-notice error" }, [icon("alert"), el("span", { text: error.message })]),
+			el("div", { class: "k-notice error" }, [icon("alert"), el("span", { text: problem(error) })]),
 		);
 		return;
 	}
@@ -949,7 +952,7 @@ async function drawTrend() {
 		trend = await kalem.call("histogram", { ...searchInput(), splitBy: splitBy || undefined });
 	} catch (error) {
 		chart.replaceChildren(
-			el("div", { class: "k-notice error" }, [icon("alert"), el("span", { text: error.message })]),
+			el("div", { class: "k-notice error" }, [icon("alert"), el("span", { text: problem(error) })]),
 		);
 		return;
 	}

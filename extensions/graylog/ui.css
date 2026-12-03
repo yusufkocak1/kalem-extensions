@@ -1,5 +1,11 @@
 .graylog-bar .k-search {
-	flex: 1;
+	flex: 1 1 240px;
+	min-width: 200px;
+}
+
+/* A narrow pane: the query keeps room to be typed in, the rest goes to the next line. */
+form.graylog-bar {
+	flex-wrap: wrap;
 }
 
 .graylog-bar .k-search .k-input {

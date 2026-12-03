@@ -53,6 +53,13 @@ const TR = {
 	"Split the trend by this field": "Trendi bu alana göre böl",
 	"Copy value": "Değeri kopyala",
 	Close: "Kapat",
+	"Set the Graylog address in Settings › Extensions › Graylog.":
+		"Graylog adresini Ayarlar › Eklentiler › Graylog'dan girin.",
+	"Save a Graylog access token in Settings › Extensions › Graylog.":
+		"Ayarlar › Eklentiler › Graylog'dan bir erişim token'ı kaydedin.",
+	"Graylog did not accept the token (401).": "Graylog token'ı kabul etmedi (401).",
+	"The token's user may not do this in Graylog (403).":
+		"Token'ın kullanıcısının Graylog'da buna yetkisi yok (403).",
 };
 
 export function translator(language) {

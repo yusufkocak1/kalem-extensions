@@ -1062,7 +1062,7 @@ function targetsView() {
 					"Add a group (an environment such as Test), then targets under it, or import QuickPipeline's config.json.",
 				),
 			}),
-			el("div", { class: "k-row" }, [
+			el("div", { class: "k-row jk-empty-actions" }, [
 				button(t("Add group"), () => addGroup(null), "primary", "plus"),
 				button(t("Import QuickPipeline"), () => importExport("import"), "", "upload"),
 			]),
