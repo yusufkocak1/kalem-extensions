@@ -1,7 +1,7 @@
 {
   "id": "kalem.kubernetes",
   "name": "Kubernetes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Kubernetes and OpenShift clusters through your own kubectl (or oc) and kubeconfig, so every sign-in that works there works here (OpenShift login, EKS, GKE, AKS…). Choose a context, a namespace (an OpenShift project) and a kind: pods, deployments, statefulsets, daemonsets, jobs, cronjobs, services, ingresses, OpenShift routes and deployment configs, config maps, secrets, volume claims, autoscalers, events, nodes or any other resource, in a table that refreshes itself, with what is failing marked. A resource opens as a tab: its summary (containers, restarts, conditions, its pods), its YAML to edit and apply, kubectl describe and its events. Follow logs of a pod or of every pod of a deployment, open a shell in a container, forward a port to this computer, restart, scale, delete or run a cronjob now. Contexts can be made read-only; those with prod in their name start so. The assistant can see what is wrong in a namespace, read logs and resources, and, when you allow it, restart or scale.",
   "publisher": "Kalem",
   "icon": "icon.svg",

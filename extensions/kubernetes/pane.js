@@ -21,13 +21,27 @@ export function startPane(kalem, t, app) {
 	let customKind = "";
 	let timer = null;
 	let generation = 0;
+	let started = false;
 
 	const context = () => contexts.find((each) => each.name === selected.context) ?? null;
 	const definition = () => kindOf(selected.kind);
 	const readOnly = () => context()?.readOnly === true;
 
+	/** The pane's first call, asked again a few times: a pane that is just (re)loaded can call before Kalem answers. */
+	async function firstState() {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await kalem.call("state");
+			} catch (failure) {
+				if (attempt >= 5) throw failure;
+				await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+			}
+		}
+	}
+
 	async function start() {
-		const state = await kalem.call("state");
+		const state = await firstState();
+		started = true;
 		contexts = state.contexts;
 		forwards = state.forwards;
 		refreshSeconds = state.refreshSeconds;
@@ -357,6 +371,10 @@ export function startPane(kalem, t, app) {
 	}
 
 	function render() {
+		if (!started && !error) {
+			mount(app, el("div", { class: "k-empty" }, [el("span", { class: "k-spinner" })]));
+			return;
+		}
 		if (contexts.length === 0) {
 			mount(
 				app,
@@ -390,6 +408,7 @@ export function startPane(kalem, t, app) {
 	render();
 	schedule();
 	void start().catch((failure) => {
+		started = true;
 		error = failure.message;
 		render();
 	});
