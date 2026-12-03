@@ -1,7 +1,7 @@
 {
   "id": "kalem.kafka",
   "name": "Kafka",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A Kafka client: topics with their partitions, offsets and settings; consumer groups with their members and lag; messages read from the end, the beginning, an offset or a time (without joining a group, nothing is committed), filtered by key, value or header, shown as JSON and followed live; sending messages with a key and headers; creating topics, changing their settings, emptying and deleting them; moving a group's offsets. PLAINTEXT, SSL and SASL (PLAIN, SCRAM) with any extra client property. Read-only connections for production. The assistant can list topics, read messages and check lag; sending one is asked first. Needs Java 17 or later (the Kafka client is downloaded from Maven the first time).",
   "publisher": "Kalem",
   "icon": "icon.svg",
