@@ -278,3 +278,64 @@ test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and 
 	await expect(main.locator('input[data-field="username"]')).toHaveValue("user");
 	expect(errors).toEqual([]);
 });
+
+test("the SOAP client sends through environments, keeps a history, compares, checks the schema and load tests", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const { app, page, errors } = await launch();
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	const base = new URL(soap.wsdl).origin;
+
+	await client.getByLabel("WSDL address").fill(soap.wsdl);
+	await client.getByRole("button", { name: "Load", exact: true }).click();
+	await client.locator('.soap-ops [data-operation="Add"]').first().click();
+	await expect(client.locator(".soap-issues")).toContainText("Matches the schema");
+
+	const editor = client.locator(".soap-editor-input");
+	await editor.fill((await editor.inputValue()).replace("<ns1:intB>0</ns1:intB>", "<ns1:intB>x</ns1:intB>"));
+	await expect(client.locator(".soap-issues")).toContainText("1 error");
+	await editor.fill((await editor.inputValue()).replace("<ns1:intB>x</ns1:intB>", "<ns1:intB>2</ns1:intB>"));
+
+	await client.getByLabel("Environment").selectOption({ label: "Edit environments…" });
+	const environments = client.locator(".soap-env-dialog");
+	await environments.getByRole("button", { name: "Start with Dev, Test and Prod" }).click();
+	await environments.locator('[data-env="Test"]').click();
+	await environments.getByLabel("Server").fill(base);
+	await environments.locator('[data-col="key"]').first().fill("a");
+	await environments.locator('[data-col="value"]').first().fill("5");
+	await environments.getByRole("button", { name: "Use this environment" }).click();
+	await environments.getByRole("button", { name: "Done" }).click();
+	await editor.fill((await editor.inputValue()).replace("<ns1:intA>0</ns1:intA>", "<ns1:intA>${a}</ns1:intA>"));
+	await client.getByRole("button", { name: "Send", exact: true }).click();
+	await expect(client.locator(".soap-response")).toContainText("7");
+	expect(soap.seen.at(-1)?.body).toContain("<ns1:intA>5</ns1:intA>");
+
+	await client.getByRole("button", { name: "Send", exact: true }).click();
+	await expect(client.locator(".soap-status")).toBeVisible();
+	await client.getByRole("button", { name: "Compare", exact: true }).click();
+	await client.getByRole("menuitem", { name: "With the previous response" }).click();
+	await expect(client.locator(".soap-compare-dialog")).toContainText("Same");
+	await client.locator(".soap-compare-dialog").getByRole("button", { name: "Close", exact: true }).click();
+
+	await client.getByRole("button", { name: "History", exact: true }).click();
+	await expect(client.locator(".soap-history-item")).toHaveCount(2);
+	await client.getByRole("button", { name: "Services", exact: true }).click();
+
+	await client.getByRole("button", { name: "Code", exact: true }).click();
+	await expect(client.locator(".soap-code-output")).toContainText("curl");
+	await expect(client.locator(".soap-code-output")).toContainText("<ns1:intA>5</ns1:intA>");
+	await client.locator(".soap-code-dialog").getByRole("button", { name: "Close", exact: true }).click();
+
+	const before = soap.seen.length;
+	await client.getByRole("button", { name: "Load test" }).click();
+	const load = client.locator(".soap-load-dialog");
+	await load.getByLabel("Users at once").fill("3");
+	await load.getByLabel("Calls per user").fill("4");
+	await load.getByLabel("Calls per user").blur();
+	await load.getByRole("button", { name: "Start", exact: true }).click();
+	await expect(load.locator(".soap-load-status")).toContainText("Done: 12 calls.");
+	expect(soap.seen.length - before).toBe(12);
+	await expect(load.locator(".soap-load-plot svg")).toBeVisible();
+	expect(errors).toEqual([]);
+});

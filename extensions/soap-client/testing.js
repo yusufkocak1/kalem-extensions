@@ -40,9 +40,9 @@ export const valuesOf = (rows) =>
 			.map((row) => [row.key, String(row.value ?? "")]),
 	);
 
-const PROPERTY = /\$\{(?:#(TestCase|TestSuite)#)?([^}#]+)\}/g;
+const PROPERTY = /\$\{(?:#(TestCase|TestSuite|Env)#)?([^}#]+)\}/g;
 
-/** `${name}`, `${#TestCase#name}` and `${#TestSuite#name}`; an unknown one stays as written. */
+/** `${name}`, `${#TestCase#name}`, `${#TestSuite#name}` and `${#Env#name}`; an unknown one stays as written. */
 export function expand(text, scope) {
 	return String(text ?? "").replace(PROPERTY, (whole, level, name) => {
 		const key = name.trim();
@@ -51,7 +51,9 @@ export function expand(text, scope) {
 				? [scope.suite]
 				: level === "TestCase"
 					? [scope.testCase]
-					: [scope.testCase, scope.suite];
+					: level === "Env"
+						? [scope.env]
+						: [scope.testCase, scope.suite, scope.env];
 		for (const values of from) if (values && Object.hasOwn(values, key)) return values[key];
 		return whole;
 	});
@@ -91,6 +93,29 @@ export function declarations(xml) {
 		.filter(([, uri]) => uri !== "http://www.w3.org/2001/XMLSchema-instance")
 		.map(([prefix, uri]) => `declare namespace ${prefix}='${uri}';`)
 		.join("\n");
+}
+
+/** An XPath for an element that `xpathValue` reads back: `//p:name` when that is enough, else the full path. */
+export function xpathOf(element) {
+	const doc = element.ownerDocument;
+	const byUri = new Map(Object.entries(prefixesOf(doc)).map(([prefix, uri]) => [uri, prefix]));
+	const step = (node) => {
+		const prefix = node.namespaceURI ? byUri.get(node.namespaceURI) : null;
+		return prefix ? `${prefix}:${node.localName}` : node.localName;
+	};
+	const same = [...doc.getElementsByTagNameNS(element.namespaceURI ?? "", element.localName)];
+	const leafHasNoChildren = element.children.length === 0;
+	if (same.length === 1 && leafHasNoChildren) return `//${step(element)}`;
+	const parts = [];
+	for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+		const siblings = node.parentElement
+			? [...node.parentElement.children].filter(
+					(each) => each.localName === node.localName && each.namespaceURI === node.namespaceURI,
+				)
+			: [node];
+		parts.unshift(siblings.length > 1 ? `${step(node)}[${siblings.indexOf(node) + 1}]` : step(node));
+	}
+	return `/${parts.join("/")}`;
 }
 
 const DECLARE = /declare\s+namespace\s+([\w.-]+)\s*=\s*(['"])(.*?)\2\s*;?/g;
@@ -313,7 +338,7 @@ const overall = (items) =>
 async function runCase(testCase, suiteScope, options) {
 	const { only = {}, onProgress = () => {}, stopped = () => false, t = (text) => text } = options;
 	const started = performance.now();
-	const scope = { suite: suiteScope, testCase: valuesOf(testCase.properties) };
+	const scope = { suite: suiteScope, testCase: valuesOf(testCase.properties), env: options.envValues ?? {} };
 	const responses = new Map();
 	const steps = [];
 	let failed = false;
