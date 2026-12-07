@@ -1,3 +1,5 @@
+import { normalizeAuth } from "./auth.js";
+import { authForm } from "./auth-form.js";
 import { el, formatSize, highlightXml, icon, renderBody } from "./highlight.js";
 import { ASSERTION_TYPES, declarations, defaultAssertion, newId } from "./testing.js";
 
@@ -111,8 +113,7 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 			action: "",
 			envelope: "",
 			headers: [],
-			username: "",
-			password: "",
+			auth: normalizeAuth(null),
 			assertions: [defaultAssertion("notFault")],
 		};
 	};
@@ -1078,26 +1079,24 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 						kvEditor(step.headers, "X-Correlation-Id"),
 					]),
 				);
-			else if (stepTab === "auth")
+			else if (stepTab === "auth") {
+				step.auth = normalizeAuth(step.auth, step);
+				delete step.username;
+				delete step.password;
 				body.replaceChildren(
-					el("div", { class: "soap-pad soap-auth" }, [
-						el("p", {
-							class: "k-muted k-small",
-							text: t("Basic authentication, sent with each call."),
-						}),
-						field(
-							t("Username"),
-							textInput(step.username, set("username"), { autocomplete: "off" }),
-						),
-						field(
-							t("Password"),
-							textInput(step.password, set("password"), {
-								type: "password",
-								autocomplete: "new-password",
-							}),
+					el("div", { class: "k-scroll soap-fill" }, [
+						authForm(
+							step.auth,
+							() => {
+								save();
+								drawStepTabs();
+							},
+							t,
+							{ hint: t("${properties} work here too, e.g. ${#TestSuite#token}.") },
 						),
 					]),
 				);
+			}
 			else
 				body.replaceChildren(el("div", { class: "k-scroll soap-fill" }, [assertionsEditor(step)]));
 		};

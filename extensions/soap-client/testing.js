@@ -1,5 +1,6 @@
 /** Test suites as SoapUI has them: suites of test cases, each a list of steps, run in order. */
 
+import { mapAuth, normalizeAuth } from "./auth.js";
 import { ENVELOPE } from "./wsdl.js";
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -274,8 +275,7 @@ async function runStep(step, scope, responses, steps, options) {
 		action: expand(step.action, scope),
 		envelope: expand(step.envelope, scope),
 		headers,
-		username: expand(step.username, scope),
-		password: expand(step.password, scope),
+		auth: mapAuth(normalizeAuth(step.auth, step), (value) => expand(value, scope)),
 	};
 	let response;
 	try {

@@ -1,5 +1,6 @@
 /** A SoapUI project (…-soapui-project.xml): its test suites, and its requests as calls. */
 
+import { normalizeAuth } from "./auth.js";
 import { defaultAssertion, newId } from "./testing.js";
 
 export const isSoapUiProject = (text) =>
@@ -33,9 +34,18 @@ function headersOf(request) {
 	}));
 }
 
+/** A request's credentials: WS-Security when it names a password type, else Basic. */
 function credentialsOf(request) {
 	const credentials = child(request, "credentials");
-	return { username: text(credentials, "username"), password: text(credentials, "password") };
+	const username = text(credentials, "username");
+	const password = text(credentials, "password");
+	if (username === "") return normalizeAuth(null);
+	const wss = text(credentials, "wssPasswordType");
+	if (/digest/i.test(wss))
+		return normalizeAuth({ type: "wsse", username, password, passwordType: "PasswordDigest" });
+	if (/text/i.test(wss))
+		return normalizeAuth({ type: "wsse", username, password, passwordType: "PasswordText" });
+	return normalizeAuth({ type: "basic", username, password });
 }
 
 const ASSERTIONS = {
@@ -93,7 +103,6 @@ export function parseSoapUiProject(source) {
 			const action = operation.getAttribute("action") ?? "";
 			actions.set(name, action);
 			for (const call of kids(operation, "call")) {
-				const credentials = credentialsOf(call);
 				calls.push({
 					name: `${name} – ${call.getAttribute("name") ?? ""}`.replace(/ – $/, ""),
 					version,
@@ -101,8 +110,7 @@ export function parseSoapUiProject(source) {
 					action,
 					envelope: text(call, "request"),
 					headers: Object.fromEntries(headersOf(call).map((row) => [row.key, row.value])),
-					username: credentials.username,
-					password: credentials.password,
+					auth: credentialsOf(call),
 				});
 			}
 		}
@@ -162,7 +170,7 @@ export function parseSoapUiProject(source) {
 							...row,
 							value: rewrite(row.value, propertySteps),
 						})),
-						...credentialsOf(request),
+						auth: credentialsOf(request),
 						assertions: kids(request, "assertion")
 							.map((each) => assertionOf(each, skipped, where))
 							.filter(Boolean)

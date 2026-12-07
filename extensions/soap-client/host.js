@@ -1,3 +1,4 @@
+import { applyAuth, authHeaders, normalizeAuth } from "./auth.js";
 import { translator } from "./i18n.js";
 import { newId, report, runSuite } from "./testing.js";
 import { faultOf, readWsdl } from "./wsdl.js";
@@ -11,13 +12,28 @@ export async function activate(kalem) {
 	const read = async (key, fallback) => (await kalem.storage.get(key)) ?? fallback;
 	const loaded = new Map();
 
+	/** Auth and extra headers kept per WSDL (or per imported request), between sessions. */
+	const settingsOf = async (scope) => {
+		const kept = (await read("settings", {}))[scope] ?? {};
+		return {
+			auth: normalizeAuth(kept.auth),
+			headers: Array.isArray(kept.headers) ? kept.headers : [],
+		};
+	};
+	const enabledHeaders = (rows) =>
+		Object.fromEntries(
+			rows.filter((row) => row.on !== false && row.key).map((row) => [row.key, row.value ?? ""]),
+		);
+
 	async function fetchText(url, headers = {}) {
 		const response = await kalem.http.fetch(url, {
 			headers: { Accept: "text/xml, application/xml, */*", ...headers },
 			timeoutMs: 60_000,
 		});
 		if (!response.ok)
-			throw new Error(`${url}: the server answered ${response.status} ${response.statusText}`);
+			throw new Error(
+				`${url}: the server answered ${response.status} ${response.statusText}`.trim(),
+			);
 		return response.body;
 	}
 
@@ -47,8 +63,7 @@ export async function activate(kalem) {
 				documentation: item.endpoint,
 				sample: item.envelope,
 				headers: item.headers,
-				username: item.username,
-				password: item.password,
+				auth: normalizeAuth(item.auth, item),
 			});
 		}
 		return {
@@ -67,10 +82,23 @@ export async function activate(kalem) {
 		if (address === IMPORTED) return importedWorkspace();
 		if (!force && loaded.has(address)) return loaded.get(address);
 		const isText = address.startsWith(TEXT);
-		const source = isText ? (await read("wsdlTexts", {}))[address] : await fetchText(address);
+		const kept = await settingsOf(address);
+		const access = { ...enabledHeaders(kept.headers), ...authHeaders(kept.auth) };
+		const source = isText
+			? (await read("wsdlTexts", {}))[address]
+			: await fetchText(address, access);
 		if (source === undefined)
 			throw new Error("This WSDL was imported as text and is not kept any more.");
-		const wsdl = await readWsdl(source, isText ? "" : address, (target) => fetchText(target));
+		const sameHost = (target) => {
+			try {
+				return new URL(target).origin === new URL(address).origin;
+			} catch {
+				return false;
+			}
+		};
+		const wsdl = await readWsdl(source, isText ? "" : address, (target) =>
+			fetchText(target, sameHost(target) ? access : {}),
+		);
 		const plain = {
 			url: address,
 			name: wsdl.name,
@@ -110,15 +138,15 @@ export async function activate(kalem) {
 					}),
 			...(input?.headers ?? {}),
 		};
-		if (input?.username) {
-			const bytes = new TextEncoder().encode(`${input.username}:${input.password ?? ""}`);
-			headers.Authorization = `Basic ${btoa(String.fromCharCode(...bytes))}`;
-		}
+		const sent = await applyAuth(normalizeAuth(input?.auth, input ?? {}), {
+			headers,
+			envelope: input?.envelope,
+		});
 		const started = performance.now();
 		const response = await kalem.http.fetch(endpoint, {
 			method: "POST",
-			headers,
-			body: String(input?.envelope ?? ""),
+			headers: sent.headers,
+			body: sent.envelope,
 			timeoutMs: 120_000,
 		});
 		const time = Math.round(performance.now() - started);
@@ -127,7 +155,8 @@ export async function activate(kalem) {
 			time,
 			size: new TextEncoder().encode(response.body).byteLength,
 			fault: faultOf(response.body),
-			sentHeaders: headers,
+			sentHeaders: sent.headers,
+			sentEnvelope: sent.envelope,
 		};
 	}
 
@@ -161,14 +190,19 @@ export async function activate(kalem) {
 				action: String(call.action ?? ""),
 				envelope: String(call.envelope ?? ""),
 				headers: call.headers && typeof call.headers === "object" ? call.headers : {},
-				username: String(call.username ?? ""),
-				password: String(call.password ?? ""),
+				auth: normalizeAuth(call.auth, {
+					username: String(call.username ?? ""),
+					password: String(call.password ?? ""),
+				}),
 			});
 		}
 		await kalem.storage.set("imported", imported);
 		return { workspace: await importedWorkspace(), ids };
 	});
 	await kalem.ui.handle("forgetImported", async (id) => {
+		const settings = await read("settings", {});
+		delete settings[`${IMPORTED}#${id}`];
+		await kalem.storage.set("settings", settings);
 		await kalem.storage.set(
 			"imported",
 			(await read("imported", [])).filter((each) => each.id !== id),
@@ -176,6 +210,11 @@ export async function activate(kalem) {
 		return importedWorkspace();
 	});
 	await kalem.ui.handle("forget", async (url) => {
+		const settings = await read("settings", {});
+		for (const scope of Object.keys(settings))
+			if (scope === url || (url === IMPORTED && scope.startsWith(`${IMPORTED}#`)))
+				delete settings[scope];
+		await kalem.storage.set("settings", settings);
 		if (url === IMPORTED) {
 			await kalem.storage.set("imported", []);
 			return recentList();
@@ -193,6 +232,18 @@ export async function activate(kalem) {
 		return recentList();
 	});
 	await kalem.ui.handle("load", (input) => load(input?.url, input?.force === true));
+	await kalem.ui.handle("settings", () => read("settings", {}));
+	await kalem.ui.handle("keepSettings", async (input) => {
+		const scope = String(input?.scope ?? "");
+		if (scope === "") return null;
+		const settings = await read("settings", {});
+		const headers = Array.isArray(input?.headers) ? input.headers : [];
+		const auth = normalizeAuth(input?.auth);
+		if (auth.type === "none" && headers.length === 0) delete settings[scope];
+		else settings[scope] = { auth, headers };
+		await kalem.storage.set("settings", settings);
+		return null;
+	});
 	await kalem.ui.handle("call", call);
 	await kalem.ui.handle("envelopes", () => read("envelopes", {}));
 	await kalem.ui.handle("keepEnvelope", async (input) => {
@@ -305,7 +356,14 @@ export async function activate(kalem) {
 		async (input) => {
 			const found = findOperation(await load(input?.wsdl), input?.operation);
 			if (found === null) return `There is no operation named ${input?.operation}.`;
+			const kept = await settingsOf(
+				found.operation.id === undefined
+					? String(input.wsdl).trim()
+					: `${IMPORTED}#${found.operation.id}`,
+			);
 			const result = await call({
+				headers: { ...(found.operation.headers ?? {}), ...enabledHeaders(kept.headers) },
+				auth: kept.auth.type === "none" ? found.operation.auth : kept.auth,
 				version: found.port.version,
 				endpoint: found.port.endpoint,
 				action: found.operation.action,

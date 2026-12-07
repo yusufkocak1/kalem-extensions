@@ -1,8 +1,8 @@
 {
   "id": "kalem.soap-client",
   "name": "SOAP Client",
-  "version": "1.3.0",
-  "description": "Calls SOAP web services from their WSDL: the services, endpoints and operations listed, a sample envelope made from the schema for each, SOAP 1.1 and 1.2, Basic auth, the response pretty and coloured, and faults shown as such. The assistant can read a WSDL and call it, when you allow each call. Import a call copied from the browser as cURL (or fetch, PowerShell, HAR, raw HTTP), a bare envelope, or a WSDL from a file. Test suites: test cases of SOAP request, property transfer and delay steps, properties used as ${name}, assertions (SOAP fault, contains, XPath match, HTTP status, SLA), run one step, a case or the whole suite, and by the assistant when you allow it. A SoapUI project (its XML) imports with its test suites and requests.",
+  "version": "1.4.0",
+  "description": "Calls SOAP web services from their WSDL: the services, endpoints and operations listed, a sample envelope made from the schema for each, SOAP 1.1 and 1.2, auth (Basic, Bearer, API key, WS-Security UsernameToken with PasswordText or PasswordDigest) kept per WSDL and used to load protected WSDLs too, the response pretty and coloured, and faults shown as such. The assistant can read a WSDL and call it, when you allow each call. Import a call copied from the browser as cURL (or fetch, PowerShell, HAR, raw HTTP), a bare envelope, or a WSDL from a file. Test suites: test cases of SOAP request, property transfer and delay steps, properties used as ${name}, assertions (SOAP fault, contains, XPath match, HTTP status, SLA), run one step, a case or the whole suite, and by the assistant when you allow it. A SoapUI project (its XML) imports with its test suites and requests.",
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": { "kalem": ">=3.36.0" },

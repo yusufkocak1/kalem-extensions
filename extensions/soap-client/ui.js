@@ -1,3 +1,5 @@
+import { authLabel, normalizeAuth } from "./auth.js";
+import { authForm } from "./auth-form.js";
 import { el, formatSize, highlightXml, icon, prettyXml, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
 import { parseSoapImport } from "./import.js";
@@ -19,7 +21,8 @@ let pretty = true;
 let response = null;
 let sending = false;
 let extraHeaders = [];
-const auth = { username: "", password: "" };
+let auth = normalizeAuth(null);
+let settings = {};
 let filter = "";
 let view = "services";
 
@@ -29,20 +32,48 @@ const keyOf = (selection) =>
 const nameOf = (item) => (item.url === IMPORTED ? t("Imported requests") : item.name);
 const serviceName = (service) => (wsdl?.url === IMPORTED ? t("Imported") : service.name);
 
-/** Picks an operation; an imported one brings its own headers and Basic auth. */
+/** Where auth and headers are kept: the WSDL, or the imported request itself. */
+const scopeOf = (selection) =>
+	selection.operation.id === undefined ? wsdl?.url : `${IMPORTED}#${selection.operation.id}`;
+
+/** Picks an operation, with the auth and headers kept for it (an imported one brings its own). */
 function select(selection) {
 	chosen = selection;
 	response = null;
 	const { operation } = selection;
-	if (operation.id !== undefined) {
+	const kept = settings[scopeOf(selection)];
+	if (kept !== undefined) {
+		auth = normalizeAuth(kept.auth);
+		extraHeaders = (kept.headers ?? []).map((row) => ({ ...row }));
+	} else if (operation.id !== undefined) {
 		extraHeaders = Object.entries(operation.headers ?? {}).map(([key, value]) => ({
 			key,
 			value,
 			on: true,
 		}));
-		auth.username = operation.username ?? "";
-		auth.password = operation.password ?? "";
+		auth = normalizeAuth(operation.auth, operation);
+	} else {
+		auth = normalizeAuth(null);
+		extraHeaders = [];
 	}
+}
+
+const settingsTimers = new Map();
+/** Keeps the request's auth and headers, so they are there on the next call and the next start. */
+function keepSettings() {
+	if (chosen === null) return;
+	const scope = scopeOf(chosen);
+	const kept = { auth: { ...auth }, headers: extraHeaders.map((row) => ({ ...row })) };
+	settings[scope] = kept;
+	drawAuthCount();
+	clearTimeout(settingsTimers.get(scope));
+	settingsTimers.set(
+		scope,
+		setTimeout(() => {
+			settingsTimers.delete(scope);
+			void kalem.call("keepSettings", { scope, ...kept });
+		}, 300),
+	);
 }
 const statusKind = (status) =>
 	status < 300 ? "ok" : status < 400 ? "info" : status < 500 ? "warn" : "error";
@@ -88,8 +119,25 @@ async function load(url, force = false) {
 		recent = await kalem.call("recent");
 		draw();
 	} catch (error) {
+		const locked = / answered 40[13]\b/.test(error.message);
 		sideNotice.replaceChildren(
-			el("div", { class: "k-notice error" }, [icon("alert"), el("span", { text: error.message })]),
+			el("div", { class: "k-notice error" }, [
+				icon("alert"),
+				el("div", {}, [
+					el("span", { text: error.message }),
+					...(locked
+						? [
+								el("div", { class: "soap-notice-action" }, [
+									el(
+										"button",
+										{ class: "k-button small", onclick: () => openCredentials() },
+										[icon("key"), document.createTextNode(t("Set credentials…"))],
+									),
+								]),
+							]
+						: []),
+				]),
+			]),
 		);
 		sideNotice.hidden = false;
 	} finally {
@@ -299,10 +347,12 @@ const formatButton = el(
 );
 
 const requestTabs = el("div", { class: "k-tabs", role: "tablist" });
-for (const [id, label] of [
-	["envelope", t("Envelope")],
-	["headers", t("Headers")],
-	["auth", t("Auth")],
+const authCount = el("span", { class: "k-tab-count", hidden: true });
+const headerCount = el("span", { class: "k-tab-count", hidden: true });
+for (const [id, label, count] of [
+	["envelope", t("Envelope"), null],
+	["headers", t("Headers"), headerCount],
+	["auth", t("Auth"), authCount],
 ]) {
 	requestTabs.append(
 		el(
@@ -316,9 +366,16 @@ for (const [id, label] of [
 					drawRequest();
 				},
 			},
-			[document.createTextNode(label)],
+			[document.createTextNode(label), count],
 		),
 	);
+}
+function drawAuthCount() {
+	authCount.textContent = authLabel(auth);
+	authCount.hidden = authCount.textContent === "";
+	const headers = extraHeaders.filter((row) => row.on && row.key !== "").length;
+	headerCount.textContent = String(headers);
+	headerCount.hidden = headers === 0;
 }
 const requestBody = el("div", { class: "soap-pane-body" });
 
@@ -377,6 +434,7 @@ function kvEditor() {
 			extraHeaders = rows
 				.filter((each) => !each.blank || each.key !== "")
 				.map(({ blank, ...rest }) => rest);
+			keepSettings();
 		};
 		const check = el("input", { type: "checkbox" });
 		check.checked = row.on;
@@ -443,26 +501,18 @@ function drawRequest() {
 			]),
 		);
 	} else {
-		const user = el("input", { class: "k-input", value: auth.username, autocomplete: "off" });
-		const pass = el("input", {
-			class: "k-input",
-			value: auth.password,
-			type: "password",
-			autocomplete: "new-password",
-		});
-		user.addEventListener("input", () => (auth.username = user.value));
-		pass.addEventListener("input", () => (auth.password = pass.value));
 		requestBody.replaceChildren(
-			el("div", { class: "soap-pad soap-auth" }, [
-				el("p", {
-					class: "k-muted k-small",
-					text: t("Basic authentication, sent with each call."),
+			el("div", { class: "k-scroll soap-fill" }, [
+				authForm(auth, keepSettings, t, {
+					hint:
+						chosen?.operation.id === undefined
+							? t("Kept for all of this WSDL's operations, and used to load it.")
+							: t("Kept with this imported request."),
 				}),
-				el("label", { class: "soap-field" }, [el("span", { text: t("Username") }), user]),
-				el("label", { class: "soap-field" }, [el("span", { text: t("Password") }), pass]),
 			]),
 		);
 	}
+	drawAuthCount();
 }
 
 // --- Response --------------------------------------------------------------------------
@@ -589,10 +639,21 @@ function drawResponse() {
 					),
 				),
 			]);
+		const sentEnvelope = el("pre", { class: "k-code wrap soap-response" });
+		renderBody(sentEnvelope, response.sentEnvelope ?? "", "xml");
 		responseBody.replaceChildren(
 			table(response.headers),
 			el("p", { class: "k-section-title soap-sent-title", text: t("Sent headers") }),
 			table(response.sentHeaders),
+			...(response.sentEnvelope && response.sentEnvelope !== response.envelopeTyped
+				? [
+						el("p", {
+							class: "k-section-title soap-sent-title",
+							text: t("Sent envelope (with WS-Security)"),
+						}),
+						sentEnvelope,
+					]
+				: []),
 		);
 		return;
 	}
@@ -621,17 +682,18 @@ async function send() {
 	sendButton.disabled = true;
 	drawResponse();
 	try {
+		const typed = editor.value;
 		response = await kalem.call("call", {
 			version: versionSelect.value,
 			endpoint: endpointInput.value,
 			action: chosen.operation.action,
-			envelope: editor.value,
+			envelope: typed,
 			headers: Object.fromEntries(
 				extraHeaders.filter((row) => row.on && row.key !== "").map((row) => [row.key, row.value]),
 			),
-			username: auth.username,
-			password: auth.password,
+			auth,
 		});
+		response.envelopeTyped = typed;
 	} catch (error) {
 		response = { error: error.message };
 	} finally {
@@ -691,8 +753,8 @@ async function useCalls(calls) {
 		envelopes[keyOf(match)] = formatted;
 		void kalem.call("keepEnvelope", { key: keyOf(match), text: formatted });
 		extraHeaders = Object.entries(call.headers).map(([key, value]) => ({ key, value, on: true }));
-		auth.username = call.username;
-		auth.password = call.password;
+		auth = normalizeAuth(call.auth, call);
+		keepSettings();
 		draw();
 		if (call.endpoint !== "") endpointInput.value = call.endpoint;
 		return;
@@ -966,6 +1028,53 @@ function openImport() {
 	input.focus();
 }
 
+/** Credentials for the WSDL address typed in, before it loads (and for its calls after). */
+function openCredentials() {
+	const scope = wsdlInput.value.trim();
+	if (scope === "") {
+		wsdlInput.focus();
+		return;
+	}
+	const kept = settings[scope] ?? {};
+	const draft = normalizeAuth(kept.auth);
+	const save = el("button", { class: "k-button primary" }, [
+		document.createTextNode(t("Save and load")),
+	]);
+	save.addEventListener("click", async () => {
+		settings[scope] = { auth: draft, headers: kept.headers ?? [] };
+		await kalem.call("keepSettings", { scope, ...settings[scope] });
+		if (chosen !== null && scopeOf(chosen) === scope) auth = normalizeAuth(draft);
+		dialog.close();
+		await load(scope, true);
+	});
+	dialog.replaceChildren(
+		el("header", { class: "soap-dialog-head" }, [
+			el("strong", { text: t("Credentials") }),
+			el("span", { class: "k-muted k-small k-mono soap-dialog-url", text: scope }),
+		]),
+		el("div", { class: "soap-import-body" }, [authForm(draft, () => {}, t, { forWsdl: true })]),
+		el("footer", { class: "soap-dialog-foot" }, [
+			el("button", { class: "k-button ghost", onclick: () => dialog.close() }, [
+				document.createTextNode(t("Cancel")),
+			]),
+			save,
+		]),
+	);
+	if (!dialog.open) dialog.showModal();
+	dialog.querySelector("input, select")?.focus();
+}
+
+const credentialsButton = el(
+	"button",
+	{
+		class: "k-button icon",
+		title: t("Credentials"),
+		"aria-label": t("Credentials"),
+		onclick: () => openCredentials(),
+	},
+	[icon("key")],
+);
+
 // --- Tests ----------------------------------------------------------------------------
 
 const requestStep = (selection, values) => ({
@@ -979,10 +1088,28 @@ const requestStep = (selection, values) => ({
 	action: selection.operation.action ?? "",
 	envelope: values.envelope,
 	headers: values.headers,
-	username: values.username,
-	password: values.password,
+	auth: values.auth,
 	assertions: [defaultAssertion("notFault")],
 });
+
+/** The auth and headers a new test step of the operation starts with. */
+function keptFor(selection) {
+	const kept = settings[scopeOf(selection)];
+	const { operation } = selection;
+	if (kept !== undefined)
+		return {
+			auth: normalizeAuth(kept.auth),
+			headers: (kept.headers ?? []).map((row) => ({ ...row })),
+		};
+	return {
+		auth: normalizeAuth(operation.auth, operation),
+		headers: Object.entries(operation.headers ?? {}).map(([key, value]) => ({
+			key,
+			value,
+			on: true,
+		})),
+	};
+}
 
 /** The loaded WSDL's operations, each ready to become a test step. */
 function operations() {
@@ -998,13 +1125,7 @@ function operations() {
 							version: port.version,
 							endpoint: port.endpoint,
 							envelope: envelopes[keyOf(selection)] ?? operation.sample,
-							headers: Object.entries(operation.headers ?? {}).map(([key, value]) => ({
-								key,
-								value,
-								on: true,
-							})),
-							username: operation.username ?? "",
-							password: operation.password ?? "",
+							...keptFor(selection),
 						}),
 				};
 			}),
@@ -1035,8 +1156,7 @@ const addToCaseButton = el(
 					endpoint: endpointInput.value,
 					envelope: editor.value,
 					headers: extraHeaders.map((row) => ({ ...row })),
-					username: auth.username,
-					password: auth.password,
+					auth: { ...auth },
 				}),
 				{
 					suiteName: `${wsdl.url === IMPORTED ? t("Imported") : wsdl.name} TestSuite`,
@@ -1151,14 +1271,15 @@ app.append(
 	tests.dialog,
 );
 servicesSide.append(
-	el("div", { class: "soap-load" }, [wsdlInput, loadButton, importButton]),
+	el("div", { class: "soap-load" }, [wsdlInput, loadButton, credentialsButton, importButton]),
 	sideNotice,
 	el("div", { class: "k-scroll k-grow" }, [tree]),
 );
 
-[recent, envelopes] = await Promise.all([
+[recent, envelopes, settings] = await Promise.all([
 	kalem.call("recent"),
 	kalem.call("envelopes"),
+	kalem.call("settings"),
 	tests.load(),
 ]);
 draw();

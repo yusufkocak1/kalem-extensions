@@ -245,3 +245,36 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 	await expect(client.locator('.soap-ops [data-operation="Add – Request 1"]')).toBeVisible();
 	expect(errors).toEqual([]);
 });
+
+test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and WS-Security", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const { app, page, errors } = await launch();
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+
+	await client.getByLabel("WSDL address").fill(soap.wsdl);
+	await client.getByRole("button", { name: "Load" }).click();
+	await client.locator('.soap-ops [data-operation="Add"]').first().click();
+	await client.getByRole("tab", { name: /^Auth/ }).click();
+	const main = client.locator("main");
+	await main.getByLabel("Auth type").selectOption("bearer");
+	await main.locator('input[data-field="token"]').fill("t0k");
+	await client.getByRole("button", { name: "Send" }).click();
+	await expect(client.locator(".soap-response")).toContainText("AddResult");
+	expect(soap.seen.at(-1)?.headers.authorization).toBe("Bearer t0k");
+
+	await main.getByLabel("Auth type").selectOption("wsse");
+	await main.locator('input[data-field="username"]').fill("user");
+	await main.locator('input[data-field="password"]').fill("secret");
+	await client.getByRole("button", { name: "Send" }).click();
+	await expect(client.locator(".soap-status")).toBeVisible();
+	await expect.poll(() => soap.seen.at(-1)?.body ?? "").toContain("<wsse:UsernameToken");
+	expect(soap.seen.at(-1)?.body).toContain("#PasswordDigest");
+	expect(soap.seen.at(-1)?.headers.authorization).toBeUndefined();
+
+	await client.locator('.soap-ops [data-operation="Divide"]').first().click();
+	await expect(client.locator('[data-tab="auth"] .k-tab-count')).toHaveText("WSS");
+	await expect(main.locator('input[data-field="username"]')).toHaveValue("user");
+	expect(errors).toEqual([]);
+});

@@ -705,3 +705,34 @@
 	margin: 4px 0 0;
 	padding-left: 18px;
 }
+
+/* Auth */
+.soap-secret {
+	display: flex;
+	gap: 6px;
+}
+
+.soap-secret .k-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.soap-ttl {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.soap-ttl .k-input {
+	width: 80px;
+}
+
+.soap-notice-action {
+	margin-top: 6px;
+}
+
+.soap-dialog-url {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
