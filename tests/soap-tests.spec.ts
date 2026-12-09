@@ -30,7 +30,7 @@ test("the SOAP client's test suites run their steps with properties, transfers a
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
-	await client.getByRole("button", { name: "Load" }).click();
+	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await client.locator('.soap-ops [data-operation="Add"]').first().click();
 	const editor = client.locator(".soap-editor-input");
 	const add = (await editor.inputValue())
@@ -254,7 +254,7 @@ test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and 
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
-	await client.getByRole("button", { name: "Load" }).click();
+	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await client.locator('.soap-ops [data-operation="Add"]').first().click();
 	await client.getByRole("tab", { name: /^Auth/ }).click();
 	const main = client.locator("main");
@@ -288,7 +288,7 @@ test("the SOAP client loads a WSDL with the username and password under its addr
 
 	const withCredentials = soap.wsdl.replace("://", "://cwsuser:p%40ss@");
 	await client.getByLabel("WSDL address").fill(withCredentials);
-	await client.getByRole("button", { name: "Load" }).click();
+	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await expect(client.locator('.soap-ops [data-operation="Add"]').first()).toBeVisible();
 	await expect(client.getByLabel("WSDL address")).toHaveValue(soap.wsdl);
 	const wsdlRequest = soap.seen.find((each) => each.method === "GET");

@@ -195,7 +195,7 @@ test("Couchbase: buckets, scopes and collections; a primary index when listing n
 	await expect(tab.locator(".ns-doc-id")).toHaveText(["airline_10", "airline_1191", "airline_137"]);
 
 	await tab.getByLabel("Condition").fill('d.country = "France"');
-	await tab.getByRole("button", { name: "Load" }).click();
+	await tab.getByRole("button", { name: "Load", exact: true }).click();
 	await expect(tab.locator(".ns-doc")).toHaveCount(2);
 	await tab.getByLabel("Condition").fill("");
 	await tab.getByLabel("Document key").fill("airline_10");
