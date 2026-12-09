@@ -279,7 +279,7 @@ test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and 
 	expect(errors).toEqual([]);
 });
 
-test("the SOAP client loads a WSDL whose address carries user:password, sending them as Basic auth", async () => {
+test("the SOAP client loads a WSDL with the username and password under its address, or in it, as Basic auth", async () => {
 	const soap = await fakeSoap();
 	cleanup.push(soap.close);
 	const { app, page, errors } = await launch();
@@ -295,6 +295,15 @@ test("the SOAP client loads a WSDL whose address carries user:password, sending 
 	expect(wsdlRequest?.headers.authorization).toBe(
 		`Basic ${Buffer.from("cwsuser:p@ss").toString("base64")}`,
 	);
+	await expect(client.getByLabel("Username")).toHaveValue("cwsuser");
+	await expect(client.getByLabel("Password", { exact: true })).toHaveValue("p@ss");
+
+	await client.getByLabel("Username").fill("other");
+	await client.getByLabel("Password", { exact: true }).fill("pw");
+	await client.getByLabel("Password", { exact: true }).press("Enter");
+	await expect
+		.poll(() => soap.seen.filter((each) => each.method === "GET").at(-1)?.headers.authorization)
+		.toBe(`Basic ${Buffer.from("other:pw").toString("base64")}`);
 	expect(errors).toEqual([]);
 });
 

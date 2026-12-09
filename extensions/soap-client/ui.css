@@ -8,8 +8,20 @@
 	display: flex;
 	flex: none;
 	gap: 6px;
-	padding: 10px;
+	padding: 10px 10px 6px;
+}
+
+.soap-login {
+	display: flex;
+	flex: none;
+	gap: 6px;
+	padding: 0 10px 10px;
 	border-bottom: 1px solid var(--k-soft-line);
+}
+
+.soap-login .k-input {
+	flex: 1;
+	min-width: 0;
 }
 
 .soap-load .k-button {
