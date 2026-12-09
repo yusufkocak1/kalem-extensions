@@ -851,14 +851,15 @@ function drawResponse() {
 		el("span", {
 			class: `k-badge ${statusKind(response.status)} soap-status`,
 			text: `${response.status} ${response.statusText}`.trim(),
+			title: `${response.time} ms · ${formatSize(response.size)}`,
 		}),
 		...(response.fault ? [el("span", { class: "k-badge error", text: t("SOAP fault") })] : []),
 		el("span", { class: "soap-metric" }, [
-			el("span", { class: "k-muted", text: "Time " }),
+			el("span", { class: "k-muted soap-metric-label", text: "Time " }),
 			el("strong", { text: `${response.time} ms` }),
 		]),
 		el("span", { class: "soap-metric" }, [
-			el("span", { class: "k-muted", text: "Size " }),
+			el("span", { class: "k-muted soap-metric-label", text: "Size " }),
 			el("strong", { text: formatSize(response.size) }),
 		]),
 		el("span", { class: "k-spacer" }),
@@ -1890,6 +1891,8 @@ const historySide = el("div", { class: "soap-side-part" }, [history.side]);
 // --- The page --------------------------------------------------------------------------
 
 const main = el("main", { class: "soap-main" });
+for (const button of [addToCaseButton, codeButton, loadTestButton, formatButton, resetButton])
+	button.title ||= button.textContent.trim();
 const workspace = el("div", { class: "soap-workspace" }, [
 	el("div", { class: "k-toolbar soap-toolbar" }, [
 		title,
@@ -1907,8 +1910,7 @@ const workspace = el("div", { class: "soap-workspace" }, [
 	el("div", { class: "k-split soap-split" }, [
 		el("section", { class: "soap-pane" }, [requestTabs, requestBody, issuesBar]),
 		el("section", { class: "soap-pane soap-response-pane" }, [
-			responseHead,
-			responseTabs,
+			el("div", { class: "soap-response-bar" }, [responseTabs, responseHead]),
 			responseBody,
 		]),
 	]),
@@ -2003,8 +2005,10 @@ app.append(
 	changesDialog,
 );
 servicesSide.append(
-	el("div", { class: "soap-load" }, [wsdlInput, loadButton, credentialsButton, importButton]),
-	el("div", { class: "soap-login" }, [userInput, passwordInput]),
+	el("div", { class: "soap-load" }, [
+		el("div", { class: "soap-load-row" }, [wsdlInput, credentialsButton, importButton]),
+		el("div", { class: "soap-load-row" }, [userInput, passwordInput, loadButton]),
+	]),
 	sideNotice,
 	el("div", { class: "k-scroll k-grow" }, [tree]),
 );

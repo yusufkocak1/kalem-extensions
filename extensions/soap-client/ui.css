@@ -1,25 +1,24 @@
 .soap-layout {
 	display: grid;
-	grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+	grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
 	height: 100vh;
 }
 
 .soap-load {
-	display: flex;
+	display: grid;
 	flex: none;
 	gap: 6px;
-	padding: 10px 10px 6px;
-}
-
-.soap-login {
-	display: flex;
-	flex: none;
-	gap: 6px;
-	padding: 0 10px 10px;
+	padding: 10px;
 	border-bottom: 1px solid var(--k-soft-line);
 }
 
-.soap-login .k-input {
+.soap-load-row {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
+}
+
+.soap-load-row .k-input {
 	flex: 1;
 	min-width: 0;
 }
@@ -118,8 +117,30 @@
 
 .soap-title {
 	display: grid;
+	flex: 1 1 auto;
 	gap: 1px;
 	min-width: 0;
+}
+
+.soap-title > * {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.soap-toolbar {
+	flex-wrap: nowrap;
+}
+
+.soap-main {
+	container: soap-main / inline-size;
+}
+
+@container soap-main (max-width: 860px) {
+	.soap-toolbar .k-button.small {
+		gap: 0;
+		font-size: 0;
+	}
 }
 
 .soap-op-name {
@@ -240,15 +261,79 @@
 	color: transparent;
 }
 
+.soap-response-pane {
+	container: soap-response / inline-size;
+}
+
+.soap-response-bar {
+	display: flex;
+	flex: none;
+	align-items: stretch;
+	height: 37px;
+	border-bottom: 1px solid var(--k-soft-line);
+}
+
+.soap-response-bar > .k-tabs {
+	padding-right: 0;
+	overflow: visible;
+	border-bottom: 0;
+}
+
 .soap-response-head {
 	display: flex;
-	flex-wrap: wrap;
-	flex: none;
+	flex: 1;
 	align-items: center;
-	gap: 6px 12px;
-	min-height: 46px;
-	padding: 6px 12px;
-	border-bottom: 1px solid var(--k-soft-line);
+	gap: 8px;
+	min-width: 0;
+	padding: 0 8px 0 12px;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.soap-response-head .k-segmented {
+	padding: 2px;
+}
+
+.soap-response-head .k-segmented button {
+	height: 22px;
+	padding: 0 8px;
+}
+
+.soap-response-head .soap-status {
+	height: 22px;
+}
+
+.soap-response-head > .k-button {
+	flex: none;
+}
+
+.soap-response-head > .k-spacer {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+@container soap-response (max-width: 700px) {
+	.soap-metric-label {
+		display: none;
+	}
+}
+
+@container soap-response (max-width: 600px) {
+	.soap-metric {
+		display: none;
+	}
+}
+
+@container soap-response (max-width: 500px) {
+	.soap-response-head .k-segmented {
+		display: none;
+	}
+}
+
+@container soap-response (max-width: 380px) {
+	.soap-response-head > .k-button:not(:last-child) {
+		display: none;
+	}
 }
 
 .soap-status {
