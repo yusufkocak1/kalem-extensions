@@ -1,4 +1,9 @@
+import { applyAuth, authHeaders, normalizeAuth } from "./auth.js";
+import { diffSnapshots, snapshotOf } from "./changes.js";
+import { inEnvironment, normalizeEnvironments, valuesOfEnvironment } from "./env.js";
 import { translator } from "./i18n.js";
+import { normalizePlan, runLoad } from "./loadtest.js";
+import { mockRoute, upsertRoute } from "./mock.js";
 import { newId, report, runSuite } from "./testing.js";
 import { faultOf, readWsdl } from "./wsdl.js";
 
@@ -6,10 +11,26 @@ const MAX_RECENT = 12;
 const IMPORTED = "kalem:imported";
 const TEXT = "text:";
 const MAX_TOOL_BODY = 30_000;
+const HISTORY_ENTRIES = 200;
+const HISTORY_TEXT = 32_000;
+const HISTORY_BYTES = 1_500_000;
 
 export async function activate(kalem) {
 	const read = async (key, fallback) => (await kalem.storage.get(key)) ?? fallback;
 	const loaded = new Map();
+
+	/** Auth and extra headers kept per WSDL (or per imported request), between sessions. */
+	const settingsOf = async (scope) => {
+		const kept = (await read("settings", {}))[scope] ?? {};
+		return {
+			auth: normalizeAuth(kept.auth),
+			headers: Array.isArray(kept.headers) ? kept.headers : [],
+		};
+	};
+	const enabledHeaders = (rows) =>
+		Object.fromEntries(
+			rows.filter((row) => row.on !== false && row.key).map((row) => [row.key, row.value ?? ""]),
+		);
 
 	async function fetchText(url, headers = {}) {
 		const response = await kalem.http.fetch(url, {
@@ -17,7 +38,9 @@ export async function activate(kalem) {
 			timeoutMs: 60_000,
 		});
 		if (!response.ok)
-			throw new Error(`${url}: the server answered ${response.status} ${response.statusText}`);
+			throw new Error(
+				`${url}: the server answered ${response.status} ${response.statusText}`.trim(),
+			);
 		return response.body;
 	}
 
@@ -47,8 +70,7 @@ export async function activate(kalem) {
 				documentation: item.endpoint,
 				sample: item.envelope,
 				headers: item.headers,
-				username: item.username,
-				password: item.password,
+				auth: normalizeAuth(item.auth, item),
 			});
 		}
 		return {
@@ -67,10 +89,23 @@ export async function activate(kalem) {
 		if (address === IMPORTED) return importedWorkspace();
 		if (!force && loaded.has(address)) return loaded.get(address);
 		const isText = address.startsWith(TEXT);
-		const source = isText ? (await read("wsdlTexts", {}))[address] : await fetchText(address);
+		const kept = await settingsOf(address);
+		const access = { ...enabledHeaders(kept.headers), ...authHeaders(kept.auth) };
+		const source = isText
+			? (await read("wsdlTexts", {}))[address]
+			: await fetchText(address, access);
 		if (source === undefined)
 			throw new Error("This WSDL was imported as text and is not kept any more.");
-		const wsdl = await readWsdl(source, isText ? "" : address, (target) => fetchText(target));
+		const sameHost = (target) => {
+			try {
+				return new URL(target).origin === new URL(address).origin;
+			} catch {
+				return false;
+			}
+		};
+		const wsdl = await readWsdl(source, isText ? "" : address, (target) =>
+			fetchText(target, sameHost(target) ? access : {}),
+		);
 		const plain = {
 			url: address,
 			name: wsdl.name,
@@ -79,6 +114,7 @@ export async function activate(kalem) {
 				name: service.name,
 				ports: service.ports.map((port) => ({
 					name: port.name,
+					binding: port.binding,
 					version: port.version,
 					endpoint: port.endpoint,
 					operations: port.operations.map((operation) => ({
@@ -86,49 +122,132 @@ export async function activate(kalem) {
 						action: operation.action,
 						documentation: operation.documentation,
 						sample: operation.sample(),
+						shape: operation.shape(),
 					})),
 				})),
 			})),
 		};
-		loaded.set(address, plain);
 		const recent = (await read("recent", [])).filter((each) => each.url !== address);
 		recent.unshift({ url: address, name: plain.name });
 		await kalem.storage.set("recent", recent.slice(0, MAX_RECENT));
+		const snapshots = await read("snapshots", {});
+		const snapshot = snapshotOf(plain);
+		plain.changes = snapshots[address] ? diffSnapshots(snapshots[address], snapshot) : null;
+		if (plain.changes === null) {
+			const kept = new Set(recent.slice(0, MAX_RECENT).map((each) => each.url));
+			for (const url of Object.keys(snapshots)) if (!kept.has(url)) delete snapshots[url];
+			snapshots[address] = snapshot;
+			await kalem.storage.set("snapshots", snapshots);
+		}
+		loaded.set(address, plain);
 		return plain;
 	}
 
-	async function call(input) {
+	const environments = async () => normalizeEnvironments(await read("environments", null));
+	/** `environment`: undefined for the active one, "" for none, or an environment's id. */
+	const environmentOf = async (wanted) => {
+		const store = await environments();
+		const id = wanted === undefined ? store.active : String(wanted ?? "");
+		return store.list.find((each) => each.id === id) ?? null;
+	};
+
+	/** The request as it would go: environment, SOAP headers and auth applied. */
+	async function prepare(input) {
+		const env = await environmentOf(input?.environment);
+		const request = inEnvironment(
+			{
+				endpoint: String(input?.endpoint ?? "").trim(),
+				action: String(input?.action ?? ""),
+				envelope: String(input?.envelope ?? ""),
+				headers: input?.headers ?? {},
+				auth: normalizeAuth(input?.auth, input ?? {}),
+			},
+			env,
+		);
 		const version = input?.version === "1.2" ? "1.2" : "1.1";
-		const endpoint = String(input?.endpoint ?? "").trim();
-		if (endpoint === "") throw new Error("Give the endpoint's address.");
-		const action = String(input?.action ?? "");
+		const { action } = request;
 		const headers = {
 			...(version === "1.1"
 				? { "Content-Type": "text/xml; charset=utf-8", SOAPAction: `"${action}"` }
 				: {
 						"Content-Type": `application/soap+xml; charset=utf-8${action ? `; action="${action}"` : ""}`,
 					}),
-			...(input?.headers ?? {}),
+			...request.headers,
 		};
-		if (input?.username) {
-			const bytes = new TextEncoder().encode(`${input.username}:${input.password ?? ""}`);
-			headers.Authorization = `Basic ${btoa(String.fromCharCode(...bytes))}`;
-		}
-		const started = performance.now();
-		const response = await kalem.http.fetch(endpoint, {
-			method: "POST",
+		const sent = await applyAuth(request.auth, { headers, envelope: request.envelope });
+		return { env, version, request, headers, sent };
+	}
+
+	async function record(input, prepared, result) {
+		const cut = (text) =>
+			text.length > HISTORY_TEXT ? { text: text.slice(0, HISTORY_TEXT), cut: true } : { text, cut: false };
+		const envelope = cut(prepared.request.envelope);
+		const body = cut(result.body ?? result.error ?? "");
+		const headers = Object.fromEntries(
+			Object.entries(prepared.sent.headers).map(([key, value]) => [
+				key,
+				/^(authorization|.*(token|key|secret|password).*)$/i.test(key) ? "•••" : value,
+			]),
+		);
+		const entry = {
+			id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+			at: Date.now(),
+			source: input.source ?? null,
+			environment: prepared.env?.name ?? "",
+			version: prepared.version,
+			endpoint: prepared.request.endpoint,
+			action: prepared.request.action,
+			envelope: envelope.text,
 			headers,
-			body: String(input?.envelope ?? ""),
-			timeoutMs: 120_000,
-		});
+			status: result.status ?? 0,
+			statusText: result.statusText ?? "",
+			error: result.error ?? "",
+			time: result.time ?? 0,
+			size: result.size ?? 0,
+			fault: result.fault ?? null,
+			responseHeaders: result.headers ?? {},
+			body: body.text,
+			cut: envelope.cut || body.cut,
+		};
+		const history = [entry, ...(await read("history", []))].slice(0, HISTORY_ENTRIES);
+		let bytes = JSON.stringify(history).length;
+		while (bytes > HISTORY_BYTES && history.length > 1) bytes -= JSON.stringify(history.pop()).length;
+		await kalem.storage.set("history", history);
+		return entry.id;
+	}
+
+	async function call(input) {
+		const prepared = await prepare(input);
+		const { request, sent } = prepared;
+		const endpoint = request.endpoint;
+		if (endpoint === "") throw new Error("Give the endpoint's address.");
+		const started = performance.now();
+		let response;
+		try {
+			response = await kalem.http.fetch(endpoint, {
+				method: "POST",
+				headers: sent.headers,
+				body: sent.envelope,
+				timeoutMs: 120_000,
+			});
+		} catch (error) {
+			if (input?.record)
+				await record(input, prepared, { error: error.message, time: Math.round(performance.now() - started) });
+			throw error;
+		}
 		const time = Math.round(performance.now() - started);
-		return {
+		const result = {
 			...response,
 			time,
 			size: new TextEncoder().encode(response.body).byteLength,
 			fault: faultOf(response.body),
-			sentHeaders: headers,
+			sentHeaders: sent.headers,
+			sentEnvelope: sent.envelope,
+			endpoint,
+			environment: prepared.env?.name ?? "",
 		};
+		if (input?.record) result.historyId = await record(input, prepared, result);
+		return result;
 	}
 
 	const recentList = async () => [
@@ -161,14 +280,19 @@ export async function activate(kalem) {
 				action: String(call.action ?? ""),
 				envelope: String(call.envelope ?? ""),
 				headers: call.headers && typeof call.headers === "object" ? call.headers : {},
-				username: String(call.username ?? ""),
-				password: String(call.password ?? ""),
+				auth: normalizeAuth(call.auth, {
+					username: String(call.username ?? ""),
+					password: String(call.password ?? ""),
+				}),
 			});
 		}
 		await kalem.storage.set("imported", imported);
 		return { workspace: await importedWorkspace(), ids };
 	});
 	await kalem.ui.handle("forgetImported", async (id) => {
+		const settings = await read("settings", {});
+		delete settings[`${IMPORTED}#${id}`];
+		await kalem.storage.set("settings", settings);
 		await kalem.storage.set(
 			"imported",
 			(await read("imported", [])).filter((each) => each.id !== id),
@@ -176,6 +300,11 @@ export async function activate(kalem) {
 		return importedWorkspace();
 	});
 	await kalem.ui.handle("forget", async (url) => {
+		const settings = await read("settings", {});
+		for (const scope of Object.keys(settings))
+			if (scope === url || (url === IMPORTED && scope.startsWith(`${IMPORTED}#`)))
+				delete settings[scope];
+		await kalem.storage.set("settings", settings);
 		if (url === IMPORTED) {
 			await kalem.storage.set("imported", []);
 			return recentList();
@@ -193,7 +322,105 @@ export async function activate(kalem) {
 		return recentList();
 	});
 	await kalem.ui.handle("load", (input) => load(input?.url, input?.force === true));
+	const sep = kalem.platform === "win32" ? "\\" : "/";
+	const mocksFile = async () => {
+		const folder = (await kalem.workspace.folders())[0];
+		if (!folder) return null;
+		const base = folder.replace(/[\\/]+$/, "");
+		return { dir: `${base}${sep}.kalem`, file: `${base}${sep}.kalem${sep}mocks.json` };
+	};
+	const readMocks = async (where) => {
+		if (!(await kalem.fs.exists(where.file))) return { version: 1, servers: [] };
+		try {
+			const store = JSON.parse(await kalem.fs.readText(where.file));
+			return { ...store, servers: Array.isArray(store.servers) ? store.servers : [] };
+		} catch {
+			throw new Error("The folder's .kalem/mocks.json could not be read: fix or remove it first.");
+		}
+	};
+	/** The mock servers kept in the folder, for the Mock Server extension. */
+	await kalem.ui.handle("mockServers", async () => {
+		const where = await mocksFile();
+		if (where === null) return { folder: false, servers: [] };
+		const store = await readMocks(where);
+		return {
+			folder: true,
+			servers: store.servers.map((each) => ({
+				id: each.id,
+				name: each.name,
+				port: each.port,
+				routes: each.routes?.length ?? 0,
+			})),
+		};
+	});
+	await kalem.ui.handle("saveMock", async (input) => {
+		const where = await mocksFile();
+		if (where === null) throw new Error("Open a folder first: mocks are kept in its .kalem/mocks.json.");
+		const store = await readMocks(where);
+		let server = store.servers.find((each) => each.id === input?.server);
+		if (!server) {
+			const port = Number(input?.port) || 8089;
+			server = {
+				id: `s${Date.now().toString(36)}`,
+				name: String(input?.serverName || "SOAP mocks"),
+				host: "127.0.0.1",
+				port,
+				proxyTo: "",
+				cors: true,
+				autoStart: false,
+				routes: [],
+			};
+			store.servers.push(server);
+		}
+		const { replaced, ...next } = upsertRoute(server, mockRoute(input));
+		store.servers = store.servers.map((each) => (each === server ? next : each));
+		await kalem.fs.mkdir(where.dir);
+		await kalem.fs.writeText(where.file, `${JSON.stringify({ version: 1, ...store }, null, "\t")}\n`);
+		return { server: { id: next.id, name: next.name, port: next.port }, replaced: replaced === true };
+	});
+	/** Takes the WSDL as it is now as the one later loads are compared with. */
+	await kalem.ui.handle("acceptChanges", async (url) => {
+		const plain = loaded.get(url);
+		if (!plain) return null;
+		const snapshots = await read("snapshots", {});
+		snapshots[url] = snapshotOf(plain);
+		await kalem.storage.set("snapshots", snapshots);
+		plain.changes = null;
+		return plain;
+	});
+	await kalem.ui.handle("settings", () => read("settings", {}));
+	await kalem.ui.handle("keepSettings", async (input) => {
+		const scope = String(input?.scope ?? "");
+		if (scope === "") return null;
+		const settings = await read("settings", {});
+		const headers = Array.isArray(input?.headers) ? input.headers : [];
+		const auth = normalizeAuth(input?.auth);
+		if (auth.type === "none" && headers.length === 0) delete settings[scope];
+		else settings[scope] = { auth, headers };
+		await kalem.storage.set("settings", settings);
+		return null;
+	});
 	await kalem.ui.handle("call", call);
+	await kalem.ui.handle("prepare", async (input) => {
+		const { env, version, request, sent } = await prepare(input);
+		return { environment: env?.name ?? "", version, request, headers: sent.headers, envelope: sent.envelope };
+	});
+	await kalem.ui.handle("environments", environments);
+	await kalem.ui.handle("saveEnvironments", async (input) => {
+		const store = normalizeEnvironments(input);
+		await kalem.storage.set("environments", store);
+		return store;
+	});
+	await kalem.ui.handle("history", async () =>
+		(await read("history", [])).map(({ body, envelope, responseHeaders, headers, ...rest }) => rest),
+	);
+	await kalem.ui.handle("historyEntry", async (id) =>
+		(await read("history", [])).find((each) => each.id === id) ?? null,
+	);
+	await kalem.ui.handle("forgetHistory", async (id) => {
+		await kalem.storage.set("history", id ? (await read("history", [])).filter((each) => each.id !== id) : []);
+		return null;
+	});
 	await kalem.ui.handle("envelopes", () => read("envelopes", {}));
 	await kalem.ui.handle("keepEnvelope", async (input) => {
 		const envelopes = await read("envelopes", {});
@@ -209,8 +436,10 @@ export async function activate(kalem) {
 		const state = { stopped: false };
 		runs.set(runId, state);
 		try {
+			const env = await environmentOf(undefined);
 			return await runSuite(suite, {
 				call,
+				envValues: valuesOfEnvironment(env),
 				only,
 				t,
 				stopped: () => state.stopped,
@@ -228,6 +457,46 @@ export async function activate(kalem) {
 	await kalem.ui.handle("runTests", (input) =>
 		runTests(input?.suite ?? {}, input?.only ?? {}, String(input?.runId ?? newId())),
 	);
+	const loads = new Map();
+	/** Many users calling the same request at once; progress is posted as "load-progress". */
+	await kalem.ui.handle("loadTest", async (input) => {
+		const runId = String(input?.runId ?? newId());
+		const prepared = await prepare(input?.request);
+		const { request, headers } = prepared;
+		if (request.endpoint === "") throw new Error("Give the endpoint's address.");
+		const state = { stopped: false };
+		loads.set(runId, state);
+		const plan = normalizePlan(input?.plan);
+		const send = async () => {
+			const sent = await applyAuth(request.auth, { headers, envelope: request.envelope });
+			const response = await kalem.http.fetch(request.endpoint, {
+				method: "POST",
+				headers: sent.headers,
+				body: sent.envelope,
+				timeoutMs: 60_000,
+			});
+			const fault = faultOf(response.body);
+			return fault
+				? { ok: false, status: response.status, error: `Fault: ${fault.message || fault.code || "SOAP fault"}`.slice(0, 120) }
+				: { ok: response.ok, status: response.status };
+		};
+		void runLoad({
+			plan,
+			send,
+			stopped: () => state.stopped,
+			wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+			onProgress: (event) =>
+				void kalem.ui.post({ type: "load-progress", runId, stopped: state.stopped, ...event }),
+		})
+			.catch((error) => void kalem.ui.post({ type: "load-progress", runId, done: true, error: error.message }))
+			.finally(() => loads.delete(runId));
+		return { runId, plan, endpoint: request.endpoint, environment: prepared.env?.name ?? "" };
+	});
+	await kalem.ui.handle("stopLoad", (runId) => {
+		const state = loads.get(runId);
+		if (state) state.stopped = true;
+		return null;
+	});
 	await kalem.ui.handle("stopTests", (runId) => {
 		const state = runs.get(runId);
 		if (state) state.stopped = true;
@@ -305,11 +574,25 @@ export async function activate(kalem) {
 		async (input) => {
 			const found = findOperation(await load(input?.wsdl), input?.operation);
 			if (found === null) return `There is no operation named ${input?.operation}.`;
+			const kept = await settingsOf(
+				found.operation.id === undefined
+					? String(input.wsdl).trim()
+					: `${IMPORTED}#${found.operation.id}`,
+			);
 			const result = await call({
+				headers: { ...(found.operation.headers ?? {}), ...enabledHeaders(kept.headers) },
+				auth: kept.auth.type === "none" ? found.operation.auth : kept.auth,
 				version: found.port.version,
 				endpoint: found.port.endpoint,
 				action: found.operation.action,
 				envelope: input.envelope,
+				record: true,
+				source: {
+					wsdl: String(input.wsdl).trim(),
+					port: found.port.name,
+					operation: found.operation.name,
+					operationId: found.operation.id,
+				},
 			});
 			const body =
 				result.body.length > MAX_TOOL_BODY
@@ -318,7 +601,8 @@ export async function activate(kalem) {
 			const fault = result.fault
 				? `\nSOAP fault ${result.fault.code}: ${result.fault.message}`
 				: "";
-			return `${result.status} ${result.statusText} in ${result.time} ms${fault}\n\n${body}`;
+			const where = result.environment ? ` (${result.environment}: ${result.endpoint})` : "";
+			return `${result.status} ${result.statusText} in ${result.time} ms${where}${fault}\n\n${body}`;
 		},
 	);
 

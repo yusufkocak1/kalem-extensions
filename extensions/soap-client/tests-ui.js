@@ -1,4 +1,7 @@
+import { normalizeAuth } from "./auth.js";
+import { authForm } from "./auth-form.js";
 import { el, formatSize, highlightXml, icon, renderBody } from "./highlight.js";
+import { xmlTree } from "./xml-tree.js";
 import { ASSERTION_TYPES, declarations, defaultAssertion, newId } from "./testing.js";
 
 const STEP_LABELS = {
@@ -24,7 +27,7 @@ const dotKind = (status) =>
  * The Tests side of the SOAP client: test suites of test cases, each a list of steps,
  * edited, kept and run as SoapUI does.
  */
-export function createTests({ kalem, t, operations, reveal, openImport }) {
+export function createTests({ kalem, t, operations, reveal, openImport, confirmRun = async () => true }) {
 	let suites = [];
 	let selected = null;
 	const results = new Map();
@@ -32,7 +35,7 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 	let run = null;
 	let stepTab = "envelope";
 	let resultTab = "assertions";
-	let pretty = true;
+	let responseMode = "pretty";
 	let redrawResult = null;
 	let notice = "";
 
@@ -111,8 +114,7 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 			action: "",
 			envelope: "",
 			headers: [],
-			username: "",
-			password: "",
+			auth: normalizeAuth(null),
 			assertions: [defaultAssertion("notFault")],
 		};
 	};
@@ -419,6 +421,7 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 
 	async function start(suite, only) {
 		if (run !== null) return;
+		if (!(await confirmRun())) return;
 		notice = "";
 		const runId = newId();
 		run = { runId, active: null, stepOnly: Boolean(only.stepId) };
@@ -881,6 +884,65 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 
 	let drawStepTabs = () => {};
 
+	/** A response node's actions in a step's result: assert its value, or pass it on as a property. */
+	function treeActions(step, node) {
+		const actions = [];
+		if (node.leaf)
+			actions.push(
+				{
+					label: t("Assert this value"),
+					short: t("Assert"),
+					icon: "check",
+					run: (info) => {
+						step.assertions = [
+							...(step.assertions ?? []),
+							{ ...defaultAssertion("xpath"), expression: info.xpath, expected: info.value },
+						];
+						save();
+						stepTab = "assertions";
+						draw();
+					},
+				},
+				{
+					label: t("Transfer to a property"),
+					short: t("Transfer"),
+					icon: "download",
+					run: (info) => {
+						const { testCase } = find();
+						if (!testCase) return;
+						const at = testCase.steps.indexOf(step);
+						const transfer = {
+							id: newId(),
+							source: step.id,
+							expression: info.xpath,
+							target: "TestCase",
+							property: info.name,
+						};
+						const next = testCase.steps[at + 1];
+						if (next?.type === "transfer") next.transfers.push(transfer);
+						else {
+							const added = {
+								id: newId(),
+								type: "transfer",
+								name: uniqueName(t("Transfer {name}").replace("{name}", info.name), testCase.steps),
+								transfers: [transfer],
+							};
+							testCase.steps.splice(at + 1, 0, added);
+						}
+						save();
+						selected = { suiteId: selected.suiteId, caseId: testCase.id, stepId: testCase.steps[at + 1].id };
+						draw();
+					},
+				},
+			);
+		actions.push({
+			label: t("Copy XPath"),
+			short: "XPath",
+			run: (info) => void navigator.clipboard.writeText(info.xpath).catch(() => {}),
+		});
+		return actions;
+	}
+
 	function resultPane(step) {
 		const head = el("div", { class: "soap-response-head" });
 		const tabs = el("div", { class: "k-tabs", role: "tablist" });
@@ -990,9 +1052,10 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 					),
 				);
 			} else if (resultTab === "response") {
-				const pre = el("pre", { class: "k-code wrap soap-response" });
-				if (pretty) renderBody(pre, response.body, "xml");
-				else pre.textContent = response.body;
+				let pre = el("pre", { class: "k-code wrap soap-response" });
+				if (responseMode === "pretty") renderBody(pre, response.body, "xml");
+				else if (responseMode === "raw") pre.textContent = response.body;
+				else pre = xmlTree(response.body, { t, actions: (node) => treeActions(step, node) });
 				body.replaceChildren(
 					...(response.fault
 						? [
@@ -1009,18 +1072,18 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 						el(
 							"div",
 							{ class: "k-segmented" },
-							["pretty", "raw"].map((mode) =>
+							["pretty", "raw", "tree"].map((mode) =>
 								el(
 									"button",
 									{
 										type: "button",
-										"aria-pressed": String((mode === "pretty") === pretty),
+										"aria-pressed": String(mode === responseMode),
 										onclick: () => {
-											pretty = mode === "pretty";
+											responseMode = mode;
 											draw_();
 										},
 									},
-									[document.createTextNode(t(mode === "pretty" ? "Pretty" : "Raw"))],
+									[document.createTextNode(t({ pretty: "Pretty", raw: "Raw", tree: "Tree" }[mode]))],
 								),
 							),
 						),
@@ -1078,26 +1141,24 @@ export function createTests({ kalem, t, operations, reveal, openImport }) {
 						kvEditor(step.headers, "X-Correlation-Id"),
 					]),
 				);
-			else if (stepTab === "auth")
+			else if (stepTab === "auth") {
+				step.auth = normalizeAuth(step.auth, step);
+				delete step.username;
+				delete step.password;
 				body.replaceChildren(
-					el("div", { class: "soap-pad soap-auth" }, [
-						el("p", {
-							class: "k-muted k-small",
-							text: t("Basic authentication, sent with each call."),
-						}),
-						field(
-							t("Username"),
-							textInput(step.username, set("username"), { autocomplete: "off" }),
-						),
-						field(
-							t("Password"),
-							textInput(step.password, set("password"), {
-								type: "password",
-								autocomplete: "new-password",
-							}),
+					el("div", { class: "k-scroll soap-fill" }, [
+						authForm(
+							step.auth,
+							() => {
+								save();
+								drawStepTabs();
+							},
+							t,
+							{ hint: t("${properties} work here too, e.g. ${#TestSuite#token}.") },
 						),
 					]),
 				);
+			}
 			else
 				body.replaceChildren(el("div", { class: "k-scroll soap-fill" }, [assertionsEditor(step)]));
 		};

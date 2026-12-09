@@ -1,20 +1,36 @@
 {
   "id": "kalem.soap-client",
   "name": "SOAP Client",
-  "version": "1.3.0",
-  "description": "Calls SOAP web services from their WSDL: the services, endpoints and operations listed, a sample envelope made from the schema for each, SOAP 1.1 and 1.2, Basic auth, the response pretty and coloured, and faults shown as such. The assistant can read a WSDL and call it, when you allow each call. Import a call copied from the browser as cURL (or fetch, PowerShell, HAR, raw HTTP), a bare envelope, or a WSDL from a file. Test suites: test cases of SOAP request, property transfer and delay steps, properties used as ${name}, assertions (SOAP fault, contains, XPath match, HTTP status, SLA), run one step, a case or the whole suite, and by the assistant when you allow it. A SoapUI project (its XML) imports with its test suites and requests.",
+  "version": "1.5.0",
+  "description": "Calls SOAP web services from their WSDL: the services, endpoints and operations listed, a sample envelope made from the schema for each, filled in as text or as a form (types, enums, required fields) and checked against the schema as you type, SOAP 1.1 and 1.2, auth (Basic, Bearer, API key, WS-Security UsernameToken with PasswordText or PasswordDigest) kept per WSDL and used to load protected WSDLs too, the response pretty, raw or as a tree, and faults shown as such. Environments (Dev, Test, Prod…) with their own server, ${properties} and credentials, asking before a call goes to production. A history of calls to search, open again and compare; responses compared as XML (prefixes and element order ignored if you like) with the previous one or another environment's. Copy a call as code (cURL, PowerShell, Python requests or zeep, Java HttpClient, Spring WS, C#, Node.js). A reloaded WSDL shows what changed. A response saves as a route of the Mock Server extension (.kalem/mocks.json). Load tests: many users at once, p50 to p99, errors and a live chart. The assistant can read a WSDL and call it, when you allow each call. Import a call copied from the browser as cURL (or fetch, PowerShell, HAR, raw HTTP), a bare envelope, or a WSDL from a file. Test suites: test cases of SOAP request, property transfer and delay steps, properties used as ${name}, assertions (SOAP fault, contains, XPath match, HTTP status, SLA) added from a response's tree in a click, run one step, a case or the whole suite, and by the assistant when you allow it. A SoapUI project (its XML) imports with its test suites and requests.",
   "publisher": "Kalem",
   "icon": "icon.svg",
-  "engines": { "kalem": ">=3.36.0" },
+  "engines": {
+    "kalem": ">=3.36.0"
+  },
   "host": "host.js",
   "backgroundTimers": true,
   "ui": "ui.html",
   "permissions": {
-    "http": ["*"],
+    "http": [
+      "*"
+    ],
+    "files": true,
     "assistantTools": true
   },
   "contributes": {
-    "panes": [{ "id": "client", "title": "SOAP", "dock": "bottom" }],
-    "commands": [{ "id": "open", "title": "Open SOAP Client" }]
+    "panes": [
+      {
+        "id": "client",
+        "title": "SOAP",
+        "dock": "bottom"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open",
+        "title": "Open SOAP Client"
+      }
+    ]
   }
 }

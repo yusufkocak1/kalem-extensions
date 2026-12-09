@@ -688,7 +688,7 @@
 }
 
 .soap-add-dialog {
-	height: auto;
+	height: fit-content;
 	max-height: calc(100vh - 40px);
 	width: min(480px, calc(100vw - 40px));
 }
@@ -704,4 +704,932 @@
 .soap-import-skipped ul {
 	margin: 4px 0 0;
 	padding-left: 18px;
+}
+
+/* Auth */
+.soap-secret {
+	display: flex;
+	gap: 6px;
+}
+
+.soap-secret .k-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.soap-ttl {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.soap-ttl .k-input {
+	width: 80px;
+}
+
+.soap-notice-action {
+	margin-top: 6px;
+}
+
+.soap-dialog-url {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Schema check */
+.soap-editor-marks {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.soap-mark {
+	position: absolute;
+	right: 0;
+	left: 0;
+	border-left: 3px solid var(--k-warn, #c58a1b);
+	background: color-mix(in srgb, var(--k-warn, #c58a1b) 10%, transparent);
+	text-decoration: underline wavy;
+}
+
+.soap-mark.error {
+	border-left-color: var(--k-error, #c0392b);
+	background: color-mix(in srgb, var(--k-error, #c0392b) 10%, transparent);
+}
+
+.soap-issues {
+	flex: none;
+	max-height: 40%;
+	display: flex;
+	flex-direction: column;
+	border-top: 1px solid var(--k-soft-line);
+	font-size: 12px;
+}
+
+.soap-issues-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+	border: 0;
+	background: transparent;
+	color: var(--k-muted);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.soap-issues-head svg {
+	width: 14px;
+	height: 14px;
+}
+
+.soap-issues[data-state="ok"] .soap-issues-head {
+	color: var(--k-ok, #2e7d4f);
+}
+
+.soap-issues-errors {
+	color: var(--k-error, #c0392b);
+	font-weight: 600;
+}
+
+.soap-issues-warnings {
+	color: var(--k-warn, #b07a10);
+	font-weight: 600;
+}
+
+.soap-issues-list {
+	margin: 0;
+	padding: 0 0 6px;
+	list-style: none;
+	overflow: auto;
+}
+
+.soap-issues-list li {
+	display: flex;
+	gap: 10px;
+	padding: 3px 12px;
+	cursor: pointer;
+}
+
+.soap-issues-list li:hover {
+	background: var(--k-hover);
+}
+
+.soap-issues-list li.error .soap-issues-line {
+	color: var(--k-error, #c0392b);
+}
+
+.soap-issues-line {
+	min-width: 28px;
+	color: var(--k-warn, #b07a10);
+	text-align: right;
+}
+
+/* Form */
+.soap-form {
+	display: grid;
+	align-content: start;
+	gap: 6px;
+	padding: 12px;
+}
+
+.soap-form-group {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 6px 10px 10px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: 8px;
+}
+
+.soap-form-group legend {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0 4px;
+}
+
+.soap-form-row {
+	display: grid;
+	grid-template-columns: minmax(120px, 34%) minmax(0, 1fr) 28px;
+	align-items: center;
+	gap: 8px;
+}
+
+.soap-form-label {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+	min-width: 0;
+	overflow: hidden;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.soap-form-required {
+	color: var(--k-error, #c0392b);
+}
+
+.soap-form-type {
+	color: var(--k-muted);
+	font-family: var(--k-mono);
+	font-size: 10.5px;
+	font-weight: 400;
+}
+
+.soap-form-input.soap-invalid {
+	border-color: var(--k-error, #c0392b);
+	box-shadow: 0 0 0 1px var(--k-error, #c0392b);
+}
+
+.soap-form-date {
+	display: flex;
+	gap: 4px;
+}
+
+.soap-form-date .k-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.soap-form-picker {
+	width: 28px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: 6px;
+	background: var(--k-field);
+	color: transparent;
+}
+
+.soap-form-picker::-webkit-datetime-edit {
+	display: none;
+}
+
+.soap-form-add {
+	justify-self: start;
+	color: var(--k-muted);
+}
+
+.soap-form-add.soap-form-missing {
+	color: var(--k-error, #c0392b);
+}
+
+.soap-form-unknown .soap-form-label {
+	color: var(--k-error, #c0392b);
+	text-decoration: line-through;
+}
+
+/* Environments */
+.soap-env-bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 10px;
+	color: var(--k-muted);
+}
+
+.soap-env-bar svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+}
+
+.soap-env-select {
+	flex: 1;
+	min-width: 0;
+}
+
+.soap-env-bar[data-prod="true"] .soap-env-select {
+	border-color: var(--k-error);
+	color: var(--k-error);
+	font-weight: 600;
+}
+
+.k-button.danger,
+.k-button.primary.danger {
+	border-color: var(--k-error);
+	background: var(--k-error);
+	color: #fff;
+}
+
+.k-button.danger-text {
+	color: var(--k-error);
+}
+
+.soap-env-badge {
+	margin-left: 10px;
+}
+
+.soap-moved {
+	margin-left: 6px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.soap-env-dialog {
+	width: min(860px, 94vw);
+}
+
+.soap-env-body {
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr);
+	min-height: 420px;
+	max-height: 64vh;
+}
+
+.soap-env-side {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px;
+	border-right: 1px solid var(--k-soft-line);
+}
+
+.soap-env-detail {
+	overflow: auto;
+}
+
+.soap-env-actions {
+	display: flex;
+	gap: 8px;
+}
+
+.soap-confirm-url {
+	padding: 8px 10px;
+	border-radius: var(--k-radius);
+	background: var(--k-error-bg);
+	color: var(--k-error);
+	word-break: break-all;
+}
+
+.soap-confirm {
+	width: min(520px, 92vw);
+	height: fit-content;
+}
+
+/* Compare */
+.soap-compare-dialog {
+	width: min(1200px, 96vw);
+	height: min(820px, 92vh);
+}
+
+.soap-compare-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+}
+
+.soap-compare-summary {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.soap-compare-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	width: 100%;
+}
+
+.soap-compare-body {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+
+.soap-compare-titles {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	padding: 8px 14px;
+	border-bottom: 1px solid var(--k-soft-line);
+	background: var(--k-panel);
+}
+
+.soap-diff {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+	font-size: 12px;
+}
+
+.soap-diff-no {
+	width: 44px;
+	padding: 0 8px;
+	color: var(--k-muted);
+	text-align: right;
+	user-select: none;
+}
+
+.soap-diff-text {
+	padding: 1px 8px;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+
+.soap-diff-change .soap-diff-text {
+	background: var(--k-warn-bg);
+}
+
+.soap-diff-del .soap-diff-text:nth-child(2),
+.soap-diff-change .soap-diff-text:nth-child(2) {
+	background: var(--k-error-bg);
+}
+
+.soap-diff-add .soap-diff-text:nth-child(4),
+.soap-diff-change .soap-diff-text:nth-child(4) {
+	background: color-mix(in srgb, var(--k-ok) 14%, transparent);
+}
+
+.soap-diff-gap td {
+	padding: 3px 8px;
+	background: var(--k-hover);
+	color: var(--k-muted);
+	font-size: 11px;
+	text-align: center;
+}
+
+.soap-diff-count {
+	font-family: var(--k-mono);
+	font-weight: 600;
+}
+
+.soap-diff-count.change {
+	color: var(--k-warn);
+}
+
+.soap-diff-count.del {
+	color: var(--k-error);
+}
+
+.soap-diff-count.add {
+	color: var(--k-ok);
+}
+
+/* Menus */
+.soap-menu {
+	position: fixed;
+	z-index: 100;
+	display: grid;
+	min-width: 220px;
+	padding: 4px;
+	border: 1px solid var(--k-line);
+	border-radius: var(--k-radius);
+	background: var(--k-panel);
+	box-shadow: var(--k-shadow);
+}
+
+.soap-menu-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--k-text);
+	font: inherit;
+	font-size: 12.5px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.soap-menu-item:hover:not([disabled]),
+.soap-menu-item:focus-visible {
+	background: var(--k-hover);
+	outline: none;
+}
+
+.soap-menu-item[disabled] {
+	color: var(--k-muted);
+	cursor: default;
+}
+
+.soap-menu-item svg {
+	width: 14px;
+	height: 14px;
+}
+
+.soap-menu-item .k-muted {
+	margin-left: auto;
+}
+
+/* History */
+.soap-history-side {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.soap-history-tools {
+	display: flex;
+	gap: 6px;
+	padding: 10px;
+	border-bottom: 1px solid var(--k-soft-line);
+}
+
+.soap-history-day {
+	padding: 10px 12px 2px;
+}
+
+.soap-history-item {
+	gap: 8px;
+}
+
+.soap-history-status {
+	min-width: 34px;
+	justify-content: center;
+}
+
+.soap-history-meta {
+	margin-left: auto;
+	white-space: nowrap;
+}
+
+.soap-history-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.soap-history-line {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.soap-history-url {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Response tree */
+.soap-tree-view {
+	padding: 8px 6px;
+	font-size: 12px;
+}
+
+.soap-tree-children {
+	margin-left: 14px;
+	border-left: 1px solid var(--k-soft-line);
+}
+
+.soap-tree-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 24px;
+	padding: 0 6px;
+	border-radius: 6px;
+}
+
+.soap-tree-row:hover {
+	background: var(--k-hover);
+}
+
+.soap-tree-caret {
+	display: inline-flex;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--k-muted);
+	cursor: pointer;
+}
+
+.soap-tree-caret svg {
+	width: 14px;
+	height: 14px;
+	transition: transform 120ms;
+}
+
+.soap-tree-caret[aria-expanded="true"] svg {
+	transform: rotate(90deg);
+}
+
+.soap-tree-name {
+	color: var(--k-accent);
+	font-weight: 600;
+}
+
+.soap-tree-attr {
+	color: var(--k-muted);
+	font-size: 11px;
+}
+
+.soap-tree-value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.soap-tree-actions {
+	display: none;
+	gap: 2px;
+	margin-left: auto;
+	font-family: var(--k-font, inherit);
+}
+
+.soap-tree-row:hover .soap-tree-actions,
+.soap-tree-row:focus-within .soap-tree-actions {
+	display: inline-flex;
+}
+
+.soap-tree-actions .k-button {
+	height: 22px;
+	padding: 0 6px;
+	font-size: 11px;
+}
+
+/* Copy as code */
+.soap-code-dialog {
+	width: min(980px, 94vw);
+	height: min(720px, 90vh);
+}
+
+.soap-code-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 10px;
+	min-height: 0;
+	padding: 12px 16px;
+}
+
+.soap-code-targets {
+	flex-wrap: wrap;
+	align-self: flex-start;
+}
+
+.soap-code-output {
+	flex: 1;
+	min-height: 0;
+	margin: 0;
+	overflow: auto;
+	white-space: pre;
+}
+
+/* WSDL changes */
+.soap-changes {
+	margin: 0 12px 8px;
+}
+
+.soap-changes > div {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.soap-change-badge {
+	margin-left: auto;
+}
+
+.soap-changes-dialog {
+	width: min(640px, 92vw);
+	height: fit-content;
+	max-height: 86vh;
+}
+
+.soap-changes-body {
+	overflow: auto;
+}
+
+.soap-change-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0 0 12px;
+	padding: 0;
+	list-style: none;
+}
+
+.soap-change {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 3px 8px;
+	border-radius: var(--k-radius);
+}
+
+.soap-change.added {
+	background: color-mix(in srgb, var(--k-ok) 10%, transparent);
+}
+
+.soap-change.removed {
+	background: var(--k-error-bg);
+}
+
+.soap-change.changed {
+	background: var(--k-warn-bg);
+}
+
+.soap-change-sign {
+	width: 1ch;
+	font-weight: 600;
+}
+
+/* Save as a mock */
+.soap-mock-dialog {
+	width: min(720px, 92vw);
+	height: min(680px, 90vh);
+}
+
+.soap-mock-body-wrap {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+
+.soap-mock-row {
+	display: grid;
+	grid-template-columns: 1fr 110px;
+	gap: 10px;
+}
+
+.soap-mock-body {
+	height: 220px;
+	resize: vertical;
+}
+
+.soap-toast {
+	position: fixed;
+	right: 16px;
+	bottom: 16px;
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: min(520px, calc(100vw - 32px));
+	padding: 10px 14px;
+	border: 1px solid var(--k-line);
+	border-radius: var(--k-radius-lg);
+	background: var(--k-panel);
+	box-shadow: var(--k-shadow);
+}
+
+.soap-toast[hidden] {
+	display: none;
+}
+
+.soap-toast svg {
+	flex: none;
+	color: var(--k-ok);
+}
+
+/* Load test */
+.soap-load-dialog {
+	width: min(960px, 94vw);
+	height: min(760px, 92vh);
+}
+
+.soap-load-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 12px;
+	min-height: 0;
+	padding: 12px 16px;
+	overflow: auto;
+}
+
+.soap-load-plan {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(120px, 180px)) 1fr;
+	align-items: end;
+	gap: 10px;
+}
+
+.soap-load-total {
+	padding-bottom: 8px;
+}
+
+.soap-load-run {
+	display: grid;
+	gap: 4px;
+}
+
+.soap-load-progress {
+	height: 4px;
+	overflow: hidden;
+	border-radius: 2px;
+	background: var(--k-soft-line);
+}
+
+.soap-load-progress > span {
+	display: block;
+	height: 100%;
+	width: 0;
+	border-radius: 2px;
+	background: var(--k-accent);
+	transition: width 0.2s;
+}
+
+.soap-load-status {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.soap-load-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+	gap: 8px;
+}
+
+.soap-load-tiles:empty {
+	display: none;
+}
+
+.soap-load-tile {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 8px 10px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: var(--k-radius);
+}
+
+.soap-load-tile.error {
+	border-color: color-mix(in srgb, var(--k-error) 40%, transparent);
+	background: var(--k-error-bg);
+}
+
+.soap-load-value {
+	font-size: 16px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.soap-load-tile.error .soap-load-value {
+	color: var(--k-error);
+}
+
+.soap-load-label {
+	color: var(--k-muted);
+	font-size: 11px;
+}
+
+.soap-load-chart {
+	min-height: 240px;
+}
+
+.soap-load-chart-head {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	margin-bottom: 4px;
+}
+
+.soap-load-key {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto;
+}
+
+.soap-load-key-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--k-error);
+}
+
+.soap-load-plot {
+	position: relative;
+}
+
+.soap-load-plot svg {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+.soap-load-grid {
+	stroke: var(--k-soft-line);
+	stroke-width: 1;
+}
+
+.soap-load-axis {
+	fill: var(--k-muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.soap-load-line {
+	fill: none;
+	stroke: var(--k-accent);
+	stroke-width: 2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.soap-load-dot {
+	fill: var(--k-accent);
+}
+
+.soap-load-error {
+	fill: var(--k-error);
+	stroke: var(--k-panel);
+	stroke-width: 2;
+}
+
+.soap-load-hair {
+	stroke: var(--k-muted);
+	stroke-width: 1;
+	stroke-dasharray: 3 3;
+}
+
+.soap-load-tip {
+	position: absolute;
+	top: 8px;
+	padding: 6px 8px;
+	border: 1px solid var(--k-line);
+	border-radius: var(--k-radius);
+	background: var(--k-panel);
+	box-shadow: var(--k-shadow);
+	font-size: 12px;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+.soap-load-tip[hidden] {
+	display: none;
+}
+
+.soap-load-tip-error {
+	color: var(--k-error);
+}
+
+.soap-load-empty {
+	min-height: 220px;
+}
+
+.soap-load-reason-list {
+	display: grid;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.soap-load-reason-list li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }

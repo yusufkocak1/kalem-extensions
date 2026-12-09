@@ -161,11 +161,13 @@ export async function readWsdl(text, url, load) {
 								binding.version,
 								sampleBody(index, messages.get(key(abstract.input)) ?? [], name, concrete),
 							),
+						shape: () => shapeBody(index, messages.get(key(abstract.input)) ?? [], name, concrete),
 					};
 				},
 			);
 			ports.push({
 				name: port.getAttribute("name"),
+				binding: key(qname(port, port.getAttribute("binding"))),
 				version: binding.version,
 				endpoint: address?.getAttribute("location") ?? "",
 				operations,
@@ -398,6 +400,190 @@ function writeContent(index, writer, lines, complex, ns, qualified, depth, seen)
 			}
 		}
 	}
+}
+
+// --- Shapes: the schema of a request body, as plain data --------------------------------
+
+/**
+ * A field: `{ name, ns, min, max (-1 for unbounded), type, enum, pattern, minLength, maxLength,
+ * documentation, children, choice, recursive }`. `type` is an XSD built-in name, or "complex".
+ */
+function shapeBody(index, parts, operation, concrete) {
+	const fields = [];
+	for (const part of parts) {
+		if (part.element) {
+			const entry = index.elements.get(key(part.element));
+			fields.push(shapeElement(index, entry, part.element, new Set(), 0));
+		} else fields.push(shapeTyped(index, part.name, "", part.type, null, new Set(), 0, null));
+	}
+	if (concrete.style !== "rpc") return fields;
+	return [
+		{
+			...leaf(operation, concrete.namespace, "complex"),
+			children: fields,
+		},
+	];
+}
+
+const leaf = (name, ns, type) => ({
+	name,
+	ns,
+	min: 1,
+	max: 1,
+	type,
+	enum: [],
+	pattern: "",
+	minLength: -1,
+	maxLength: -1,
+	documentation: "",
+	children: [],
+	choice: "",
+	recursive: false,
+});
+
+const docOf = (node) =>
+	child(child(node, XSD, "annotation"), XSD, "documentation")?.textContent.trim() ?? "";
+
+function shapeElement(index, entry, q, seen, depth) {
+	if (!entry) return leaf(q.name, q.ns, "string");
+	const { node } = entry;
+	const inline = child(node, XSD, "complexType") ?? child(node, XSD, "simpleType");
+	const field = shapeTyped(
+		index,
+		q.name,
+		entry.ns,
+		qname(node, node.getAttribute("type")),
+		inline,
+		seen,
+		depth,
+		node,
+		entry.qualified,
+	);
+	return field;
+}
+
+/** A simple type's built-in base, enumeration and facets. */
+function simpleFacets(index, definition, field, depth = 0) {
+	const restriction = child(definition, XSD, "restriction");
+	if (!restriction || depth > 8) return;
+	for (const facet of restriction.children) {
+		const value = facet.getAttribute("value") ?? "";
+		if (facet.localName === "enumeration") field.enum.push(value);
+		else if (facet.localName === "pattern") field.pattern ||= value;
+		else if (facet.localName === "minLength" || facet.localName === "length")
+			field.minLength = Number(value);
+		if (facet.localName === "maxLength" || facet.localName === "length")
+			field.maxLength = Number(value);
+	}
+	const base = qname(restriction, restriction.getAttribute("base"));
+	if (base?.ns === XSD) field.type = base.name;
+	else if (base) {
+		const entry = index.types.get(key(base));
+		if (entry?.node.localName === "simpleType") simpleFacets(index, entry.node, field, depth + 1);
+	} else {
+		const inner = child(restriction, XSD, "simpleType");
+		if (inner) simpleFacets(index, inner, field, depth + 1);
+	}
+}
+
+function shapeTyped(index, name, ns, typeName, inline, seen, depth, declaration, qualified = false) {
+	const field = leaf(name, ns, "string");
+	if (declaration) {
+		const min = declaration.getAttribute("minOccurs");
+		const max = declaration.getAttribute("maxOccurs");
+		field.min = min === null ? 1 : Number(min) || 0;
+		field.max = max === "unbounded" ? -1 : max === null ? 1 : Number(max) || 1;
+		field.documentation = docOf(declaration);
+	}
+	if (typeName && typeName.ns === XSD) {
+		field.type = typeName.name;
+		return field;
+	}
+	const typeEntry = typeName ? index.types.get(key(typeName)) : null;
+	const definition = inline ?? typeEntry?.node ?? null;
+	if (definition === null) return field;
+	if (definition.localName === "simpleType") {
+		simpleFacets(index, definition, field);
+		return field;
+	}
+	const simpleContent = child(definition, XSD, "simpleContent");
+	if (simpleContent) {
+		const base = [...simpleContent.children].find((each) => each.namespaceURI === XSD);
+		const q = base ? qname(base, base.getAttribute("base")) : null;
+		if (q?.ns === XSD) field.type = q.name;
+		return field;
+	}
+	field.type = "complex";
+	const guard = typeName ? key(typeName) : null;
+	if ((guard !== null && seen.has(guard)) || depth > 10) {
+		field.recursive = true;
+		return field;
+	}
+	const nextSeen = new Set(seen);
+	if (guard !== null) nextSeen.add(guard);
+	field.children = shapeContent(
+		index,
+		definition,
+		typeEntry?.ns ?? ns,
+		typeEntry?.qualified ?? qualified,
+		nextSeen,
+		depth + 1,
+	);
+	return field;
+}
+
+let choices = 0;
+function shapeContent(index, complex, ns, qualified, seen, depth, choice = "") {
+	const out = [];
+	const extension = complex.querySelector(
+		":scope > complexContent > extension, :scope > complexContent > restriction",
+	);
+	if (extension) {
+		const base = index.types.get(key(qname(extension, extension.getAttribute("base"))));
+		if (base) out.push(...shapeContent(index, base.node, base.ns, base.qualified, seen, depth));
+		out.push(...shapeContent(index, extension, ns, qualified, seen, depth));
+		return out;
+	}
+	for (const group of [...complex.children].filter(
+		(each) => each.namespaceURI === XSD && ["sequence", "all", "choice"].includes(each.localName),
+	)) {
+		const groupChoice = group.localName === "choice" ? `c${++choices}` : choice;
+		for (const item of group.children) {
+			if (item.namespaceURI !== XSD) continue;
+			if (item.localName === "element") {
+				const ref = item.getAttribute("ref");
+				let field;
+				if (ref) {
+					const q = qname(item, ref);
+					field = shapeElement(index, index.elements.get(key(q)), q, seen, depth);
+					const min = item.getAttribute("minOccurs");
+					const max = item.getAttribute("maxOccurs");
+					if (min !== null) field.min = Number(min) || 0;
+					if (max !== null) field.max = max === "unbounded" ? -1 : Number(max) || 1;
+				} else {
+					const inline = child(item, XSD, "complexType") ?? child(item, XSD, "simpleType");
+					field = shapeTyped(
+						index,
+						item.getAttribute("name"),
+						qualified ? ns : "",
+						qname(item, item.getAttribute("type")),
+						inline,
+						seen,
+						depth,
+						item,
+						qualified,
+					);
+				}
+				if (groupChoice) field.choice = groupChoice;
+				out.push(field);
+			} else if (["sequence", "choice", "all"].includes(item.localName)) {
+				const wrapper = item.ownerDocument.createElementNS(XSD, "complexType");
+				wrapper.append(item.cloneNode(true));
+				out.push(...shapeContent(index, wrapper, ns, qualified, seen, depth, groupChoice));
+			}
+		}
+	}
+	return out;
 }
 
 function envelope(version, body) {

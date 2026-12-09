@@ -1,3 +1,13 @@
+import { authLabel, normalizeAuth } from "./auth.js";
+import { authForm } from "./auth-form.js";
+import { codeFor, TARGETS } from "./codegen.js";
+import { createLoadTest } from "./loadtest-ui.js";
+import { createCompare } from "./compare-ui.js";
+import { createEnvironments } from "./env-ui.js";
+import { createHistory } from "./history-ui.js";
+import { xmlTree } from "./xml-tree.js";
+import { formView } from "./form-view.js";
+import { bodyOf, parseXml, validateEnvelope } from "./schema.js";
 import { el, formatSize, highlightXml, icon, prettyXml, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
 import { parseSoapImport } from "./import.js";
@@ -15,11 +25,12 @@ let envelopes = {};
 let chosen = null;
 let requestTab = "envelope";
 let responseTab = "body";
-let pretty = true;
+let responseMode = "pretty";
 let response = null;
 let sending = false;
 let extraHeaders = [];
-const auth = { username: "", password: "" };
+let auth = normalizeAuth(null);
+let settings = {};
 let filter = "";
 let view = "services";
 
@@ -29,20 +40,48 @@ const keyOf = (selection) =>
 const nameOf = (item) => (item.url === IMPORTED ? t("Imported requests") : item.name);
 const serviceName = (service) => (wsdl?.url === IMPORTED ? t("Imported") : service.name);
 
-/** Picks an operation; an imported one brings its own headers and Basic auth. */
+/** Where auth and headers are kept: the WSDL, or the imported request itself. */
+const scopeOf = (selection) =>
+	selection.operation.id === undefined ? wsdl?.url : `${IMPORTED}#${selection.operation.id}`;
+
+/** Picks an operation, with the auth and headers kept for it (an imported one brings its own). */
 function select(selection) {
 	chosen = selection;
 	response = null;
 	const { operation } = selection;
-	if (operation.id !== undefined) {
+	const kept = settings[scopeOf(selection)];
+	if (kept !== undefined) {
+		auth = normalizeAuth(kept.auth);
+		extraHeaders = (kept.headers ?? []).map((row) => ({ ...row }));
+	} else if (operation.id !== undefined) {
 		extraHeaders = Object.entries(operation.headers ?? {}).map(([key, value]) => ({
 			key,
 			value,
 			on: true,
 		}));
-		auth.username = operation.username ?? "";
-		auth.password = operation.password ?? "";
+		auth = normalizeAuth(operation.auth, operation);
+	} else {
+		auth = normalizeAuth(null);
+		extraHeaders = [];
 	}
+}
+
+const settingsTimers = new Map();
+/** Keeps the request's auth and headers, so they are there on the next call and the next start. */
+function keepSettings() {
+	if (chosen === null) return;
+	const scope = scopeOf(chosen);
+	const kept = { auth: { ...auth }, headers: extraHeaders.map((row) => ({ ...row })) };
+	settings[scope] = kept;
+	drawAuthCount();
+	clearTimeout(settingsTimers.get(scope));
+	settingsTimers.set(
+		scope,
+		setTimeout(() => {
+			settingsTimers.delete(scope);
+			void kalem.call("keepSettings", { scope, ...kept });
+		}, 300),
+	);
 }
 const statusKind = (status) =>
 	status < 300 ? "ok" : status < 400 ? "info" : status < 500 ? "warn" : "error";
@@ -88,8 +127,25 @@ async function load(url, force = false) {
 		recent = await kalem.call("recent");
 		draw();
 	} catch (error) {
+		const locked = / answered 40[13]\b/.test(error.message);
 		sideNotice.replaceChildren(
-			el("div", { class: "k-notice error" }, [icon("alert"), el("span", { text: error.message })]),
+			el("div", { class: "k-notice error" }, [
+				icon("alert"),
+				el("div", {}, [
+					el("span", { text: error.message }),
+					...(locked
+						? [
+								el("div", { class: "soap-notice-action" }, [
+									el(
+										"button",
+										{ class: "k-button small", onclick: () => openCredentials() },
+										[icon("key"), document.createTextNode(t("Set credentials…"))],
+									),
+								]),
+							]
+						: []),
+				]),
+			]),
 		);
 		sideNotice.hidden = false;
 	} finally {
@@ -201,6 +257,7 @@ function drawTree() {
 								[
 									el("span", { class: "soap-op-icon", text: "ƒ" }),
 									el("span", { class: "k-name", text: operation.name }),
+									...changeBadge(operation.name),
 									...(operation.id === undefined
 										? []
 										: [
@@ -244,9 +301,112 @@ function drawTree() {
 				text: `${wsdl.services.reduce((n, service) => n + service.ports.reduce((m, port) => m + port.operations.length, 0), 0)} ${t("operations")}`,
 			}),
 		]),
+		...(wsdl.changes ? [changesBanner(wsdl.changes)] : []),
 		el("div", { class: "k-search soap-filter" }, [icon("search"), opFilter]),
 		...groups,
 	);
+}
+
+// --- WSDL changes ----------------------------------------------------------------------
+
+function changeBadge(name) {
+	const changes = wsdl?.changes;
+	if (!changes) return [];
+	if (changes.added.includes(name)) return [el("span", { class: "k-badge ok soap-change-badge", text: t("new") })];
+	if (changes.changed.some((each) => each.name === name))
+		return [el("span", { class: "k-badge warn soap-change-badge", text: t("changed") })];
+	return [];
+}
+
+const changesDialog = el("dialog", { class: "soap-dialog soap-changes-dialog" });
+
+function changesSummary(changes) {
+	return [
+		[changes.added.length, "{n} added"],
+		[changes.removed.length, "{n} removed"],
+		[changes.changed.length, "{n} changed"],
+	]
+		.filter(([n]) => n > 0)
+		.map(([n, text]) => t(text).replace("{n}", n))
+		.join(" · ");
+}
+
+function changesBanner(changes) {
+	return el("div", { class: "k-notice warn soap-changes" }, [
+		icon("alert"),
+		el("div", {}, [
+			el("strong", { text: t("The WSDL changed") }),
+			el("span", {
+				class: "k-small",
+				text: `${t("Operations")}: ${changesSummary(changes)}`,
+			}),
+			el("div", { class: "soap-notice-action" }, [
+				el("button", { class: "k-button small", onclick: () => openChanges() }, [document.createTextNode(t("See the changes"))]),
+				el("button", { class: "k-button ghost small", onclick: () => void acceptChanges() }, [document.createTextNode(t("Got it"))]),
+			]),
+		]),
+	]);
+}
+
+async function acceptChanges() {
+	changesDialog.close();
+	await kalem.call("acceptChanges", wsdl.url);
+	wsdl.changes = null;
+	drawTree();
+}
+
+function openChanges() {
+	const changes = wsdl?.changes;
+	if (!changes) return;
+	const line = (kind, text, detail = "") =>
+		el("li", { class: `soap-change ${kind}` }, [
+			el("span", { class: "soap-change-sign", text: { added: "+", removed: "−", changed: "~" }[kind] }),
+			el("span", { class: "k-mono", text }),
+			...(detail ? [el("span", { class: "k-muted k-small", text: detail })] : []),
+		]);
+	const section = (heading, items) =>
+		items.length === 0
+			? []
+			: [el("p", { class: "k-section-title", text: heading }), el("ul", { class: "soap-change-list" }, items)];
+	const fieldLine = (field) =>
+		line(
+			field.kind,
+			field.path,
+			field.kind === "changed" ? `${field.from} → ${field.to}` : field.kind === "added" ? field.to : field.from,
+		);
+	changesDialog.replaceChildren(
+		el("header", { class: "soap-dialog-head" }, [
+			el("strong", { text: t("The WSDL changed") }),
+			el("span", {
+				class: "k-muted k-small",
+				text: t("Compared with the WSDL as it was on {date}.").replace(
+					"{date}",
+					new Date(changes.since).toLocaleString(kalem.language),
+				),
+			}),
+		]),
+		el("div", { class: "soap-pad soap-changes-body k-scroll" }, [
+			...section(t("New operations"), changes.added.map((name) => line("added", name))),
+			...section(t("Removed operations"), changes.removed.map((name) => line("removed", name))),
+			...changes.changed.flatMap((each) => [
+				el("p", { class: "k-section-title", text: each.name }),
+				el("ul", { class: "soap-change-list" }, [
+					...(each.action ? [line("changed", "SOAPAction", `${each.action.from} → ${each.action.to}`)] : []),
+					...(each.endpoint ? [line("changed", t("Endpoint"), `${each.endpoint.from} → ${each.endpoint.to}`)] : []),
+					...each.fields.map(fieldLine),
+				]),
+			]),
+			el("p", {
+				class: "k-muted k-small",
+				text: t("Saved requests and test steps are not changed: check them against the new fields."),
+			}),
+		]),
+		el("footer", { class: "soap-dialog-foot" }, [
+			el("button", { class: "k-button ghost", onclick: () => changesDialog.close() }, [document.createTextNode(t("Close"))]),
+			el("button", { class: "k-button primary", onclick: () => void acceptChanges() }, [document.createTextNode(t("Got it"))]),
+		]),
+	);
+	changesDialog.showModal();
 }
 
 // --- Request ---------------------------------------------------------------------------
@@ -299,10 +459,13 @@ const formatButton = el(
 );
 
 const requestTabs = el("div", { class: "k-tabs", role: "tablist" });
-for (const [id, label] of [
-	["envelope", t("Envelope")],
-	["headers", t("Headers")],
-	["auth", t("Auth")],
+const authCount = el("span", { class: "k-tab-count", hidden: true });
+const headerCount = el("span", { class: "k-tab-count", hidden: true });
+for (const [id, label, count] of [
+	["envelope", t("Envelope"), null],
+	["form", t("Form"), null],
+	["headers", t("Headers"), headerCount],
+	["auth", t("Auth"), authCount],
 ]) {
 	requestTabs.append(
 		el(
@@ -316,9 +479,16 @@ for (const [id, label] of [
 					drawRequest();
 				},
 			},
-			[document.createTextNode(label)],
+			[document.createTextNode(label), count],
 		),
 	);
+}
+function drawAuthCount() {
+	authCount.textContent = authLabel(auth);
+	authCount.hidden = authCount.textContent === "";
+	const headers = extraHeaders.filter((row) => row.on && row.key !== "").length;
+	headerCount.textContent = String(headers);
+	headerCount.hidden = headers === 0;
 }
 const requestBody = el("div", { class: "soap-pane-body" });
 
@@ -329,12 +499,113 @@ const editor = el("textarea", {
 	"aria-label": t("Envelope"),
 });
 const shade = el("pre", { class: "k-code soap-editor-shade", "aria-hidden": "true" });
-const editorBox = el("div", { class: "soap-editor" }, [shade, editor]);
-const paint = () => {
-	shade.replaceChildren(highlightXml(`${editor.value}\n`));
+const marksInner = el("div", { class: "soap-editor-marks-inner" });
+const marks = el("div", { class: "soap-editor-marks", "aria-hidden": "true" }, [marksInner]);
+const editorBox = el("div", { class: "soap-editor" }, [marks, shade, editor]);
+const syncScroll = () => {
 	shade.scrollTop = editor.scrollTop;
 	shade.scrollLeft = editor.scrollLeft;
+	marksInner.style.transform = `translateY(${-editor.scrollTop}px)`;
 };
+const paint = () => {
+	shade.replaceChildren(highlightXml(`${editor.value}\n`));
+	syncScroll();
+	scheduleValidate();
+};
+
+// --- Checking the envelope against the schema -------------------------------------------
+
+let issues = [];
+let issuesOpen = false;
+let validateTimer = 0;
+const issuesBar = el("div", { class: "soap-issues", hidden: true });
+function validate() {
+	const shape = chosen?.operation.shape;
+	issues = shape ? validateEnvelope(editor.value, shape, t).issues : [];
+	drawIssues();
+}
+function scheduleValidate() {
+	clearTimeout(validateTimer);
+	validateTimer = setTimeout(validate, 250);
+}
+function goToLine(line) {
+	requestTab = "envelope";
+	drawRequest();
+	const lines = editor.value.split("\n");
+	const start = lines.slice(0, line).reduce((n, each) => n + each.length + 1, 0);
+	editor.focus();
+	editor.setSelectionRange(start, start + (lines[line]?.length ?? 0));
+	const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight) || 19;
+	editor.scrollTop = Math.max(0, line * lineHeight - editor.clientHeight / 3);
+	syncScroll();
+}
+function drawIssues() {
+	const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight) || 19.2;
+	const top = Number.parseFloat(getComputedStyle(editor).paddingTop) || 12;
+	const worst = new Map();
+	for (const issue of issues)
+		if (worst.get(issue.line) !== "error") worst.set(issue.line, issue.severity);
+	marksInner.replaceChildren(
+		...[...worst].map(([line, severity]) =>
+			el("div", {
+				class: `soap-mark ${severity}`,
+				style: `top:${top + line * lineHeight}px;height:${lineHeight}px`,
+				title: issues
+					.filter((issue) => issue.line === line)
+					.map((issue) => issue.message)
+					.join("\n"),
+			}),
+		),
+	);
+	const shape = chosen?.operation.shape;
+	issuesBar.hidden = !shape || (requestTab !== "envelope" && requestTab !== "form");
+	if (issuesBar.hidden) return;
+	const errors = issues.filter((issue) => issue.severity === "error").length;
+	const warnings = issues.length - errors;
+	const summary = el(
+		"button",
+		{
+			type: "button",
+			class: "soap-issues-head",
+			"aria-expanded": String(issuesOpen && issues.length > 0),
+			onclick: () => {
+				issuesOpen = !issuesOpen;
+				drawIssues();
+			},
+		},
+		issues.length === 0
+			? [icon("check"), el("span", { text: t("Matches the schema") })]
+			: [
+					icon("alert"),
+					errors > 0
+						? el("span", { class: "soap-issues-errors", text: (errors === 1 ? t("1 error") : t("{n} errors").replace("{n}", String(errors))) })
+						: null,
+					warnings > 0
+						? el("span", { class: "soap-issues-warnings", text: (warnings === 1 ? t("1 warning") : t("{n} warnings").replace("{n}", String(warnings))) })
+						: null,
+					el("span", { class: "k-spacer" }),
+					icon(issuesOpen ? "down" : "up"),
+				],
+	);
+	issuesBar.dataset.state = errors > 0 ? "error" : warnings > 0 ? "warn" : "ok";
+	issuesBar.replaceChildren(
+		summary,
+		...(issuesOpen && issues.length > 0
+			? [
+					el(
+						"ul",
+						{ class: "soap-issues-list k-scroll" },
+						issues.map((issue) =>
+							el("li", { class: issue.severity, onclick: () => goToLine(issue.line) }, [
+								el("span", { class: "soap-issues-line k-mono", text: String(issue.line + 1) }),
+								el("span", { text: issue.message }),
+							]),
+						),
+					),
+				]
+			: []),
+	);
+}
 let keepTimer = 0;
 const keep = () => {
 	if (chosen === null) return;
@@ -349,10 +620,7 @@ editor.addEventListener("input", () => {
 	paint();
 	keep();
 });
-editor.addEventListener("scroll", () => {
-	shade.scrollTop = editor.scrollTop;
-	shade.scrollLeft = editor.scrollLeft;
-});
+editor.addEventListener("scroll", syncScroll);
 editor.addEventListener("keydown", (event) => {
 	if (event.key === "Tab") {
 		event.preventDefault();
@@ -377,6 +645,7 @@ function kvEditor() {
 			extraHeaders = rows
 				.filter((each) => !each.blank || each.key !== "")
 				.map(({ blank, ...rest }) => rest);
+			keepSettings();
 		};
 		const check = el("input", { type: "checkbox" });
 		check.checked = row.on;
@@ -435,6 +704,21 @@ function drawRequest() {
 	if (requestTab === "envelope") {
 		requestBody.replaceChildren(editorBox);
 		paint();
+	} else if (requestTab === "form") {
+		requestBody.replaceChildren(
+			el("div", { class: "k-scroll soap-fill" }, [
+				formView({
+					xml: editor.value,
+					shape: chosen?.operation.shape ?? null,
+					onChange: (xml) => {
+						editor.value = xml;
+						keep();
+						scheduleValidate();
+					},
+					t,
+				}),
+			]),
+		);
 	} else if (requestTab === "headers") {
 		requestBody.replaceChildren(
 			el("div", { class: "soap-pad" }, [
@@ -443,26 +727,19 @@ function drawRequest() {
 			]),
 		);
 	} else {
-		const user = el("input", { class: "k-input", value: auth.username, autocomplete: "off" });
-		const pass = el("input", {
-			class: "k-input",
-			value: auth.password,
-			type: "password",
-			autocomplete: "new-password",
-		});
-		user.addEventListener("input", () => (auth.username = user.value));
-		pass.addEventListener("input", () => (auth.password = pass.value));
 		requestBody.replaceChildren(
-			el("div", { class: "soap-pad soap-auth" }, [
-				el("p", {
-					class: "k-muted k-small",
-					text: t("Basic authentication, sent with each call."),
+			el("div", { class: "k-scroll soap-fill" }, [
+				authForm(auth, keepSettings, t, {
+					hint:
+						chosen?.operation.id === undefined
+							? t("Kept for all of this WSDL's operations, and used to load it.")
+							: t("Kept with this imported request."),
 				}),
-				el("label", { class: "soap-field" }, [el("span", { text: t("Username") }), user]),
-				el("label", { class: "soap-field" }, [el("span", { text: t("Password") }), pass]),
 			]),
 		);
 	}
+	drawAuthCount();
+	drawIssues();
 }
 
 // --- Response --------------------------------------------------------------------------
@@ -471,14 +748,14 @@ const responseHead = el("div", { class: "soap-response-head" });
 const responseTabs = el("div", { class: "k-tabs", role: "tablist" });
 const responseBody = el("div", { class: "soap-pane-body k-scroll" });
 
-async function copy(text, button) {
+async function copy(text, button, label = true) {
 	try {
 		await navigator.clipboard.writeText(text);
 	} catch {
 		// Not allowed: nothing is copied.
 	}
 	const before = [...button.childNodes];
-	button.replaceChildren(icon("check"), document.createTextNode(t("Copied")));
+	button.replaceChildren(icon("check"), ...(label ? [document.createTextNode(t("Copied"))] : []));
 	setTimeout(() => button.replaceChildren(...before), 1200);
 }
 
@@ -517,8 +794,13 @@ function drawResponse() {
 	}
 	const copyButton = el(
 		"button",
-		{ class: "k-button ghost small", onclick: () => void copy(response.body, copyButton) },
-		[icon("copy"), document.createTextNode(t("Copy"))],
+		{
+			class: "k-button ghost icon small",
+			title: t("Copy"),
+			"aria-label": t("Copy"),
+			onclick: () => void copy(response.body, copyButton, false),
+		},
+		[icon("copy")],
 	);
 	responseHead.replaceChildren(
 		el("span", {
@@ -538,20 +820,31 @@ function drawResponse() {
 		el(
 			"div",
 			{ class: "k-segmented" },
-			["pretty", "raw"].map((mode) =>
+			["pretty", "raw", "tree"].map((mode) =>
 				el(
 					"button",
 					{
 						type: "button",
-						"aria-pressed": String((mode === "pretty") === pretty),
+						"aria-pressed": String(mode === responseMode),
 						onclick: () => {
-							pretty = mode === "pretty";
+							responseMode = mode;
 							drawResponse();
 						},
 					},
-					[document.createTextNode(t(mode === "pretty" ? "Pretty" : "Raw"))],
+					[document.createTextNode(t({ pretty: "Pretty", raw: "Raw", tree: "Tree" }[mode]))],
 				),
 			),
+		),
+		compareButton(),
+		el(
+			"button",
+			{
+				class: "k-button ghost icon small",
+				title: t("Save as a mock"),
+				"aria-label": t("Save as a mock"),
+				onclick: () => void openMock(),
+			},
+			[icon("server")],
 		),
 		copyButton,
 	);
@@ -589,10 +882,21 @@ function drawResponse() {
 					),
 				),
 			]);
+		const sentEnvelope = el("pre", { class: "k-code wrap soap-response" });
+		renderBody(sentEnvelope, response.sentEnvelope ?? "", "xml");
 		responseBody.replaceChildren(
 			table(response.headers),
 			el("p", { class: "k-section-title soap-sent-title", text: t("Sent headers") }),
 			table(response.sentHeaders),
+			...(response.sentEnvelope && response.sentEnvelope !== response.envelopeTyped
+				? [
+						el("p", {
+							class: "k-section-title soap-sent-title",
+							text: t("Sent envelope (with WS-Security)"),
+						}),
+						sentEnvelope,
+					]
+				: []),
 		);
 		return;
 	}
@@ -608,30 +912,144 @@ function drawResponse() {
 			]),
 		);
 	}
-	const pre = el("pre", { class: "k-code wrap soap-response" });
-	if (pretty) renderBody(pre, response.body, "xml");
-	else pre.textContent = response.body;
-	parts.push(pre);
+	if (responseMode === "tree") {
+		parts.push(
+			xmlTree(response.body, {
+				t,
+				actions: (node) => [
+					...(node.leaf
+						? [
+								{
+									label: t("Assert this value in a test case"),
+									short: t("Assert"),
+									icon: "check",
+									run: (info) => {
+										const step = requestStep(chosen, {
+											version: versionSelect.value,
+											endpoint: endpointInput.value,
+											envelope: editor.value,
+											headers: extraHeaders.map((row) => ({ ...row })),
+											auth: { ...auth },
+										});
+										step.assertions.push({
+											...defaultAssertion("xpath"),
+											expression: info.xpath,
+											expected: info.value,
+										});
+										tests.addToCase(step, {
+											suiteName: `${wsdl.url === IMPORTED ? t("Imported") : wsdl.name} TestSuite`,
+											caseName: `${chosen.operation.name} TestCase`,
+										});
+									},
+								},
+							]
+						: []),
+					{
+						label: t("Copy XPath"),
+						short: "XPath",
+						run: (info, button) => void copy(info.xpath, button),
+					},
+				],
+			}),
+		);
+	} else {
+		const pre = el("pre", { class: "k-code wrap soap-response" });
+		if (responseMode === "pretty") renderBody(pre, response.body, "xml");
+		else pre.textContent = response.body;
+		parts.push(pre);
+	}
 	responseBody.replaceChildren(...parts);
+}
+
+/** The current request, as the host's `call` and `prepare` take it. */
+const currentRequest = () => ({
+	version: versionSelect.value,
+	endpoint: endpointInput.value,
+	action: chosen.operation.action,
+	envelope: editor.value,
+	headers: Object.fromEntries(
+		extraHeaders.filter((row) => row.on && row.key !== "").map((row) => [row.key, row.value]),
+	),
+	auth,
+});
+const sourceOf = (selection) => ({
+	wsdl: wsdl?.url ?? "",
+	port: selection.port.name,
+	operation: selection.operation.name,
+	operationId: selection.operation.id,
+});
+
+/** Compare the response with the one before, or with the same request in another environment. */
+function compareButton() {
+	const button = el(
+		"button",
+		{
+			class: "k-button ghost icon small",
+			title: t("Compare"),
+			"aria-label": t("Compare"),
+			onclick: () => {
+				const shown = response;
+				const here = { title: shown.environment || t("No environment"), detail: shown.endpoint, text: shown.body };
+				const elsewhere = async (env) => {
+					const request = currentRequest();
+					try {
+						const other = await kalem.call("call", { ...request, environment: env?.id ?? "" });
+						compare.open({
+							left: here,
+							right: { title: env?.name ?? t("No environment"), detail: other.endpoint, text: other.body },
+						});
+					} catch (error) {
+						compare.open({ left: here, right: { title: env?.name ?? t("No environment"), detail: error.message, text: "" } });
+					}
+				};
+				const active = envs.active();
+				compare.menu(button, [
+					{
+						label: t("With the previous response"),
+						icon: "history",
+						disabled: !shown.previous,
+						run: () =>
+							compare.open({
+								left: { title: t("Previous"), detail: shown.previous.endpoint, text: shown.previous.body },
+								right: { title: t("This response"), detail: shown.endpoint, text: shown.body },
+							}),
+					},
+					...envs
+						.list()
+						.filter((env) => env.id !== active?.id)
+						.map((env) => ({
+							label: t("Send in {name} and compare").replace("{name}", env.name),
+							icon: "globe",
+							hint: env.prod ? "PROD" : "",
+							run: async () => {
+								if (!(await envs.confirm(endpointInput.value, "", env))) return;
+								await elsewhere(env);
+							},
+						})),
+					...(active
+						? [{ label: t("Send without an environment and compare"), icon: "globe", run: () => void elsewhere(null) }]
+						: []),
+				]);
+			},
+		},
+		[icon("compare")],
+	);
+	return button;
 }
 
 async function send() {
 	if (sending || chosen === null) return;
+	if (!(await envs.confirm(endpointInput.value))) return;
 	sending = true;
 	sendButton.disabled = true;
 	drawResponse();
 	try {
-		response = await kalem.call("call", {
-			version: versionSelect.value,
-			endpoint: endpointInput.value,
-			action: chosen.operation.action,
-			envelope: editor.value,
-			headers: Object.fromEntries(
-				extraHeaders.filter((row) => row.on && row.key !== "").map((row) => [row.key, row.value]),
-			),
-			username: auth.username,
-			password: auth.password,
-		});
+		const request = currentRequest();
+		const previous = lastResponses.get(keyOf(chosen));
+		response = await kalem.call("call", { ...request, record: true, source: sourceOf(chosen) });
+		response.envelopeTyped = request.envelope;
+		response.previous = previous && !previous.error ? { ...previous, previous: null } : null;
+		lastResponses.set(keyOf(chosen), response);
 	} catch (error) {
 		response = { error: error.message };
 	} finally {
@@ -640,6 +1058,262 @@ async function send() {
 		drawResponse();
 	}
 }
+
+const lastResponses = new Map();
+
+// --- Save as a mock --------------------------------------------------------------------
+
+const mockDialog = el("dialog", { class: "soap-dialog soap-mock-dialog" });
+async function openMock() {
+	if (chosen === null || response === null) return;
+	const shown = response;
+	const request = currentRequest();
+	const { folder, servers } = await kalem.call("mockServers");
+	const notice = el("div", { class: "k-notice error", hidden: true });
+	const fail = (message) => {
+		notice.replaceChildren(icon("alert"), el("span", { text: message }));
+		notice.hidden = false;
+	};
+	const serverSelect = el("select", { class: "k-select", "aria-label": t("Mock server") }, [
+		...servers.map((each) =>
+			el("option", { value: each.id, text: `${each.name} · :${each.port} · ${t("{n} routes").replace("{n}", each.routes)}` }),
+		),
+		el("option", { value: "", text: t("New mock server…") }),
+	]);
+	const portInput = el("input", { class: "k-input k-mono", type: "number", min: "1", max: "65535", value: "8089", "aria-label": t("Port") });
+	const portRow = el("label", { class: "k-field" }, [el("span", { class: "k-label", text: t("Port") }), portInput]);
+	const syncPort = () => (portRow.hidden = serverSelect.value !== "");
+	serverSelect.addEventListener("change", syncPort);
+	syncPort();
+	const nameInput = el("input", { class: "k-input", value: chosen.operation.name, "aria-label": t("Route name") });
+	const statusInput = el("input", { class: "k-input k-mono", type: "number", value: String(shown.status || 200), "aria-label": t("Status") });
+	const bodyInput = el("textarea", { class: "k-input k-mono soap-mock-body", spellcheck: "false", "aria-label": t("Response") });
+	bodyInput.value = prettyXml(shown.body ?? "") ?? shown.body ?? "";
+	const useEnv = el("input", { type: "checkbox" });
+	useEnv.checked = true;
+	const saveButton = el("button", { class: "k-button primary" }, [document.createTextNode(t("Save the mock"))]);
+	saveButton.addEventListener("click", async () => {
+		notice.hidden = true;
+		saveButton.disabled = true;
+		try {
+			const saved = await kalem.call("saveMock", {
+				server: serverSelect.value,
+				port: portInput.value,
+				name: nameInput.value.trim() || chosen.operation.name,
+				endpoint: request.endpoint,
+				envelope: request.envelope,
+				version: request.version,
+				status: statusInput.value,
+				body: bodyInput.value,
+			});
+			if (useEnv.checked) await envs.upsert("Mock", `http://127.0.0.1:${saved.server.port}`);
+			mockDialog.close();
+			toast(
+				(saved.replaced ? t("The mock of {op} was updated in {server}.") : t("{op} is mocked in {server}."))
+					.replace("{op}", chosen.operation.name)
+					.replace("{server}", `${saved.server.name} (:${saved.server.port})`) +
+					" " +
+					t("Start it from the Mocks pane."),
+			);
+		} catch (error) {
+			fail(error.message);
+		} finally {
+			saveButton.disabled = false;
+		}
+	});
+	mockDialog.replaceChildren(
+		el("header", { class: "soap-dialog-head" }, [
+			el("strong", { text: t("Save as a mock") }),
+			el("span", {
+				class: "k-muted k-small",
+				text: t("The Mock Server extension answers this operation with this response, kept in the folder's .kalem/mocks.json."),
+			}),
+		]),
+		el("div", { class: "soap-pad soap-mock-body-wrap" }, [
+			...(folder
+				? [
+						el("label", { class: "k-field" }, [el("span", { class: "k-label", text: t("Mock server") }), serverSelect]),
+						portRow,
+						el("div", { class: "soap-mock-row" }, [
+							el("label", { class: "k-field" }, [el("span", { class: "k-label", text: t("Route name") }), nameInput]),
+							el("label", { class: "k-field soap-mock-status" }, [el("span", { class: "k-label", text: t("Status") }), statusInput]),
+						]),
+						el("p", {
+							class: "k-muted k-small",
+							text: t("Answers POST {path} when the request's body has <{element}>.")
+								.replace("{path}", pathFromEndpoint(request.endpoint))
+								.replace("{element}", firstBodyElement(request.envelope) || "…"),
+						}),
+						el("label", { class: "k-field soap-mock-grow" }, [el("span", { class: "k-label", text: t("Response") }), bodyInput]),
+						el("label", { class: "soap-import-check" }, [
+							useEnv,
+							el("span", { text: t("Add a \"Mock\" environment that sends to this server") }),
+						]),
+					]
+				: [
+						el("div", { class: "k-notice warn" }, [
+							icon("alert"),
+							el("span", { text: t("Open a folder first: mocks are kept in its .kalem/mocks.json.") }),
+						]),
+					]),
+			notice,
+		]),
+		el("footer", { class: "soap-dialog-foot" }, [
+			el("button", { class: "k-button ghost", onclick: () => mockDialog.close() }, [document.createTextNode(t("Cancel"))]),
+			...(folder ? [saveButton] : []),
+		]),
+	);
+	mockDialog.showModal();
+}
+
+const toaster = el("div", { class: "soap-toast", role: "status", hidden: true });
+let toastTimer = 0;
+function toast(text) {
+	toaster.replaceChildren(icon("check"), el("span", { text }));
+	toaster.hidden = false;
+	clearTimeout(toastTimer);
+	toastTimer = setTimeout(() => (toaster.hidden = true), 6000);
+}
+
+const pathFromEndpoint = (endpoint) => {
+	try {
+		return new URL(endpoint).pathname;
+	} catch {
+		return "/";
+	}
+};
+const firstBodyElement = (envelope) => {
+	const body = bodyOf(parseXml(envelope).doc);
+	return body?.firstElementChild?.localName ?? "";
+};
+
+// --- Copy as code ----------------------------------------------------------------------
+
+let codeTarget = "curl";
+let hideSecrets = true;
+const codeDialog = el("dialog", { class: "soap-dialog soap-code-dialog" });
+async function openCode() {
+	if (chosen === null) return;
+	const selection = chosen;
+	const prepared = await kalem.call("prepare", currentRequest());
+	const call = () => ({
+		endpoint: prepared.request.endpoint,
+		version: prepared.version,
+		action: prepared.request.action,
+		headers: prepared.headers,
+		envelope: prepared.envelope,
+		typedEnvelope: prepared.request.envelope,
+		extraHeaders: prepared.request.headers,
+		auth: prepared.request.auth,
+		wsdlUrl: /^https?:/i.test(wsdl?.url ?? "") ? wsdl.url : "",
+		defaultEndpoint: selection.port.endpoint,
+		binding: selection.port.binding,
+		operation: selection.operation.name,
+		hideSecrets,
+	});
+	const output = el("pre", { class: "k-code soap-code-output k-scroll" });
+	const copyCode = el(
+		"button",
+		{ class: "k-button primary", onclick: () => void copy(output.textContent, copyCode) },
+		[icon("copy"), document.createTextNode(t("Copy"))],
+	);
+	const targets = el("div", { class: "k-segmented soap-code-targets", role: "tablist" });
+	const draw = () => {
+		targets.replaceChildren(
+			...TARGETS.map((target) =>
+				el(
+					"button",
+					{
+						type: "button",
+						"aria-pressed": String(target.id === codeTarget),
+						onclick: () => {
+							codeTarget = target.id;
+							draw();
+						},
+					},
+					[document.createTextNode(target.label)],
+				),
+			),
+		);
+		output.textContent = codeFor(codeTarget, call());
+	};
+	const secrets = el("input", { type: "checkbox" });
+	secrets.checked = hideSecrets;
+	secrets.addEventListener("change", () => {
+		hideSecrets = secrets.checked;
+		draw();
+	});
+	codeDialog.replaceChildren(
+		el("header", { class: "soap-dialog-head" }, [
+			el("strong", { text: t("Copy as code") }),
+			el("span", {
+				class: "k-muted k-small",
+				text: prepared.environment
+					? t("As it would go in {name}, with its server, properties and credentials.").replace("{name}", prepared.environment)
+					: t("As it would go now, with its headers and credentials."),
+			}),
+		]),
+		el("div", { class: "soap-code-body" }, [
+			targets,
+			el("label", { class: "soap-import-check" }, [
+				secrets,
+				el("span", { text: t("Read credentials from environment variables (SOAP_AUTHORIZATION, SOAP_USERNAME…)") }),
+			]),
+			output,
+		]),
+		el("footer", { class: "soap-dialog-foot" }, [
+			el("button", { class: "k-button ghost", onclick: () => codeDialog.close() }, [document.createTextNode(t("Close"))]),
+			copyCode,
+		]),
+	);
+	draw();
+	if (!codeDialog.open) codeDialog.showModal();
+}
+const loadTest = createLoadTest({
+	kalem,
+	t,
+	request: () => currentRequest(),
+	confirm: (request) =>
+		envs.confirm(request.endpoint, t("A load test sends many calls to this environment.")),
+	title: () => chosen?.operation.name ?? "",
+});
+const loadTestButton = el(
+	"button",
+	{ class: "k-button ghost small", onclick: () => chosen && loadTest.open() },
+	[icon("play"), document.createTextNode(t("Load test"))],
+);
+const codeButton = el(
+	"button",
+	{ class: "k-button ghost small", onclick: () => void openCode() },
+	[icon("code"), document.createTextNode(t("Code"))],
+);
+
+// --- Environments ---------------------------------------------------------------------
+
+const envs = createEnvironments({
+	kalem,
+	t,
+	onChange: () => {
+		if (chosen !== null && view === "services") drawActionLine();
+	},
+});
+function drawActionLine() {
+	if (chosen === null) return;
+	const env = envs.active();
+	const moved = envs.where(endpointInput.value);
+	sendButton.classList.toggle("danger", env?.prod === true);
+	actionLine.replaceChildren(
+		el("span", { class: "k-muted", text: "SOAPAction " }),
+		document.createTextNode(chosen.operation.action || "—"),
+		...(env
+			? [
+					el("span", { class: `k-badge ${env.prod ? "error" : "info"} soap-env-badge`, text: env.name }),
+					...(moved ? [el("span", { class: "k-muted soap-moved", text: `→ ${moved}` })] : []),
+				]
+			: []),
+	);
+}
+endpointInput.addEventListener("input", drawActionLine);
 
 // --- Import ---------------------------------------------------------------------------
 
@@ -691,8 +1365,8 @@ async function useCalls(calls) {
 		envelopes[keyOf(match)] = formatted;
 		void kalem.call("keepEnvelope", { key: keyOf(match), text: formatted });
 		extraHeaders = Object.entries(call.headers).map(([key, value]) => ({ key, value, on: true }));
-		auth.username = call.username;
-		auth.password = call.password;
+		auth = normalizeAuth(call.auth, call);
+		keepSettings();
 		draw();
 		if (call.endpoint !== "") endpointInput.value = call.endpoint;
 		return;
@@ -966,6 +1640,53 @@ function openImport() {
 	input.focus();
 }
 
+/** Credentials for the WSDL address typed in, before it loads (and for its calls after). */
+function openCredentials() {
+	const scope = wsdlInput.value.trim();
+	if (scope === "") {
+		wsdlInput.focus();
+		return;
+	}
+	const kept = settings[scope] ?? {};
+	const draft = normalizeAuth(kept.auth);
+	const save = el("button", { class: "k-button primary" }, [
+		document.createTextNode(t("Save and load")),
+	]);
+	save.addEventListener("click", async () => {
+		settings[scope] = { auth: draft, headers: kept.headers ?? [] };
+		await kalem.call("keepSettings", { scope, ...settings[scope] });
+		if (chosen !== null && scopeOf(chosen) === scope) auth = normalizeAuth(draft);
+		dialog.close();
+		await load(scope, true);
+	});
+	dialog.replaceChildren(
+		el("header", { class: "soap-dialog-head" }, [
+			el("strong", { text: t("Credentials") }),
+			el("span", { class: "k-muted k-small k-mono soap-dialog-url", text: scope }),
+		]),
+		el("div", { class: "soap-import-body" }, [authForm(draft, () => {}, t, { forWsdl: true })]),
+		el("footer", { class: "soap-dialog-foot" }, [
+			el("button", { class: "k-button ghost", onclick: () => dialog.close() }, [
+				document.createTextNode(t("Cancel")),
+			]),
+			save,
+		]),
+	);
+	if (!dialog.open) dialog.showModal();
+	dialog.querySelector("input, select")?.focus();
+}
+
+const credentialsButton = el(
+	"button",
+	{
+		class: "k-button icon",
+		title: t("Credentials"),
+		"aria-label": t("Credentials"),
+		onclick: () => openCredentials(),
+	},
+	[icon("key")],
+);
+
 // --- Tests ----------------------------------------------------------------------------
 
 const requestStep = (selection, values) => ({
@@ -979,10 +1700,28 @@ const requestStep = (selection, values) => ({
 	action: selection.operation.action ?? "",
 	envelope: values.envelope,
 	headers: values.headers,
-	username: values.username,
-	password: values.password,
+	auth: values.auth,
 	assertions: [defaultAssertion("notFault")],
 });
+
+/** The auth and headers a new test step of the operation starts with. */
+function keptFor(selection) {
+	const kept = settings[scopeOf(selection)];
+	const { operation } = selection;
+	if (kept !== undefined)
+		return {
+			auth: normalizeAuth(kept.auth),
+			headers: (kept.headers ?? []).map((row) => ({ ...row })),
+		};
+	return {
+		auth: normalizeAuth(operation.auth, operation),
+		headers: Object.entries(operation.headers ?? {}).map(([key, value]) => ({
+			key,
+			value,
+			on: true,
+		})),
+	};
+}
 
 /** The loaded WSDL's operations, each ready to become a test step. */
 function operations() {
@@ -998,13 +1737,7 @@ function operations() {
 							version: port.version,
 							endpoint: port.endpoint,
 							envelope: envelopes[keyOf(selection)] ?? operation.sample,
-							headers: Object.entries(operation.headers ?? {}).map(([key, value]) => ({
-								key,
-								value,
-								on: true,
-							})),
-							username: operation.username ?? "",
-							password: operation.password ?? "",
+							...keptFor(selection),
 						}),
 				};
 			}),
@@ -1017,6 +1750,7 @@ const tests = createTests({
 	t,
 	operations,
 	openImport: () => openImport(),
+	confirmRun: () => envs.confirm("", t("The test run's requests go to this environment.")),
 	reveal: () => {
 		view = "tests";
 		draw();
@@ -1035,8 +1769,7 @@ const addToCaseButton = el(
 					endpoint: endpointInput.value,
 					envelope: editor.value,
 					headers: extraHeaders.map((row) => ({ ...row })),
-					username: auth.username,
-					password: auth.password,
+					auth: { ...auth },
 				}),
 				{
 					suiteName: `${wsdl.url === IMPORTED ? t("Imported") : wsdl.name} TestSuite`,
@@ -1052,6 +1785,63 @@ const viewSwitch = el("div", { class: "k-segmented soap-view-switch", role: "gro
 const servicesSide = el("div", { class: "soap-side-part" });
 const testsSide = el("div", { class: "soap-side-part k-scroll" }, [tests.side]);
 
+// --- History --------------------------------------------------------------------------
+
+/** Opens a call from the history as the request: in its WSDL's operation when it can. */
+async function restore(entry) {
+	const source = entry.source ?? {};
+	let found = null;
+	if (source.wsdl && source.wsdl !== IMPORTED) {
+		try {
+			if (wsdl?.url !== source.wsdl) show(await kalem.call("load", { url: source.wsdl }));
+			for (const service of wsdl.services)
+				for (const port of service.ports)
+					for (const operation of port.operations)
+						if (found === null && port.name === source.port && operation.name === source.operation)
+							found = { service, port, operation };
+		} catch {
+			found = null;
+		}
+	}
+	if (found === null && source.operationId) {
+		const workspace = await kalem.call("load", { url: IMPORTED });
+		for (const service of workspace.services)
+			for (const port of service.ports)
+				for (const operation of port.operations)
+					if (found === null && operation.id === source.operationId) {
+						show(workspace);
+						found = { service, port, operation };
+					}
+	}
+	if (found === null) {
+		const { workspace, ids } = await kalem.call("importCalls", {
+			calls: [
+				{
+					name: source.operation || "Request",
+					version: entry.version,
+					endpoint: entry.endpoint,
+					action: entry.action,
+					envelope: entry.envelope,
+					headers: {},
+				},
+			],
+		});
+		show(workspace, (operation) => operation.id === ids[0]);
+	} else {
+		select(found);
+		envelopes[keyOf(found)] = entry.envelope;
+		void kalem.call("keepEnvelope", { key: keyOf(found), text: entry.envelope });
+	}
+	recent = await kalem.call("recent");
+	view = "services";
+	requestTab = "envelope";
+	draw();
+}
+
+const compare = createCompare(t);
+const history = createHistory({ kalem, t, onRestore: (entry) => void restore(entry), compare });
+const historySide = el("div", { class: "soap-side-part" }, [history.side]);
+
 // --- The page --------------------------------------------------------------------------
 
 const main = el("main", { class: "soap-main" });
@@ -1060,6 +1850,8 @@ const workspace = el("div", { class: "soap-workspace" }, [
 		title,
 		el("span", { class: "k-spacer" }),
 		addToCaseButton,
+		codeButton,
+		loadTestButton,
 		formatButton,
 		resetButton,
 	]),
@@ -1068,7 +1860,7 @@ const workspace = el("div", { class: "soap-workspace" }, [
 		actionLine,
 	]),
 	el("div", { class: "k-split soap-split" }, [
-		el("section", { class: "soap-pane" }, [requestTabs, requestBody]),
+		el("section", { class: "soap-pane" }, [requestTabs, requestBody, issuesBar]),
 		el("section", { class: "soap-pane soap-response-pane" }, [
 			responseHead,
 			responseTabs,
@@ -1087,6 +1879,7 @@ function drawSwitch() {
 		...[
 			["services", t("Services")],
 			["tests", t("Tests")],
+			["history", t("History")],
 		].map(([id, label]) =>
 			el(
 				"button",
@@ -1097,6 +1890,7 @@ function drawSwitch() {
 					onclick: () => {
 						view = id;
 						draw();
+						if (id === "history") void history.load();
 					},
 				},
 				[document.createTextNode(label)],
@@ -1105,6 +1899,7 @@ function drawSwitch() {
 	);
 	servicesSide.hidden = view !== "services";
 	testsSide.hidden = view !== "tests";
+	historySide.hidden = view !== "history";
 }
 
 function draw() {
@@ -1112,6 +1907,11 @@ function draw() {
 	if (view === "tests") {
 		tests.draw();
 		main.replaceChildren(tests.main);
+		return;
+	}
+	if (view === "history") {
+		history.draw();
+		main.replaceChildren(history.main);
 		return;
 	}
 	drawTree();
@@ -1129,12 +1929,10 @@ function draw() {
 	);
 	versionSelect.value = chosen.port.version;
 	endpointInput.value = chosen.port.endpoint;
-	actionLine.replaceChildren(
-		el("span", { class: "k-muted", text: "SOAPAction " }),
-		document.createTextNode(chosen.operation.action || "—"),
-	);
+	drawActionLine();
 	editor.value = envelopes[keyOf(chosen)] ?? chosen.operation.sample;
 	drawRequest();
+	validate();
 	drawResponse();
 }
 
@@ -1142,23 +1940,34 @@ app.append(
 	el("div", { class: "soap-layout" }, [
 		el("aside", { class: "k-sidebar soap-side" }, [
 			el("div", { class: "soap-view-bar" }, [viewSwitch]),
+			envs.bar,
 			servicesSide,
 			testsSide,
+			historySide,
 		]),
 		main,
 	]),
 	dialog,
 	tests.dialog,
+	...envs.dialogs,
+	compare.dialog,
+	codeDialog,
+	loadTest.dialog,
+	mockDialog,
+	toaster,
+	changesDialog,
 );
 servicesSide.append(
-	el("div", { class: "soap-load" }, [wsdlInput, loadButton, importButton]),
+	el("div", { class: "soap-load" }, [wsdlInput, loadButton, credentialsButton, importButton]),
 	sideNotice,
 	el("div", { class: "k-scroll k-grow" }, [tree]),
 );
 
-[recent, envelopes] = await Promise.all([
+[recent, envelopes, settings] = await Promise.all([
 	kalem.call("recent"),
 	kalem.call("envelopes"),
+	kalem.call("settings"),
 	tests.load(),
+	envs.load(),
 ]);
 draw();

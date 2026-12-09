@@ -709,7 +709,7 @@ export function operationOf(envelope) {
 	return match?.[1] ?? "";
 }
 
-/** An imported request as a SOAP call: endpoint, version, SOAPAction, envelope, extra headers, Basic auth. */
+/** An imported request as a SOAP call: endpoint, version, SOAPAction, envelope, extra headers, auth. */
 export function toSoapCall(found, { browserHeaders = false } = {}) {
 	const type = headerOf(found.headers, "content-type") ?? "";
 	const envelope = found.body ?? "";
@@ -724,10 +724,15 @@ export function toSoapCall(found, { browserHeaders = false } = {}) {
 	).replace(/^"|"$/g, "");
 	let username = found.auth?.type === "basic" ? found.auth.username : "";
 	let password = found.auth?.type === "basic" ? found.auth.password : "";
+	let token = found.auth?.type === "bearer" ? found.auth.token : "";
 	const headers = {};
 	for (const row of found.headers) {
 		if (/^(content-type|soapaction)$/i.test(row.key)) continue;
 		if (!browserHeaders && isBrowserHeader(row.key)) continue;
+		if (/^authorization$/i.test(row.key) && /^bearer\s/i.test(row.value) && token === "") {
+			token = row.value.replace(/^bearer\s+/i, "").trim();
+			continue;
+		}
 		if (/^authorization$/i.test(row.key) && /^basic\s/i.test(row.value) && username === "") {
 			try {
 				const text = new TextDecoder().decode(
@@ -752,8 +757,12 @@ export function toSoapCall(found, { browserHeaders = false } = {}) {
 		action,
 		envelope,
 		headers,
-		username,
-		password,
+		auth:
+			username !== ""
+				? { type: "basic", username, password }
+				: token !== ""
+					? { type: "bearer", token }
+					: { type: "none" },
 	};
 }
 
