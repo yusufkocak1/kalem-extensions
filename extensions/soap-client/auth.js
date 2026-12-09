@@ -36,6 +36,30 @@ export function mapAuth(auth, change) {
 	return out;
 }
 
+/** `https://user:pass@host/…` as `{ url, username, password }` with the pair taken out; null if it has none. */
+export function splitCredentials(address) {
+	let parsed;
+	try {
+		parsed = new URL(address);
+	} catch {
+		return null;
+	}
+	if (!/^https?:$/.test(parsed.protocol) || (parsed.username === "" && parsed.password === ""))
+		return null;
+	const decode = (text) => {
+		try {
+			return decodeURIComponent(text);
+		} catch {
+			return text;
+		}
+	};
+	const username = decode(parsed.username);
+	const password = decode(parsed.password);
+	parsed.username = "";
+	parsed.password = "";
+	return { url: parsed.toString(), username, password };
+}
+
 const toBase64 = (bytes) => {
 	let binary = "";
 	for (const byte of bytes) binary += String.fromCharCode(byte);

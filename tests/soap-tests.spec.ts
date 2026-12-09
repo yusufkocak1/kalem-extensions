@@ -279,6 +279,25 @@ test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and 
 	expect(errors).toEqual([]);
 });
 
+test("the SOAP client loads a WSDL whose address carries user:password, sending them as Basic auth", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const { app, page, errors } = await launch();
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+
+	const withCredentials = soap.wsdl.replace("://", "://cwsuser:p%40ss@");
+	await client.getByLabel("WSDL address").fill(withCredentials);
+	await client.getByRole("button", { name: "Load" }).click();
+	await expect(client.locator('.soap-ops [data-operation="Add"]').first()).toBeVisible();
+	await expect(client.getByLabel("WSDL address")).toHaveValue(soap.wsdl);
+	const wsdlRequest = soap.seen.find((each) => each.method === "GET");
+	expect(wsdlRequest?.headers.authorization).toBe(
+		`Basic ${Buffer.from("cwsuser:p@ss").toString("base64")}`,
+	);
+	expect(errors).toEqual([]);
+});
+
 test("the SOAP client sends through environments, keeps a history, compares, checks the schema and load tests", async () => {
 	const soap = await fakeSoap();
 	cleanup.push(soap.close);
