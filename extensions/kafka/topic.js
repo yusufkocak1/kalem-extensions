@@ -3,6 +3,7 @@ import { button, bytes, confirmButton, copyText, el, icon, iconButton, mount, pr
 const shown = (value) => {
 	if (value === null || value === undefined) return null;
 	if (typeof value === "string") return value;
+	if (value.decoded !== undefined) return value.decoded;
 	if (value.schemaId !== undefined) return `⟨schema ${value.schemaId}⟩ ${value.base64}`;
 	if (value.base64 !== undefined) return `⟨base64⟩ ${value.base64}`;
 	return value.text;
@@ -23,14 +24,40 @@ export function startTopic(kalem, t, app) {
 	let following = null;
 	let producing = false;
 	let showDefaults = false;
+	let services = { registry: false };
+	let subjects = null;
+	let consumers = null;
+	let partitionsWanted = "";
 	const query = { from: "end", offset: "0", time: "", partition: "", limit: "100", filter: "" };
-	const draft = { key: "", value: "", headers: "", partition: "" };
+	const draft = { key: "", value: "", headers: "", partition: "", serializer: "text", subject: "" };
 
 	kalem.onEditorData(async (data) => {
 		target = data;
-		readOnly = await kalem.call("readOnly", { id: data.id });
+		draft.subject = `${data.topic}-value`;
+		[readOnly, services] = await Promise.all([kalem.call("readOnly", { id: data.id }), kalem.call("services", { id: data.id })]);
 		await Promise.all([describe(), read()]);
 	});
+
+	async function loadConsumers() {
+		try {
+			consumers = await kalem.call("topicConsumers", { id: target.id, topic: target.topic });
+		} catch (failure) {
+			error = failure.message;
+		}
+		render();
+	}
+
+	async function loadSubjects() {
+		if (subjects !== null || !services.registry) return;
+		subjects = [];
+		try {
+			subjects = (await kalem.call("registry", { id: target.id, op: "subjects" })).map((each) => each.subject);
+			if (subjects.includes(draft.subject)) draft.serializer = "schema";
+		} catch {
+			// Typed by hand then.
+		}
+		render();
+	}
 
 	function flash(text) {
 		status = text;
@@ -111,7 +138,7 @@ export function startTopic(kalem, t, app) {
 			if (at > 0) headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
 		}
 		try {
-			const sent = await kalem.call("produce", { id: target.id, topic: target.topic, key: draft.key === "" ? null : draft.key, value: draft.value, headers, partition: draft.partition });
+			const sent = await kalem.call("produce", { id: target.id, topic: target.topic, key: draft.key === "" ? null : draft.key, value: draft.value, headers, partition: draft.partition, subject: draft.serializer === "schema" ? draft.subject : "" });
 			flash(t("Sent to partition {0} at offset {1}", sent.partition, sent.offset));
 			draft.value = "";
 			if (following === null) await read({ quiet: true });
@@ -168,7 +195,8 @@ export function startTopic(kalem, t, app) {
 			}),
 			el("span", { class: "k-spacer" }),
 			button(following ? t("Stop following") : t("Follow"), toggleFollow, following ? "stop small" : "small", following ? "pause" : "play", { "aria-pressed": String(following !== null) }),
-			readOnly ? null : button(t("Send a message"), () => ((producing = !producing), render()), "small", "send", { "aria-pressed": String(producing) }),
+			iconButton("download", t("Copy the messages shown as JSON lines"), () => copyText(visible().map((record) => JSON.stringify(exported(record))).join("\n")) && flash(t("Copied"))),
+			readOnly ? null : button(t("Send a message"), () => ((producing = !producing), producing && loadSubjects(), render()), "small", "send", { "aria-pressed": String(producing) }),
 		]);
 	}
 
@@ -186,6 +214,24 @@ export function startTopic(kalem, t, app) {
 					...(info?.partitions ?? []).map((each) => el("option", { value: String(each.partition), text: t("Partition {0}", each.partition) })),
 				]),
 			]),
+			services.registry
+				? el("div", { class: "kf-producer-row" }, [
+						el(
+							"select",
+							{ class: "k-select", "aria-label": t("Write the value as"), onchange: (event) => ((draft.serializer = event.target.value), render()) },
+							[
+								["text", t("Text, as typed")],
+								["schema", t("JSON written with a Schema Registry schema")],
+							].map(([value, label]) => el("option", { value, text: label, selected: draft.serializer === value })),
+						),
+						draft.serializer === "schema"
+							? [
+									el("input", { class: "k-input k-mono", list: "kf-subjects", "aria-label": t("Subject"), placeholder: t("Subject"), value: draft.subject, oninput: (event) => (draft.subject = event.target.value) }),
+									el("datalist", { id: "kf-subjects" }, (subjects ?? []).map((each) => el("option", { value: each }))),
+								]
+							: null,
+					])
+				: null,
 			area("value", t("Value"), 5),
 			area("headers", t("Headers, one name=value per line"), 2),
 			el("div", { class: "x-inline" }, [
@@ -197,17 +243,28 @@ export function startTopic(kalem, t, app) {
 		]);
 	}
 
+	const exported = (record) => ({ ...record, key: shown(record.key), value: shown(record.value), headers: record.headers ? Object.fromEntries(Object.entries(record.headers).map(([name, each]) => [name, shown(each)])) : undefined });
+
+	const schemaNote = (value, label) => {
+		if (value === null || typeof value !== "object" || value.schemaId === undefined) return null;
+		if (value.schemaError) return el("span", { class: "k-badge warn", title: value.schemaError, text: t("{0}: schema {1} could not be read", label, value.schemaId) });
+		if (value.decoded === undefined) return el("span", { class: "k-badge", text: t("{0}: schema {1}", label, value.schemaId) });
+		return el("span", { class: "k-badge info kf-schema", title: value.subject ?? "", text: `${label}: ${value.schemaType} · ${t("schema {0}", value.schemaId)}${value.subject ? ` · ${value.subject}` : ""}` });
+	};
+
 	function detail(record) {
 		const value = shown(record.value);
-		const json = typeof record.value === "string" ? prettyJson(record.value) : null;
+		const json = typeof record.value === "string" || record.value?.decoded !== undefined ? prettyJson(value) : null;
 		return el("div", { class: "kf-detail" }, [
 			el("div", { class: "x-inline" }, [
 				el("strong", { text: t("Partition {0}, offset {1}", record.partition, record.offset) }),
 				el("span", { class: "k-muted k-small", text: when(record.timestamp, kalem.language) }),
 				el("span", { class: "k-muted k-small", text: bytes(record.size) }),
+				schemaNote(record.key, t("Key")),
+				schemaNote(record.value, t("Value")),
 				el("span", { class: "k-spacer" }),
 				button(t("Copy the value"), () => copyText(value ?? "") && flash(t("Copied")), "small ghost", "copy"),
-				button(t("Copy as JSON"), () => copyText(JSON.stringify(record, null, 2)) && flash(t("Copied")), "small ghost", "copy"),
+				button(t("Copy as JSON"), () => copyText(JSON.stringify(exported(record), null, 2)) && flash(t("Copied")), "small ghost", "copy"),
 				iconButton("close", t("Close"), () => ((selected = null), render())),
 			]),
 			el("div", { class: "fb-kv" }, [
@@ -237,7 +294,7 @@ export function startTopic(kalem, t, app) {
 								el("td", { class: "num", text: String(record.offset) }),
 								el("td", { class: "kf-time", text: when(record.timestamp, kalem.language) }),
 								el("td", { class: "x-mono", text: shown(record.key) ?? "" }),
-								el("td", { class: "x-mono kf-cell", text: (shown(record.value) ?? "null").slice(0, 400) }),
+								el("td", { class: "x-mono kf-cell" }, [record.value?.decoded !== undefined ? el("span", { class: "kf-format", text: record.value.schemaType }) : null, (shown(record.value) ?? "null").slice(0, 400)]),
 							]);
 						}),
 					),
@@ -274,6 +331,20 @@ export function startTopic(kalem, t, app) {
 			readOnly
 				? null
 				: el("div", { class: "kf-danger" }, [
+						el("label", { class: "k-small k-muted", text: t("Partitions") }),
+						el("input", { class: "k-input kf-number", type: "number", min: String(info.partitions.length + 1), "aria-label": t("New number of partitions"), placeholder: String(info.partitions.length + 1), value: partitionsWanted, oninput: (event) => (partitionsWanted = event.target.value) }),
+						button(t("Add partitions"), async () => {
+							try {
+								await kalem.call("addPartitions", { id: target.id, topic: target.topic, partitions: Number(partitionsWanted) });
+								partitionsWanted = "";
+								await describe();
+								flash(t("Saved"));
+							} catch (failure) {
+								error = failure.message;
+								render();
+							}
+						}, "small"),
+						el("span", { class: "kf-divider" }),
 						el("span", { class: "k-muted k-small", text: t("These cannot be undone.") }),
 						el("span", { class: "k-spacer" }),
 						confirmButton("eraser", t("Delete all messages"), t("Delete all messages?"), async () => {
@@ -336,6 +407,31 @@ export function startTopic(kalem, t, app) {
 		];
 	}
 
+	function consumersTab() {
+		if (consumers === null) return [el("div", { class: "x-empty-small" }, [el("span", { class: "k-spinner" })])];
+		if (consumers.length === 0) return [el("div", { class: "x-empty-small", text: t("No consumer group reads this topic.") })];
+		return [
+			el("div", { class: "x-table-wrap" }, [
+				el("table", { class: "x-table kf-consumers" }, [
+					el("thead", {}, [el("tr", {}, [t("Consumer group"), t("State"), t("Members"), t("Partitions"), t("Lag")].map((name) => el("th", { text: name })))]),
+					el(
+						"tbody",
+						{},
+						consumers.map((row) =>
+							el("tr", { class: "clickable", onclick: () => kalem.call("openGroup", { id: target.id, group: row.id }) }, [
+								el("td", { text: row.id }),
+								el("td", {}, [el("span", { class: `k-badge ${row.state === "STABLE" ? "ok" : row.state === "EMPTY" ? "" : "warn"}`, text: row.state.toLowerCase() })]),
+								el("td", { class: "num", text: String(row.members) }),
+								el("td", { class: "num", text: String(row.partitions) }),
+								el("td", { class: `num${row.lag > 0 ? " kf-lag" : ""}`, text: String(row.lag) }),
+							]),
+						),
+					),
+				]),
+			]),
+		];
+	}
+
 	function render() {
 		if (!target) return;
 		const messagesCount = info ? info.partitions.reduce((sum, row) => sum + row.latest - row.earliest, 0) : total;
@@ -349,7 +445,7 @@ export function startTopic(kalem, t, app) {
 				el("span", { class: "k-spacer" }),
 				status ? el("span", { class: "k-badge ok", role: "status", text: status }) : null,
 				loading ? el("span", { class: "k-spinner" }) : null,
-				iconButton("refresh", t("Refresh"), () => Promise.all([describe(), tab === "messages" ? read() : null])),
+				iconButton("refresh", t("Refresh"), () => Promise.all([describe(), tab === "messages" ? read() : null, tab === "consumers" ? loadConsumers() : null])),
 			]),
 			el(
 				"div",
@@ -357,11 +453,12 @@ export function startTopic(kalem, t, app) {
 				[
 					["messages", t("Messages")],
 					["partitions", t("Partitions")],
+					["consumers", t("Consumers")],
 					["settings", t("Settings")],
-				].map(([id, label]) => el("button", { class: "k-tab", role: "tab", type: "button", "aria-selected": String(tab === id), onclick: () => ((tab = id), render()), text: label })),
+				].map(([id, label]) => el("button", { class: "k-tab", role: "tab", type: "button", "aria-selected": String(tab === id), onclick: () => ((tab = id), id === "consumers" && loadConsumers(), render()), text: label })),
 			),
 			error ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: error }), iconButton("close", t("Close"), () => ((error = ""), render()))]) : null,
-			...(tab === "messages" ? messages() : tab === "partitions" ? partitions() : settings()),
+			...(tab === "messages" ? messages() : tab === "partitions" ? partitions() : tab === "consumers" ? consumersTab() : settings()),
 		);
 	}
 }

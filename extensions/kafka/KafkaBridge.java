@@ -44,6 +44,16 @@ import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.Node;
+import org.apache.kafka.common.acl.AccessControlEntry;
+import org.apache.kafka.common.acl.AccessControlEntryFilter;
+import org.apache.kafka.common.acl.AclBinding;
+import org.apache.kafka.common.acl.AclBindingFilter;
+import org.apache.kafka.common.acl.AclOperation;
+import org.apache.kafka.common.acl.AclPermissionType;
+import org.apache.kafka.common.resource.PatternType;
+import org.apache.kafka.common.resource.ResourcePattern;
+import org.apache.kafka.common.resource.ResourcePatternFilter;
+import org.apache.kafka.common.resource.ResourceType;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.TopicPartitionInfo;
 import org.apache.kafka.common.config.ConfigResource;
@@ -231,6 +241,33 @@ public class KafkaBridge {
             case "deleteGroup":
                 await(cluster(command).admin.deleteConsumerGroups(List.of(Json.string(command.get("group")))).all());
                 return true;
+            case "overview":
+                return overview(cluster(command));
+            case "brokerConfigs":
+                return configsOf(cluster(command), new ConfigResource(ConfigResource.Type.BROKER, Json.string(command.get("broker"))));
+            case "alterBrokerConfig": {
+                ConfigResource resource = new ConfigResource(ConfigResource.Type.BROKER, Json.string(command.get("broker")));
+                String value = Json.string(command.get("value"));
+                AlterConfigOp change = new AlterConfigOp(new ConfigEntry(Json.string(command.get("name")), value), value.isEmpty() ? AlterConfigOp.OpType.DELETE : AlterConfigOp.OpType.SET);
+                await(cluster(command).admin.incrementalAlterConfigs(Map.of(resource, List.of(change))).all());
+                return true;
+            }
+            case "addPartitions": {
+                int total = (int) Json.number(command.get("partitions"));
+                await(cluster(command).admin.createPartitions(Map.of(topic, org.apache.kafka.clients.admin.NewPartitions.increaseTo(total))).all());
+                return true;
+            }
+            case "topicConsumers":
+                return topicConsumers(cluster(command), topic);
+            case "acls":
+                return acls(cluster(command));
+            case "createAcl":
+                await(cluster(command).admin.createAcls(List.of(aclOf(command))).all());
+                return true;
+            case "deleteAcl": {
+                AclBinding binding = aclOf(command);
+                return await(cluster(command).admin.deleteAcls(List.of(binding.toFilter())).all()).size();
+            }
             default:
                 throw new IllegalArgumentException("Unknown op: " + op);
         }
@@ -332,7 +369,15 @@ public class KafkaBridge {
             row.put("latest", latest.get(partition));
             rows.add(row);
         }
-        ConfigResource resource = new ConfigResource(ConfigResource.Type.TOPIC, name);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("name", name);
+        out.put("internal", description.isInternal());
+        out.put("partitions", rows);
+        out.put("configs", configsOf(cluster, new ConfigResource(ConfigResource.Type.TOPIC, name)));
+        return out;
+    }
+
+    static List<Object> configsOf(Cluster cluster, ConfigResource resource) throws Exception {
         Config config = await(cluster.admin.describeConfigs(List.of(resource)).all()).get(resource);
         List<Object> configs = new ArrayList<>();
         for (ConfigEntry entry : config.entries()) {
@@ -340,16 +385,150 @@ public class KafkaBridge {
             each.put("name", entry.name());
             each.put("value", entry.isSensitive() ? "******" : entry.value());
             each.put("default", entry.isDefault());
+            each.put("readOnly", entry.isReadOnly());
             each.put("source", entry.source().name());
             configs.add(each);
         }
         configs.sort(Comparator.comparing(each -> Json.string(((Map<?, ?>) each).get("name"))));
+        return configs;
+    }
+
+    /** The cluster at a glance: its brokers with their leaders, replicas and disk use, and partitions that are not well. */
+    static Object overview(Cluster cluster) throws Exception {
+        DescribeClusterResult described = cluster.admin.describeCluster();
+        Node controller = await(described.controller());
+        Collection<Node> nodes = await(described.nodes());
+        Set<String> names = await(cluster.admin.listTopics(new ListTopicsOptions().listInternal(true)).names());
+        Map<String, TopicDescription> topics = names.isEmpty() ? Map.of() : await(cluster.admin.describeTopics(names).allTopicNames());
+        Map<Integer, int[]> load = new HashMap<>();
+        int partitions = 0;
+        int underReplicated = 0;
+        int offline = 0;
+        int internal = 0;
+        List<Object> unwell = new ArrayList<>();
+        for (TopicDescription topic : topics.values()) {
+            if (topic.isInternal() || topic.name().startsWith("__")) internal++;
+            for (TopicPartitionInfo info : topic.partitions()) {
+                partitions++;
+                if (info.leader() != null) load.computeIfAbsent(info.leader().id(), id -> new int[2])[0]++;
+                for (Node replica : info.replicas()) load.computeIfAbsent(replica.id(), id -> new int[2])[1]++;
+                boolean down = info.leader() == null || info.leader().isEmpty();
+                boolean under = info.isr().size() < info.replicas().size();
+                if (down) offline++;
+                if (under) underReplicated++;
+                if ((down || under) && unwell.size() < 200) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("topic", topic.name());
+                    row.put("partition", info.partition());
+                    row.put("leader", down ? null : info.leader().id());
+                    row.put("replicas", info.replicas().stream().map(Node::id).toList());
+                    row.put("isr", info.isr().stream().map(Node::id).toList());
+                    unwell.add(row);
+                }
+            }
+        }
+        Map<Integer, Long> sizes = new HashMap<>();
+        try {
+            List<Integer> ids = nodes.stream().map(Node::id).toList();
+            var dirs = cluster.admin.describeLogDirs(ids).allDescriptions().get(15, TimeUnit.SECONDS);
+            dirs.forEach((broker, byDir) -> {
+                long total = 0;
+                for (var dir : byDir.values())
+                    for (var replica : dir.replicaInfos().values()) total += replica.size();
+                sizes.put(broker, total);
+            });
+        } catch (Exception notAllowed) {
+        }
+        List<Object> brokers = new ArrayList<>();
+        for (Node node : nodes.stream().sorted(Comparator.comparingInt(Node::id)).toList()) {
+            Map<String, Object> each = new LinkedHashMap<>();
+            each.put("id", node.id());
+            each.put("host", node.host());
+            each.put("port", node.port());
+            each.put("rack", node.rack());
+            each.put("controller", controller != null && controller.id() == node.id());
+            int[] counts = load.getOrDefault(node.id(), new int[2]);
+            each.put("leaders", counts[0]);
+            each.put("replicas", counts[1]);
+            each.put("size", sizes.get(node.id()));
+            brokers.add(each);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("name", name);
-        out.put("internal", description.isInternal());
-        out.put("partitions", rows);
-        out.put("configs", configs);
+        out.put("clusterId", await(described.clusterId()));
+        out.put("controller", controller == null ? null : controller.id());
+        out.put("brokers", brokers);
+        out.put("topics", topics.size() - internal);
+        out.put("internalTopics", internal);
+        out.put("partitions", partitions);
+        out.put("underReplicated", underReplicated);
+        out.put("offline", offline);
+        out.put("unwell", unwell);
+        try {
+            out.put("groups", await(cluster.admin.listGroups().all()).size());
+        } catch (Exception notAllowed) {
+            out.put("groups", null);
+        }
+        try {
+            var features = cluster.admin.describeFeatures().featureMetadata().get(10, TimeUnit.SECONDS);
+            var metadata = features.finalizedFeatures().get("metadata.version");
+            if (metadata != null) out.put("metadataVersion", metadata.maxVersionLevel());
+        } catch (Exception old) {
+        }
         return out;
+    }
+
+    // --- ACLs ---------------------------------------------------------------------------------
+
+    static Object acls(Cluster cluster) throws Exception {
+        Collection<AclBinding> bindings;
+        try {
+            bindings = await(cluster.admin.describeAcls(AclBindingFilter.ANY).values());
+        } catch (Exception error) {
+            Throwable cause = error instanceof ExecutionException && error.getCause() != null ? error.getCause() : error;
+            if (cause.getClass().getSimpleName().equals("SecurityDisabledException")) {
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("disabled", true);
+                out.put("acls", List.of());
+                return out;
+            }
+            throw error;
+        }
+        List<Object> rows = new ArrayList<>();
+        for (AclBinding binding : bindings) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("resourceType", binding.pattern().resourceType().name());
+            row.put("name", binding.pattern().name());
+            row.put("patternType", binding.pattern().patternType().name());
+            row.put("principal", binding.entry().principal());
+            row.put("host", binding.entry().host());
+            row.put("operation", binding.entry().operation().name());
+            row.put("permission", binding.entry().permissionType().name());
+            rows.add(row);
+        }
+        rows.sort(Comparator.comparing((Object row) -> Json.string(((Map<?, ?>) row).get("principal")))
+            .thenComparing(row -> Json.string(((Map<?, ?>) row).get("resourceType")))
+            .thenComparing(row -> Json.string(((Map<?, ?>) row).get("name"))));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("disabled", false);
+        out.put("acls", rows);
+        return out;
+    }
+
+    static AclBinding aclOf(Map<String, Object> command) {
+        String principal = Json.string(command.get("principal")).trim();
+        if (principal.isEmpty()) throw new IllegalArgumentException("Give a principal, such as User:alice.");
+        if (!principal.contains(":")) principal = "User:" + principal;
+        String host = Json.string(command.get("host")).trim();
+        String name = Json.string(command.get("name")).trim();
+        ResourceType type = ResourceType.valueOf(Json.string(command.get("resourceType")).toUpperCase());
+        if (type == ResourceType.CLUSTER) name = "kafka-cluster";
+        if (name.isEmpty()) throw new IllegalArgumentException("Give the resource's name, or * for all.");
+        String pattern = Json.string(command.get("patternType"));
+        return new AclBinding(
+            new ResourcePattern(type, name, pattern.isEmpty() ? PatternType.LITERAL : PatternType.valueOf(pattern.toUpperCase())),
+            new AccessControlEntry(principal, host.isEmpty() ? "*" : host,
+                AclOperation.valueOf(Json.string(command.get("operation")).toUpperCase()),
+                AclPermissionType.valueOf(Json.string(command.get("permission")).isEmpty() ? "ALLOW" : Json.string(command.get("permission")).toUpperCase())));
     }
 
     // --- Consumer groups ----------------------------------------------------------------------
@@ -388,6 +567,42 @@ public class KafkaBridge {
             group.put("lag", lag);
             group.put("type", types.get(id));
             out.add(group);
+        }
+        return out;
+    }
+
+    /** The consumer groups that committed offsets on a topic, with their lag on it. */
+    static Object topicConsumers(Cluster cluster, String topic) throws Exception {
+        List<String> ids = new ArrayList<>();
+        for (GroupListing each : await(cluster.admin.listGroups().all())) {
+            String protocol = each.protocol();
+            if (protocol.isEmpty() || protocol.equals("consumer")) ids.add(each.groupId());
+        }
+        List<TopicPartition> partitions = partitionsOf(cluster, topic);
+        Map<TopicPartition, Long> latest = offsets(cluster, partitions, OffsetSpec.latest());
+        Map<String, ConsumerGroupDescription> described = ids.isEmpty() ? Map.of() : await(cluster.admin.describeConsumerGroups(ids).all());
+        List<Object> out = new ArrayList<>();
+        for (String id : ids.stream().sorted().toList()) {
+            Map<TopicPartition, OffsetAndMetadata> offsets = await(cluster.admin.listConsumerGroupOffsets(id).partitionsToOffsetAndMetadata());
+            long lag = 0;
+            int read = 0;
+            for (TopicPartition partition : partitions) {
+                OffsetAndMetadata committed = offsets.get(partition);
+                if (committed == null) continue;
+                read++;
+                lag += Math.max(0, latest.getOrDefault(partition, 0L) - committed.offset());
+            }
+            ConsumerGroupDescription description = described.get(id);
+            boolean assigned = description != null && description.members().stream()
+                .anyMatch(member -> member.assignment().topicPartitions().stream().anyMatch(partition -> partition.topic().equals(topic)));
+            if (read == 0 && !assigned) continue;
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", id);
+            row.put("state", description == null ? "" : description.groupState().name());
+            row.put("members", description == null ? 0 : description.members().size());
+            row.put("partitions", read);
+            row.put("lag", lag);
+            out.add(row);
         }
         return out;
     }
@@ -575,8 +790,8 @@ public class KafkaBridge {
         String topic = Json.string(command.get("topic"));
         Object partition = command.get("partition");
         Integer target = partition == null || Json.string(partition).isEmpty() ? null : (int) Json.number(partition);
-        byte[] key = command.get("key") == null ? null : Json.string(command.get("key")).getBytes(StandardCharsets.UTF_8);
-        byte[] value = command.get("value") == null ? null : Json.string(command.get("value")).getBytes(StandardCharsets.UTF_8);
+        byte[] key = bytesOf(command, "key");
+        byte[] value = bytesOf(command, "value");
         List<Header> headers = new ArrayList<>();
         Json.object(command.get("headers")).forEach((name, each) -> headers.add(new RecordHeader(name, Json.string(each).getBytes(StandardCharsets.UTF_8))));
         RecordMetadata sent = cluster.producer().send(new ProducerRecord<>(topic, target, null, key, value, headers)).get(30, TimeUnit.SECONDS);
@@ -585,6 +800,14 @@ public class KafkaBridge {
         out.put("offset", sent.offset());
         out.put("timestamp", sent.timestamp());
         return out;
+    }
+
+    /** A message's key or value: `<name>Base64` when it was serialized for a schema, else the text of `<name>`. */
+    static byte[] bytesOf(Map<String, Object> command, String name) {
+        Object encoded = command.get(name + "Base64");
+        if (encoded != null) return Base64.getDecoder().decode(Json.string(encoded));
+        Object text = command.get(name);
+        return text == null ? null : Json.string(text).getBytes(StandardCharsets.UTF_8);
     }
 }
 

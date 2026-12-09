@@ -99,7 +99,25 @@ export function startPane(kalem, t, app) {
 		},
 		{ key: "user", label: t("User"), mono: true, show: (values) => String(values.security ?? "").startsWith("SASL") },
 		{ key: "password", label: t("Password"), type: "password", show: (values) => String(values.security ?? "").startsWith("SASL") },
-		{ key: "savePassword", label: t("Save the password (kept with Kalem's data, not encrypted)"), type: "check", show: (values) => String(values.security ?? "").startsWith("SASL") },
+		...[
+			["registry", t("Schema Registry"), "http://schema-registry:8081"],
+			["connect", t("Kafka Connect"), "http://connect:8083"],
+			["ksql", t("ksqlDB"), "http://ksqldb:8088"],
+		].flatMap(([name, label, placeholder]) => {
+			const on = `use${name[0].toUpperCase()}${name.slice(1)}`;
+			return [
+				{ key: on, label, type: "check" },
+				{ key: `${name}Url`, label: t("{0} address", label), placeholder, mono: true, show: (values) => values[on] === true },
+				{ key: `${name}User`, label: t("User or API key (optional)"), mono: true, show: (values) => values[on] === true },
+				{ key: `${name}Password`, label: t("Password or API secret"), type: "password", show: (values) => values[on] === true },
+			];
+		}),
+		{
+			key: "savePassword",
+			label: t("Save the passwords (kept with Kalem's data, not encrypted)"),
+			type: "check",
+			show: (values) => String(values.security ?? "").startsWith("SASL") || values.useRegistry || values.useConnect || values.useKsql,
+		},
 		{
 			key: "properties",
 			label: t("More client properties, one key=value per line"),
@@ -111,6 +129,7 @@ export function startPane(kalem, t, app) {
 
 	function form() {
 		const values = editing.id ? { ...state.connections.find((each) => each.id === editing.id) } : { security: "PLAINTEXT", mechanism: "PLAIN" };
+		for (const name of ["registry", "connect", "ksql"]) values[`use${name[0].toUpperCase()}${name.slice(1)}`] = Boolean(values[`${name}Url`]);
 		return connectionForm({
 			t,
 			title: editing.id ? t("Edit connection") : t("New Kafka connection"),
@@ -181,6 +200,21 @@ export function startPane(kalem, t, app) {
 		];
 	}
 
+	const viewRow = (connection, view, label, iconName, meta, tab) =>
+		el(
+			"div",
+			{
+				class: "x-row kf-view",
+				role: "treeitem",
+				tabindex: "0",
+				"data-view": tab ?? view,
+				style: "--depth:1",
+				onclick: () => kalem.call("openView", { id: connection.id, view, tab }),
+				onkeydown: (event) => event.key === "Enter" && kalem.call("openView", { id: connection.id, view, tab }),
+			},
+			[el("span", { class: "x-twisty" }), icon(iconName), el("span", { class: "x-name", text: label }), el("span", { class: "x-meta", text: meta ?? "" })],
+		);
+
 	function connectionRows(connection) {
 		const v = view(connection.id);
 		const session = state.sessions[connection.id];
@@ -221,6 +255,14 @@ export function startPane(kalem, t, app) {
 		if (v.error) out.push(el("div", { class: "x-error-row", text: v.error }));
 		if (!v.expanded || !session) return out;
 		if (v.creating) out.push(topicCreator(connection));
+		out.push(
+			viewRow(connection, "cluster", t("Overview"), "chart", "", "overview"),
+			viewRow(connection, "cluster", t("Brokers"), "server", "", "brokers"),
+			viewRow(connection, "cluster", t("ACLs"), "lock", "", "acls"),
+			connection.registryUrl ? viewRow(connection, "registry", t("Schema Registry"), "file") : null,
+			connection.connectUrl ? viewRow(connection, "connect", t("Kafka Connect"), "plug") : null,
+			connection.ksqlUrl ? viewRow(connection, "ksql", t("ksqlDB"), "terminal") : null,
+		);
 		const needle = v.filter.trim().toLowerCase();
 		const topics = (v.topics ?? []).filter((topic) => topic.name.toLowerCase().includes(needle));
 		const groups = (v.groups ?? []).filter((group) => group.id.toLowerCase().includes(needle));

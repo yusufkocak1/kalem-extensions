@@ -1,6 +1,7 @@
 import { type FrameLocator, expect, test } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
+import { fakeKafkaServices } from "./fake-kafka-services.js";
 import { brokerJars, kafkaBroker } from "./kafka-broker.js";
 import { launch, tempDir } from "./launch.js";
 import { centralJars, fakeMaven } from "./maven.js";
@@ -19,19 +20,19 @@ test.afterEach(async () => {
 	for (const close of cleanup.splice(0)) await close();
 });
 
-async function setUp(options: Parameters<typeof launch>[0] = {}) {
+async function setUp(options: Parameters<typeof launch>[0] = {}, brokerOptions: Parameters<typeof kafkaBroker>[1] = {}) {
 	test.setTimeout(180_000);
 	const jars = brokerJars();
 	test.skip(jars === null, "Maven is needed to gather a Kafka broker.");
 	const clients = await centralJars(LIBRARIES);
 	test.skip(clients === null, "Maven Central cannot be reached for the Kafka client.");
-	const broker = await kafkaBroker(jars as string);
+	const broker = await kafkaBroker(jars as string, brokerOptions);
 	cleanup.push(broker.close);
 	const maven = await fakeMaven(clients as Map<string, string>);
 	cleanup.push(maven.close);
 	const launched = await launch(options);
 	await launched.page.setViewportSize({ width: 1500, height: 950 });
-	await installExtension(launched.app, launched.page, "kafka", { permissions: ["Run programs on this computer"], settings: { "Maven repository": maven.url } });
+	await installExtension(launched.app, launched.page, "kafka", { permissions: ["Run programs on this computer", "any address"], settings: { "Maven repository": maven.url } });
 	const pane = await openPane(launched.page, "kafka", "clusters", "Kafka");
 	return { ...launched, broker, pane };
 }
@@ -179,4 +180,174 @@ test("a read-only Kafka connection sends nothing, and the assistant lists topics
 	expect(groups?.text).toBe("audit: EMPTY, 0 members, lag 1, topics events");
 	expect(produced?.text).toContain("Prod is read-only.");
 	void app;
+});
+
+test("the Kafka extension shows the cluster, its brokers and ACLs, reads and writes Avro with Schema Registry, and drives Kafka Connect and ksqlDB", async () => {
+	test.skip(process.platform === "win32", "The stand-in CLI is a Unix script.");
+	const services = await fakeKafkaServices();
+	cleanup.push(services.close);
+	const claude = await fakeClaude(await tempDir("kafka-services"), "Bakıldı.", [
+		{ name: "kafka_cluster", input: {} },
+		{ name: "kafka_schemas", input: {} },
+		{ name: "kafka_schemas", input: { subject: "payments-value", version: "1" } },
+		{ name: "kafka_connectors", input: {} },
+		{ name: "kafka_ksql", input: { statement: "SELECT * FROM PAGEVIEWS;" } },
+		{ name: "kafka_consume", input: { topic: "payments" } },
+	]);
+	const { page, errors, broker, pane } = await setUp({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } }, { acls: true });
+	await newConnection(pane, broker.bootstrap, "Shop");
+	await pane.getByLabel("Schema Registry", { exact: true }).check();
+	await pane.getByLabel("Schema Registry address").fill(services.registry);
+	await pane.getByLabel("User or API key (optional)").fill("sr");
+	await pane.getByLabel("Password or API secret").fill("wrong");
+	await pane.getByRole("button", { name: "Test" }).click();
+	await expect(pane.locator(".x-test-result.error")).toContainText("Schema Registry refused the credentials (401)", { timeout: 60_000 });
+	await pane.getByLabel("Password or API secret").fill("secret");
+	await pane.getByLabel("Kafka Connect", { exact: true }).check();
+	await pane.getByLabel("Kafka Connect address").fill(services.connect);
+	await pane.getByLabel("ksqlDB", { exact: true }).check();
+	await pane.getByLabel("ksqlDB address").fill(services.ksql);
+	await pane.getByRole("button", { name: "Test" }).click();
+	await expect(pane.locator(".x-test-result")).toContainText("Connected: cluster kalemTestCluster00000A, 1 brokers", { timeout: 30_000 });
+	await pane.getByRole("button", { name: "Save", exact: true }).click();
+
+	const connection = pane.locator(".kf-connection");
+	await connection.click();
+	await expect(pane.locator(".kf-view")).toHaveCount(6);
+	await connection.getByRole("button", { name: "New topic" }).click();
+	await pane.getByLabel("Topic name").fill("payments");
+	await pane.locator(".kf-create").getByLabel("Partitions").fill("1");
+	await pane.getByRole("button", { name: "Create" }).click();
+	await page.locator(".doc-tab", { hasText: "payments" }).locator(".doc-tab-close").click();
+
+	await pane.locator('.kf-view[data-view="overview"]').click();
+	const cluster = editorFrame(page, "Shop");
+	await expect(cluster.locator(".kf-facts")).toContainText("kalemTestCluster00000A");
+	await expect(cluster.locator(".kf-card").first()).toHaveText("1Brokers");
+	await expect(cluster.locator(".x-section")).toHaveText("Every partition has its leader and all its replicas in sync.");
+	await cluster.getByRole("tab", { name: "Brokers" }).click();
+	await expect(cluster.locator(".kf-broker")).toContainText("controller");
+	await cluster.locator(".kf-broker").click();
+	await cluster.getByLabel("Show the defaults too").check();
+	await cluster.getByLabel("Filter settings").fill("offsets.topic.num");
+	await expect(cluster.locator(".kf-broker-configs tbody tr")).toHaveText(["offsets.topic.num.partitions1static broker config"]);
+	await cluster.getByLabel("Setting", { exact: true }).fill("message.max.bytes");
+	await cluster.getByLabel("New value").fill("2000000");
+	await cluster.getByRole("button", { name: "Set", exact: true }).click();
+	await cluster.getByLabel("Filter settings").fill("message.max.bytes");
+	await expect(cluster.locator(".kf-broker-configs tbody tr")).toHaveText(["message.max.bytes2000000dynamic broker config"]);
+
+	await pane.locator('.kf-view[data-view="acls"]').click();
+	await expect(cluster.getByRole("tab", { name: "ACLs" })).toHaveAttribute("aria-selected", "true");
+	await expect(cluster.locator(".x-empty-small")).toHaveText("No ACL yet.");
+	await cluster.getByLabel("Principal (User:alice)").fill("billing");
+	await cluster.getByLabel("Resource name (* for all)").fill("payments");
+	await cluster.getByRole("button", { name: "Add", exact: true }).click();
+	await expect(cluster.locator(".kf-acls tbody tr")).toHaveText(["User:billingallowREADTOPICpaymentsliteral*"]);
+	await cluster.getByRole("button", { name: "Delete the ACL" }).click();
+	await cluster.getByRole("button", { name: "Delete?" }).click();
+	await expect(cluster.locator(".x-empty-small")).toHaveText("No ACL yet.");
+
+	await pane.locator('.kf-view[data-view="registry"]').click();
+	const registry = editorFrame(page, "Shop · Schemas");
+	await expect(registry.locator(".kf-subject")).toHaveText(["payments-value1AVRO1BACKWARD"]);
+	await registry.locator(".kf-subject").click();
+	await expect(registry.locator(".kf-schema-text")).toContainText('"name": "Payment"');
+	await registry.getByRole("button", { name: "New version" }).click();
+	const withCurrency = (extra: string) => JSON.stringify({ type: "record", name: "Payment", namespace: "com.example.billing", fields: [{ name: "id", type: "string" }, { name: "amount", type: "double" }, { name: "note", type: ["null", "string"], default: null }, { name: "currency", type: "string", ...(extra ? { default: extra } : {}) }] }, null, 2);
+	await registry.getByLabel("Schema", { exact: true }).fill(withCurrency(""));
+	await registry.getByRole("button", { name: "Check compatibility" }).click();
+	await expect(registry.locator(".kf-writer .x-test-result.error")).toContainText("READER_FIELD_MISSING_DEFAULT_VALUE: currency");
+	await registry.getByLabel("Schema", { exact: true }).fill(withCurrency("TRY"));
+	await registry.getByRole("button", { name: "Check compatibility" }).click();
+	await expect(registry.locator(".kf-writer .x-test-result.ok")).toHaveText("Compatible with the latest version.");
+	await registry.getByRole("button", { name: "Register" }).click();
+	await expect(registry.locator(".k-badge.ok")).toHaveText("Registered as schema 2");
+	await expect(registry.locator(".kf-subject")).toHaveText(["payments-value2AVRO2BACKWARD"]);
+	await registry.getByLabel("Compatibility of the subject").selectOption("FULL");
+	await expect(registry.locator(".kf-subject")).toHaveText(["payments-value2AVRO2FULL"]);
+	await registry.getByRole("tab", { name: "All versions" }).click();
+	await registry.getByLabel("Version", { exact: true }).selectOption("1");
+	await expect(registry.locator(".kf-schema-text")).not.toContainText("currency");
+
+	await pane.locator('.kf-topic[data-topic="payments"]').click();
+	const topic = editorFrame(page, "payments");
+	await topic.getByRole("button", { name: "Send a message" }).click();
+	await topic.getByLabel("Write the value as").selectOption("schema");
+	await expect(topic.getByLabel("Subject")).toHaveValue("payments-value");
+	await topic.getByLabel("Value", { exact: true }).fill('{"id":7,"amount":1}');
+	await topic.getByRole("button", { name: "Send", exact: true }).click();
+	await expect(topic.locator(".k-notice.error")).toContainText("id: should be a text");
+	await topic.locator(".k-notice").getByRole("button", { name: "Close" }).click();
+	await topic.getByLabel("Value", { exact: true }).fill('{"id":"p-1","amount":12.5,"note":"ilk ödeme"}');
+	await topic.getByRole("button", { name: "Send", exact: true }).click();
+	await expect(topic.locator(".k-badge.ok")).toHaveText("Sent to partition 0 at offset 0");
+	await topic.getByRole("button", { name: "Read", exact: true }).click();
+	await expect(topic.locator(".kf-record .kf-cell")).toHaveText(['AVRO{"id":"p-1","amount":12.5,"note":"ilk ödeme","currency":"TRY"}']);
+	await topic.locator(".kf-record").click();
+	await expect(topic.locator(".kf-schema")).toHaveText("Value: AVRO · schema 2 · payments-value");
+	await expect(topic.locator(".kf-value")).toContainText('"currency": "TRY"');
+	await topic.getByRole("tab", { name: "Consumers" }).click();
+	await expect(topic.locator(".x-empty-small")).toHaveText("No consumer group reads this topic.");
+	broker.commit("ledger", "payments", 0, 0);
+	await topic.getByRole("button", { name: "Refresh" }).click();
+	await expect(topic.locator(".kf-consumers tbody tr")).toHaveText(["ledgerempty011"]);
+	await topic.getByRole("tab", { name: "Partitions" }).click();
+	await topic.getByLabel("New number of partitions").fill("3");
+	await topic.getByRole("button", { name: "Add partitions" }).click();
+	await expect(topic.locator(".x-toolbar")).toContainText("3 partitions");
+
+	await pane.locator('.kf-view[data-view="connect"]').click();
+	const connect = editorFrame(page, "Shop · Connect");
+	await expect(connect.locator(".kf-connector")).toHaveText(["orders-sinksinkrunning1/2 runningJdbcSinkConnectorconnect-1:8083"]);
+	await connect.locator(".kf-connector").click();
+	await expect(connect.locator(".kf-trace")).toContainText("The database is not there");
+	await connect.getByRole("button", { name: "Restart task 1" }).click();
+	await expect(connect.locator(".kf-connector")).toContainText("2/2 running");
+	await connect.getByRole("button", { name: "Pause" }).click();
+	await expect(connect.locator(".kf-connector")).toContainText("paused");
+	await connect.getByRole("button", { name: "Resume" }).click();
+	await expect(connect.locator(".kf-connector")).toContainText("running");
+	await connect.getByRole("button", { name: "New connector" }).click();
+	await connect.getByLabel("Connector name").fill("mirror");
+	await connect.getByLabel("Plugin").selectOption("org.apache.kafka.connect.mirror.MirrorSourceConnector");
+	await connect.locator(".kf-writer").getByRole("button", { name: "Validate" }).click();
+	await expect(connect.locator(".kf-problems")).toContainText("topics: Must configure one of topics or topics.regex");
+	await connect.getByRole("button", { name: "Create", exact: true }).click();
+	await expect(connect.locator(".kf-connector")).toHaveCount(2);
+	await expect(connect.locator(".kf-connector-detail")).toContainText("MirrorSourceConnector");
+
+	await pane.locator('.kf-view[data-view="ksql"]').click();
+	const ksql = editorFrame(page, "Shop · ksqlDB");
+	await expect(ksql.locator(".kf-ksql-item")).toHaveText(["PAGEVIEWSpageviews"]);
+	await ksql.getByRole("button", { name: "Run" }).click();
+	await expect(ksql.locator(".kf-ksql-result tbody tr")).toHaveCount(1);
+	await ksql.locator(".kf-ksql-item").click();
+	await expect(ksql.getByLabel("Statement")).toHaveValue("SELECT * FROM PAGEVIEWS EMIT CHANGES LIMIT 20;");
+	await ksql.getByLabel("Statement").fill("SELECT * FROM PAGEVIEWS EMIT CHANGES;");
+	await ksql.getByLabel("Statement").press("Control+Enter");
+	await expect(ksql.locator(".kf-ksql-result thead th")).toHaveText(["PAGE", "USERID", "VIEWS"]);
+	await expect(ksql.locator(".kf-ksql-result tbody tr")).toHaveText(["/homeada3", "/cartlinus1"]);
+	await expect(ksql.locator(".kf-ksql-rows")).toContainText("LIMIT 100 was added");
+	await ksql.getByLabel("Statement").fill("CREATE STREAM orders (id STRING) WITH (kafka_topic='orders', value_format='JSON');");
+	await ksql.getByRole("button", { name: "Run" }).click();
+	await expect(ksql.locator(".kf-ksql-entities")).toHaveText("Stream created");
+	await expect(ksql.locator(".kf-ksql-item")).toHaveCount(2);
+	await ksql.getByLabel("Statement").fill("SELEKT 1;");
+	await ksql.getByRole("button", { name: "Run" }).click();
+	await expect(ksql.locator(".k-notice.error")).toContainText("Syntax Error");
+
+	const assistant = await showAssistant(page);
+	await assistant.locator(".assistant-input").fill("cluster'a bak");
+	await assistant.locator(".assistant-input").press("Enter");
+	await expect(assistant.locator(".assistant-assistant").last().locator(".assistant-markdown")).toContainText("Bakıldı.", { timeout: 60_000 });
+	const [call] = await claude.calls();
+	const [overview, subjects, subject, connectors, query, consumed] = call?.tools ?? [];
+	expect(overview?.text).toMatch(/^Shop: cluster kalemTestCluster00000A, controller 1, 1 topics, \d+ partitions, 0 under-replicated, 0 offline, \d+ groups\nbroker 1 127\.0\.0\.1:\d+ \(controller\): leads \d+, \d+ replicas/);
+	expect(subjects?.text).toBe("Global compatibility BACKWARD\npayments-value: id 2, AVRO, version 2, FULL");
+	expect(subject?.text).toContain("payments-value: versions 1, 2, compatibility FULL\nversion 1, id 1, AVRO:");
+	expect(connectors?.text).toBe("mirror (source): RUNNING, 1/1 tasks running, org.apache.kafka.connect.mirror.MirrorSourceConnector\norders-sink (sink): RUNNING, 2/2 tasks running, io.confluent.connect.jdbc.JdbcSinkConnector");
+	expect(query?.text).toBe("PAGE | USERID | VIEWS\n/home | ada | 3\n/cart | linus | 1");
+	expect(consumed?.text).toMatch(/^\[p0 @0 \S+\] key=null\n\{"id":"p-1","amount":12\.5,"note":"ilk ödeme","currency":"TRY"\}$/);
+	expect(errors).toEqual([]);
 });

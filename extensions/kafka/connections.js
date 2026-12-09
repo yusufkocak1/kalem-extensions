@@ -42,7 +42,10 @@ export async function connectionStore(kalem, t, { normalize, secrets = ["passwor
 			const at = connections.findIndex((each) => each.id === connection.id);
 			if (at === -1) connections = [...connections, connection];
 			else connections = connections.map((each) => (each.id === connection.id ? connection : each));
-			if (!connection.savePassword && Object.values(typedNow).some((value) => value !== "")) typed.set(connection.id, typedNow);
+			if (!connection.savePassword) {
+				const given = Object.fromEntries(Object.entries(typedNow).filter(([, value]) => value !== ""));
+				if (Object.keys(given).length > 0) typed.set(connection.id, { ...typed.get(connection.id), ...given });
+			}
 			await kalem.storage.set("connections", connections);
 			return connection;
 		},
