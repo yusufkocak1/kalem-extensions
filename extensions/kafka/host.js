@@ -2,6 +2,8 @@ import { javaBridge } from "./bridge.js";
 import { connectionStore, newId } from "./connections.js";
 import { fetchJars } from "./fetch.js";
 import { translator } from "./i18n.js";
+import { decodeWith, encodeWith, framed, fromBase64, toBase64 } from "./serde.js";
+import { kafkaConnect, ksqlDb, ksqlReads, schemaRegistry, service } from "./services.js";
 
 export const LIBRARIES = [
 	"org.apache.kafka:kafka-clients:4.4.0",
@@ -12,6 +14,8 @@ export const LIBRARIES = [
 	"com.github.luben:zstd-jni:1.5.7-17",
 ];
 const TOOL_TEXT = 40_000;
+const SERVICES = ["registry", "connect", "ksql"];
+const SECRETS = ["password", ...SERVICES.map((name) => `${name}Password`)];
 
 function normalize(raw = {}) {
 	return {
@@ -25,6 +29,13 @@ function normalize(raw = {}) {
 		password: String(raw.password ?? ""),
 		properties: String(raw.properties ?? "").trim(),
 		readOnly: raw.readOnly === true,
+		...Object.fromEntries(
+			SERVICES.flatMap((name) => [
+				[`${name}Url`, raw[`use${name[0].toUpperCase()}${name.slice(1)}`] === false ? "" : String(raw[`${name}Url`] ?? "").trim()],
+				[`${name}User`, String(raw[`${name}User`] ?? "").trim()],
+				[`${name}Password`, String(raw[`${name}Password`] ?? "")],
+			]),
+		),
 	};
 }
 
@@ -56,6 +67,7 @@ function clientProperties(connection, password) {
 const valueText = (value) => {
 	if (value === null || value === undefined) return null;
 	if (typeof value === "string") return value;
+	if (value.decoded !== undefined) return value.decoded;
 	if (value.schemaId !== undefined) return `(Schema Registry, schema ${value.schemaId}, ${value.length} bytes)`;
 	if (value.base64 !== undefined) return `(binary, ${value.length} bytes, base64 ${value.base64.slice(0, 200)})`;
 	return value.text;
@@ -63,7 +75,7 @@ const valueText = (value) => {
 
 export async function activate(kalem) {
 	const t = translator(kalem.language);
-	const store = await connectionStore(kalem, t, { normalize, needsSecret: (connection) => connection.security.startsWith("SASL") });
+	const store = await connectionStore(kalem, t, { normalize, secrets: SECRETS, needsSecret: (connection) => connection.security.startsWith("SASL") });
 	/** id → cluster info */
 	const sessions = new Map();
 
@@ -78,6 +90,53 @@ export async function activate(kalem) {
 			void push();
 		},
 	});
+
+	/** id → { registry, connect, ksql } clients, made with the connection's credentials when first used. */
+	const clients = new Map();
+	function services(connection) {
+		if (!clients.has(connection.id)) {
+			const used = store.resolved(connection);
+			const of = (key, name, extra = {}) => service(kalem, t, { name, url: connection[`${key}Url`], user: connection[`${key}User`], password: used[`${key}Password`], ...extra });
+			clients.set(connection.id, {
+				registry: schemaRegistry(of("registry", "Schema Registry", { accept: "application/vnd.schemaregistry.v1+json, application/json", contentType: "application/vnd.schemaregistry.v1+json" })),
+				connect: kafkaConnect(of("connect", "Kafka Connect")),
+				ksql: ksqlDb(of("ksql", "ksqlDB", { accept: "application/vnd.ksql.v1+json, application/json", contentType: "application/vnd.ksql.v1+json" })),
+			});
+		}
+		return clients.get(connection.id);
+	}
+
+	/** Messages written with a Schema Registry schema, read with it: `decoded` holds the value as JSON. */
+	async function decodeRecords(connection, records) {
+		if (!connection.registryUrl) return records;
+		const registry = services(connection).registry;
+		const decode = async (value) => {
+			if (value === null || typeof value !== "object" || value.schemaId === undefined) return value;
+			try {
+				const schema = await registry.byId(value.schemaId);
+				const payload = framed(fromBase64(value.base64));
+				return { ...value, schemaType: schema.schemaType, subject: schema.subject, decoded: JSON.stringify(decodeWith(schema, payload.data)) };
+			} catch (error) {
+				return { ...value, schemaError: error.message };
+			}
+		};
+		for (const record of records) {
+			record.key = await decode(record.key);
+			record.value = await decode(record.value);
+		}
+		return records;
+	}
+
+	async function serialized(connection, subject, text) {
+		let value;
+		try {
+			value = JSON.parse(text);
+		} catch (error) {
+			throw new Error(t("The value is not JSON: {0}", error.message));
+		}
+		const schema = await services(connection).registry.latest(subject);
+		return toBase64(encodeWith(schema, schema.id, value));
+	}
 
 	const snapshot = () => ({ type: "state", connections: store.view(), sessions: Object.fromEntries(sessions) });
 	const push = () => kalem.ui.post(snapshot());
@@ -107,6 +166,7 @@ export async function activate(kalem) {
 	ui("state", async () => snapshot());
 	ui("save", async (input) => {
 		const saved = await store.save(input);
+		clients.delete(saved.id);
 		if (sessions.has(saved.id)) {
 			sessions.delete(saved.id);
 			await bridge.command("close", { cid: saved.id }).catch(() => {});
@@ -116,6 +176,7 @@ export async function activate(kalem) {
 	});
 	ui("removeConnection", async ({ id }) => {
 		sessions.delete(id);
+		clients.delete(id);
 		await bridge.command("close", { cid: id }).catch(() => {});
 		await store.remove(id);
 		await push();
@@ -125,11 +186,19 @@ export async function activate(kalem) {
 		const cid = newId("test");
 		const info = await bridge.command("connect", { cid, properties: clientProperties(connection, String(input.password ?? "")) });
 		await bridge.command("close", { cid }).catch(() => {});
+		const checks = [];
+		const of = (key, name, extra) => service(kalem, t, { name, url: connection[`${key}Url`], user: connection[`${key}User`], password: String(input[`${key}Password`] ?? ""), ...extra });
+		if (connection.registryUrl) checks.push(schemaRegistry(of("registry", "Schema Registry", {})).info().then(() => null, (error) => error.message));
+		if (connection.connectUrl) checks.push(kafkaConnect(of("connect", "Kafka Connect", {})).info().then(() => null, (error) => error.message));
+		if (connection.ksqlUrl) checks.push(ksqlDb(of("ksql", "ksqlDB", {})).info().then(() => null, (error) => error.message));
+		const failed = (await Promise.all(checks)).filter(Boolean);
+		if (failed.length > 0) throw new Error(failed.join("\n"));
 		return info;
 	});
 	ui("connect", async ({ id, password }) => connect(id, { password }));
 	ui("disconnect", async ({ id }) => {
 		sessions.delete(id);
+		clients.delete(id);
 		store.forget(id);
 		await bridge.command("close", { cid: id }).catch(() => {});
 		await push();
@@ -138,11 +207,68 @@ export async function activate(kalem) {
 	ui("groups", async ({ id }) => kafka(store.get(id), "groups"));
 	ui("topic", async ({ id, topic }) => kafka(store.get(id), "topic", { topic }));
 	ui("group", async ({ id, group }) => kafka(store.get(id), "group", { group }));
-	ui("consume", async ({ id, ...input }) => kafka(store.get(id), "consume", input));
-	ui("produce", async ({ id, ...input }) => {
+	ui("consume", async ({ id, ...input }) => {
+		const connection = store.get(id);
+		const result = await kafka(connection, "consume", input);
+		result.records = await decodeRecords(connection, result.records);
+		return result;
+	});
+	ui("produce", async ({ id, subject, keySubject, ...input }) => {
 		const connection = store.get(id);
 		writable(connection);
+		if (subject) input = { ...input, valueBase64: await serialized(connection, subject, input.value) };
+		if (keySubject && input.key !== null) input = { ...input, keyBase64: await serialized(connection, keySubject, input.key) };
 		return kafka(connection, "produce", input);
+	});
+	ui("overview", async ({ id }) => kafka(store.get(id), "overview"));
+	ui("brokerConfigs", async ({ id, broker }) => kafka(store.get(id), "brokerConfigs", { broker: String(broker) }));
+	ui("alterBrokerConfig", async ({ id, ...input }) => {
+		const connection = store.get(id);
+		writable(connection);
+		return kafka(connection, "alterBrokerConfig", { ...input, broker: String(input.broker) });
+	});
+	ui("addPartitions", async ({ id, ...input }) => {
+		const connection = store.get(id);
+		writable(connection);
+		return kafka(connection, "addPartitions", input);
+	});
+	ui("topicConsumers", async ({ id, topic }) => kafka(store.get(id), "topicConsumers", { topic }));
+	ui("acls", async ({ id }) => kafka(store.get(id), "acls"));
+	ui("createAcl", async ({ id, ...input }) => {
+		const connection = store.get(id);
+		writable(connection);
+		return kafka(connection, "createAcl", input);
+	});
+	ui("deleteAcl", async ({ id, ...input }) => {
+		const connection = store.get(id);
+		writable(connection);
+		return kafka(connection, "deleteAcl", input);
+	});
+	ui("services", async ({ id }) => {
+		const connection = store.get(id);
+		return { name: connection.name, readOnly: connection.readOnly, registry: Boolean(connection.registryUrl), connect: Boolean(connection.connectUrl), ksql: Boolean(connection.ksqlUrl) };
+	});
+	const registryReads = new Set(["info", "subjects", "subject", "version", "check"]);
+	ui("registry", async ({ id, op, args = [] }) => {
+		const connection = store.get(id);
+		if (!registryReads.has(op)) writable(connection);
+		const registry = services(connection).registry;
+		if (typeof registry[op] !== "function") throw new Error(`Unknown op: ${op}`);
+		return registry[op](...args);
+	});
+	const connectReads = new Set(["info", "connectors", "connector", "plugins", "validate"]);
+	ui("connectApi", async ({ id, op, args = [] }) => {
+		const connection = store.get(id);
+		if (!connectReads.has(op)) writable(connection);
+		const connect = services(connection).connect;
+		if (typeof connect[op] !== "function") throw new Error(`Unknown op: ${op}`);
+		return connect[op](...args);
+	});
+	ui("ksqlInfo", async ({ id }) => services(store.get(id)).ksql.info());
+	ui("ksql", async ({ id, statement, earliest, limit }) => {
+		const connection = store.get(id);
+		if (connection.readOnly && !ksqlReads(statement)) throw new Error(t("{0} is read-only: only SELECT, SHOW, LIST, DESCRIBE, EXPLAIN and PRINT run.", connection.name));
+		return services(connection).ksql.run(statement, { earliest, limit });
 	});
 	ui("createTopic", async ({ id, ...input }) => {
 		const connection = store.get(id);
@@ -184,6 +310,17 @@ export async function activate(kalem) {
 	ui("openGroup", async ({ id, group }) => {
 		const connection = store.get(id);
 		await kalem.ui.openEditor("group", { key: `group:${id}:${group}`, title: group, tooltip: `${connection.name} › ${group}`, data: { id, group } });
+	});
+
+	const VIEWS = {
+		cluster: (connection) => ({ title: connection.name, tooltip: t("{0} › Cluster", connection.name) }),
+		registry: (connection) => ({ title: t("{0} · Schemas", connection.name), tooltip: t("{0} › Schema Registry", connection.name) }),
+		connect: (connection) => ({ title: t("{0} · Connect", connection.name), tooltip: t("{0} › Kafka Connect", connection.name) }),
+		ksql: (connection) => ({ title: t("{0} · ksqlDB", connection.name), tooltip: t("{0} › ksqlDB", connection.name) }),
+	};
+	ui("openView", async ({ id, view, tab }) => {
+		const connection = store.get(id);
+		await kalem.ui.openEditor(view, { key: `${view}:${id}`, ...VIEWS[view](connection), data: { id, tab } });
 	});
 
 	await kalem.commands.register("open", () => kalem.ui.showPane("clusters"));
@@ -235,7 +372,7 @@ export async function activate(kalem) {
 				partition: input.partition ?? "",
 				limit: needle ? Math.max(limit, 2000) : limit,
 			});
-			let records = result.records;
+			let records = await decodeRecords(connection, result.records);
 			if (needle) records = records.filter((record) => `${valueText(record.key) ?? ""}\n${valueText(record.value) ?? ""}`.includes(needle)).slice(-limit);
 			if (records.length === 0) return `No message found (${result.total} in the topic).`;
 			const text = records.map((record) => `[p${record.partition} @${record.offset} ${new Date(record.timestamp).toISOString()}] key=${valueText(record.key) ?? "null"}${record.headers ? ` headers=${JSON.stringify(record.headers)}` : ""}\n${valueText(record.value) ?? "null"}`).join("\n\n");
@@ -275,6 +412,83 @@ export async function activate(kalem) {
 			writable(connection);
 			const sent = await kafka(connection, "produce", { topic: input.topic, key: input.key ?? null, value: input.value, headers: input.headers ?? {}, partition: input.partition ?? "" });
 			return `Sent to ${input.topic} partition ${sent.partition} at offset ${sent.offset}.`;
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "kafka_cluster",
+			description: "A Kafka cluster's brokers (with the partitions they lead, their replicas and disk use), its controller, and partitions that are under-replicated or offline.",
+			parameters: { type: "object", properties: { connection: connectionParam }, required: [] },
+		},
+		async (input) => {
+			const connection = store.find(input?.connection);
+			const info = await kafka(connection, "overview");
+			return [
+				`${connection.name}: cluster ${info.clusterId}, controller ${info.controller ?? "-"}, ${info.topics} topics, ${info.partitions} partitions, ${info.underReplicated} under-replicated, ${info.offline} offline${info.groups === null ? "" : `, ${info.groups} groups`}`,
+				...info.brokers.map((broker) => `broker ${broker.id} ${broker.host}:${broker.port}${broker.rack ? ` rack ${broker.rack}` : ""}${broker.controller ? " (controller)" : ""}: leads ${broker.leaders}, ${broker.replicas} replicas${broker.size === null ? "" : `, ${broker.size} bytes`}`),
+				...info.unwell.map((row) => `${row.topic}-${row.partition}: leader ${row.leader ?? "none"}, replicas ${row.replicas.join(",")}, in sync ${row.isr.join(",")}`),
+			].join("\n");
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "kafka_schemas",
+			description: "The Schema Registry of a Kafka connection: its subjects with their latest version, schema id, type and compatibility; with a subject, its versions and the latest schema (or the version asked).",
+			parameters: { type: "object", properties: { connection: connectionParam, subject: { type: "string" }, version: { type: "string", description: "A version number, or latest" }, filter: { type: "string" } }, required: [] },
+		},
+		async (input) => {
+			const connection = store.find(input?.connection);
+			const registry = services(connection).registry;
+			if (input?.subject) {
+				const subject = await registry.subject(input.subject);
+				const shown = input.version && input.version !== "latest" ? await registry.version(input.subject, input.version) : subject.latest;
+				const text = `${input.subject}: versions ${subject.versions.join(", ")}, compatibility ${subject.compatibility || "(global)"}\nversion ${shown.version}, id ${shown.id}, ${shown.schemaType}:\n${shown.schema}`;
+				return text.length > TOOL_TEXT ? `${text.slice(0, TOOL_TEXT)}\n…` : text;
+			}
+			const needle = String(input?.filter ?? "").toLowerCase();
+			const [info, subjects] = await Promise.all([registry.info(), registry.subjects()]);
+			const rows = subjects.filter((each) => each.subject.toLowerCase().includes(needle));
+			return [`Global compatibility ${info.compatibility}`, ...rows.map((each) => `${each.subject}: id ${each.id}, ${each.type}, version ${each.version}${each.compatibility ? `, ${each.compatibility}` : ""}`)].join("\n");
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "kafka_connectors",
+			description: "The Kafka Connect connectors of a Kafka connection with their state and tasks; with a connector, its tasks (and the errors of failed ones), its topics and its config.",
+			parameters: { type: "object", properties: { connection: connectionParam, connector: { type: "string" } }, required: [] },
+		},
+		async (input) => {
+			const connection = store.find(input?.connection);
+			const connect = services(connection).connect;
+			if (input?.connector) {
+				const found = await connect.connector(input.connector);
+				const text = [
+					`${found.name} (${found.type}, ${found.className}): ${found.state} on ${found.worker}${found.status.connector?.trace ? `\n${found.status.connector.trace}` : ""}`,
+					...found.status.tasks.map((task) => `task ${task.id}: ${task.state} on ${task.worker_id}${task.trace ? `\n${task.trace}` : ""}`),
+					found.topics ? `topics: ${found.topics.join(", ")}` : null,
+					`config: ${JSON.stringify(found.config, null, 2)}`,
+				]
+					.filter(Boolean)
+					.join("\n");
+				return text.length > TOOL_TEXT ? `${text.slice(0, TOOL_TEXT)}\n…` : text;
+			}
+			const connectors = await connect.connectors();
+			if (connectors.length === 0) return "No connector.";
+			return connectors.map((each) => `${each.name} (${each.type}): ${each.state}, ${each.running}/${each.tasks} tasks running${each.failed ? `, ${each.failed} failed` : ""}, ${each.className}`).join("\n");
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "kafka_ksql",
+			description: "Runs a ksqlDB statement that only reads (SELECT, SHOW, LIST, DESCRIBE, EXPLAIN, PRINT) on a Kafka connection's ksqlDB. A push query (EMIT CHANGES) without LIMIT gets LIMIT 100.",
+			parameters: { type: "object", properties: { connection: connectionParam, statement: { type: "string" }, earliest: { type: "boolean", description: "Read from the beginning of the topics" } }, required: ["statement"] },
+		},
+		async (input) => {
+			const connection = store.find(input?.connection);
+			if (!ksqlReads(input.statement)) throw new Error("Only statements that read run here: SELECT, SHOW, LIST, DESCRIBE, EXPLAIN, PRINT.");
+			const result = await services(connection).ksql.run(input.statement, { earliest: input.earliest === true });
+			const text = result.kind === "rows" ? [result.columns.join(" | "), ...result.rows.map((row) => row.map((cell) => (typeof cell === "string" ? cell : JSON.stringify(cell))).join(" | "))].join("\n") : result.kind === "text" ? result.text : JSON.stringify(result.entities, null, 1);
+			return text.length > TOOL_TEXT ? `${text.slice(0, TOOL_TEXT)}\n…` : text;
 		},
 	);
 }

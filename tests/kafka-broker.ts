@@ -39,8 +39,8 @@ export function brokerJars(): string | null {
 	return JARS;
 }
 
-/** A one-node Kafka (KRaft, broker and controller in one) on free ports. */
-export async function kafkaBroker(jars: string) {
+/** A one-node Kafka (KRaft, broker and controller in one) on free ports; with `acls`, it keeps ACLs (everyone is a super user). */
+export async function kafkaBroker(jars: string, { acls = false } = {}) {
 	const [port, controller] = [await freePort(), await freePort()];
 	const dir = await tempDir("kafka");
 	await mkdir(join(dir, "data"));
@@ -61,6 +61,7 @@ export async function kafkaBroker(jars: string) {
 			"transaction.state.log.replication.factor=1",
 			"transaction.state.log.min.isr=1",
 			"group.initial.rebalance.delay.ms=0",
+			...(acls ? ["authorizer.class.name=org.apache.kafka.metadata.authorizer.StandardAuthorizer", "super.users=User:ANONYMOUS", "allow.everyone.if.no.acl.found=true"] : []),
 		].join("\n"),
 	);
 	const classpath = join(jars, "*");
