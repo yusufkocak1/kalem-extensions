@@ -14,6 +14,7 @@ const MAX_TOOL_BODY = 30_000;
 const HISTORY_ENTRIES = 200;
 const HISTORY_TEXT = 32_000;
 const HISTORY_BYTES = 1_500_000;
+const SNAPSHOTS_BYTES = 1_000_000;
 
 export async function activate(kalem) {
 	const read = async (key, fallback) => (await kalem.storage.get(key)) ?? fallback;
@@ -97,6 +98,30 @@ export async function activate(kalem) {
 		return split.url;
 	}
 
+	/** Keeps a WSDL's snapshot, dropping the oldest others past the budget; a WSDL loads even if it cannot be kept. */
+	async function keepSnapshot(snapshots, address, snapshot) {
+		snapshots[address] = snapshot;
+		const sizes = Object.fromEntries(
+			Object.entries(snapshots).map(([url, each]) => [url, JSON.stringify(each).length]),
+		);
+		let total = Object.values(sizes).reduce((sum, size) => sum + size, 0);
+		const oldestFirst = Object.keys(snapshots)
+			.filter((url) => url !== address)
+			.sort((a, b) => (snapshots[a].at ?? 0) - (snapshots[b].at ?? 0));
+		for (const url of oldestFirst) {
+			if (total <= SNAPSHOTS_BYTES) break;
+			total -= sizes[url];
+			delete snapshots[url];
+		}
+		try {
+			await kalem.storage.set("snapshots", snapshots);
+		} catch {
+			try {
+				await kalem.storage.set("snapshots", { [address]: snapshot });
+			} catch {}
+		}
+	}
+
 	/** A WSDL's services and operations, each with its sample request (as plain data). */
 	async function load(url, force = false) {
 		let address = String(url ?? "").trim();
@@ -145,15 +170,16 @@ export async function activate(kalem) {
 		};
 		const recent = (await read("recent", [])).filter((each) => each.url !== address);
 		recent.unshift({ url: address, name: plain.name });
-		await kalem.storage.set("recent", recent.slice(0, MAX_RECENT));
+		try {
+			await kalem.storage.set("recent", recent.slice(0, MAX_RECENT));
+		} catch {}
 		const snapshots = await read("snapshots", {});
 		const snapshot = snapshotOf(plain);
 		plain.changes = snapshots[address] ? diffSnapshots(snapshots[address], snapshot) : null;
 		if (plain.changes === null) {
 			const kept = new Set(recent.slice(0, MAX_RECENT).map((each) => each.url));
 			for (const url of Object.keys(snapshots)) if (!kept.has(url)) delete snapshots[url];
-			snapshots[address] = snapshot;
-			await kalem.storage.set("snapshots", snapshots);
+			await keepSnapshot(snapshots, address, snapshot);
 		}
 		loaded.set(address, plain);
 		return plain;
@@ -404,9 +430,7 @@ export async function activate(kalem) {
 	await kalem.ui.handle("acceptChanges", async (url) => {
 		const plain = loaded.get(url);
 		if (!plain) return null;
-		const snapshots = await read("snapshots", {});
-		snapshots[url] = snapshotOf(plain);
-		await kalem.storage.set("snapshots", snapshots);
+		await keepSnapshot(await read("snapshots", {}), url, snapshotOf(plain));
 		plain.changes = null;
 		return plain;
 	});

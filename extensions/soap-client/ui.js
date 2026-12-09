@@ -439,6 +439,7 @@ function openChanges() {
 					...(each.action ? [line("changed", "SOAPAction", `${each.action.from} → ${each.action.to}`)] : []),
 					...(each.endpoint ? [line("changed", t("Endpoint"), `${each.endpoint.from} → ${each.endpoint.to}`)] : []),
 					...each.fields.map(fieldLine),
+					...(each.fieldsChanged ? [line("changed", t("Request fields changed"))] : []),
 				]),
 			]),
 			el("p", {

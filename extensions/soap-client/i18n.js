@@ -48,6 +48,7 @@ const TR = {
 		"${property}'ler burada da çalışır, ör. ${#TestSuite#token}.",
 	Credentials: "Kimlik bilgileri",
 	"Set credentials…": "Kimlik bilgilerini gir…",
+	"Request fields changed": "İstek alanları değişti",
 	"Save and load": "Kaydet ve yükle",
 	"Sent envelope (with WS-Security)": "Gönderilen zarf (WS-Security ile)",
 	"Reset to sample": "Örneğe dön",
