@@ -30,7 +30,7 @@ test("the SOAP client's test suites run their steps with properties, transfers a
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
-	await client.getByRole("button", { name: "Load" }).click();
+	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await client.locator('.soap-ops [data-operation="Add"]').first().click();
 	const editor = client.locator(".soap-editor-input");
 	const add = (await editor.inputValue())
@@ -254,7 +254,7 @@ test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and 
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
-	await client.getByRole("button", { name: "Load" }).click();
+	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await client.locator('.soap-ops [data-operation="Add"]').first().click();
 	await client.getByRole("tab", { name: /^Auth/ }).click();
 	const main = client.locator("main");
@@ -276,6 +276,34 @@ test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and 
 	await client.locator('.soap-ops [data-operation="Divide"]').first().click();
 	await expect(client.locator('[data-tab="auth"] .k-tab-count')).toHaveText("WSS");
 	await expect(main.locator('input[data-field="username"]')).toHaveValue("user");
+	expect(errors).toEqual([]);
+});
+
+test("the SOAP client loads a WSDL with the username and password under its address, or in it, as Basic auth", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const { app, page, errors } = await launch();
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+
+	const withCredentials = soap.wsdl.replace("://", "://cwsuser:p%40ss@");
+	await client.getByLabel("WSDL address").fill(withCredentials);
+	await client.getByRole("button", { name: "Load", exact: true }).click();
+	await expect(client.locator('.soap-ops [data-operation="Add"]').first()).toBeVisible();
+	await expect(client.getByLabel("WSDL address")).toHaveValue(soap.wsdl);
+	const wsdlRequest = soap.seen.find((each) => each.method === "GET");
+	expect(wsdlRequest?.headers.authorization).toBe(
+		`Basic ${Buffer.from("cwsuser:p@ss").toString("base64")}`,
+	);
+	await expect(client.getByLabel("Username")).toHaveValue("cwsuser");
+	await expect(client.getByLabel("Password", { exact: true })).toHaveValue("p@ss");
+
+	await client.getByLabel("Username").fill("other");
+	await client.getByLabel("Password", { exact: true }).fill("pw");
+	await client.getByLabel("Password", { exact: true }).press("Enter");
+	await expect
+		.poll(() => soap.seen.filter((each) => each.method === "GET").at(-1)?.headers.authorization)
+		.toBe(`Basic ${Buffer.from("other:pw").toString("base64")}`);
 	expect(errors).toEqual([]);
 });
 

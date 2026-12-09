@@ -94,15 +94,57 @@ const wsdlInput = el("input", {
 	spellcheck: "false",
 	"aria-label": t("WSDL address"),
 });
-wsdlInput.addEventListener("keydown", (event) => {
-	if (event.key === "Enter") void load(wsdlInput.value);
+const userInput = el("input", {
+	class: "k-input",
+	placeholder: t("Username"),
+	autocomplete: "off",
+	spellcheck: "false",
+	"aria-label": t("Username"),
 });
+const passwordInput = el("input", {
+	class: "k-input",
+	type: "password",
+	placeholder: t("Password"),
+	autocomplete: "off",
+	"aria-label": t("Password"),
+});
+
+/** The Basic auth kept for this address, in the fields under it. */
+function fillLogin(scope) {
+	const kept = normalizeAuth(settings[scope]?.auth);
+	userInput.value = kept.type === "basic" ? kept.username : "";
+	passwordInput.value = kept.type === "basic" ? kept.password : "";
+}
+
+/** Keeps what the fields say as the address's Basic auth, then loads it. */
+async function loadFromBar() {
+	const scope = wsdlInput.value.trim();
+	if (/^https?:\/\//i.test(scope)) {
+		const kept = settings[scope] ?? {};
+		const before = normalizeAuth(kept.auth);
+		const username = userInput.value;
+		const password = passwordInput.value;
+		let next = null;
+		if (username !== "" || password !== "")
+			next = normalizeAuth({ ...before, type: "basic", username, password });
+		else if (before.type === "basic") next = normalizeAuth(null);
+		if (next !== null) {
+			settings[scope] = { auth: next, headers: kept.headers ?? [] };
+			await kalem.call("keepSettings", { scope, ...settings[scope] });
+			if (chosen !== null && scopeOf(chosen) === scope) auth = normalizeAuth(next);
+		}
+	}
+	await load(scope, wsdl?.url === scope);
+}
+
+for (const input of [wsdlInput, userInput, passwordInput])
+	input.addEventListener("keydown", (event) => {
+		if (event.key === "Enter") void loadFromBar();
+	});
+wsdlInput.addEventListener("change", () => fillLogin(wsdlInput.value.trim()));
 const loadButton = el(
 	"button",
-	{
-		class: "k-button primary",
-		onclick: () => void load(wsdlInput.value, wsdl?.url === wsdlInput.value.trim()),
-	},
+	{ class: "k-button primary", onclick: () => void loadFromBar() },
 	[document.createTextNode(t("Load"))],
 );
 const tree = el("div", { class: "soap-tree" });
@@ -123,11 +165,13 @@ async function load(url, force = false) {
 	loadButton.disabled = true;
 	loadButton.replaceChildren(el("span", { class: "k-spinner" }));
 	try {
-		show(await kalem.call("load", { url, force }));
-		recent = await kalem.call("recent");
+		const next = await kalem.call("load", { url, force });
+		[recent, settings] = await Promise.all([kalem.call("recent"), kalem.call("settings")]);
+		show(next);
 		draw();
 	} catch (error) {
 		const locked = / answered 40[13]\b/.test(error.message);
+		if (locked && userInput.value === "") userInput.focus();
 		sideNotice.replaceChildren(
 			el("div", { class: "k-notice error" }, [
 				icon("alert"),
@@ -157,6 +201,7 @@ async function load(url, force = false) {
 function show(next, pick = null) {
 	wsdl = next;
 	wsdlInput.value = wsdl.url === IMPORTED || wsdl.url.startsWith("text:") ? "" : wsdl.url;
+	fillLogin(wsdlInput.value);
 	chosen = null;
 	response = null;
 	for (const service of wsdl.services)
@@ -394,6 +439,7 @@ function openChanges() {
 					...(each.action ? [line("changed", "SOAPAction", `${each.action.from} → ${each.action.to}`)] : []),
 					...(each.endpoint ? [line("changed", t("Endpoint"), `${each.endpoint.from} → ${each.endpoint.to}`)] : []),
 					...each.fields.map(fieldLine),
+					...(each.fieldsChanged ? [line("changed", t("Request fields changed"))] : []),
 				]),
 			]),
 			el("p", {
@@ -806,14 +852,15 @@ function drawResponse() {
 		el("span", {
 			class: `k-badge ${statusKind(response.status)} soap-status`,
 			text: `${response.status} ${response.statusText}`.trim(),
+			title: `${response.time} ms · ${formatSize(response.size)}`,
 		}),
 		...(response.fault ? [el("span", { class: "k-badge error", text: t("SOAP fault") })] : []),
 		el("span", { class: "soap-metric" }, [
-			el("span", { class: "k-muted", text: "Time " }),
+			el("span", { class: "k-muted soap-metric-label", text: "Time " }),
 			el("strong", { text: `${response.time} ms` }),
 		]),
 		el("span", { class: "soap-metric" }, [
-			el("span", { class: "k-muted", text: "Size " }),
+			el("span", { class: "k-muted soap-metric-label", text: "Size " }),
 			el("strong", { text: formatSize(response.size) }),
 		]),
 		el("span", { class: "k-spacer" }),
@@ -1845,6 +1892,8 @@ const historySide = el("div", { class: "soap-side-part" }, [history.side]);
 // --- The page --------------------------------------------------------------------------
 
 const main = el("main", { class: "soap-main" });
+for (const button of [addToCaseButton, codeButton, loadTestButton, formatButton, resetButton])
+	button.title ||= button.textContent.trim();
 const workspace = el("div", { class: "soap-workspace" }, [
 	el("div", { class: "k-toolbar soap-toolbar" }, [
 		title,
@@ -1862,8 +1911,7 @@ const workspace = el("div", { class: "soap-workspace" }, [
 	el("div", { class: "k-split soap-split" }, [
 		el("section", { class: "soap-pane" }, [requestTabs, requestBody, issuesBar]),
 		el("section", { class: "soap-pane soap-response-pane" }, [
-			responseHead,
-			responseTabs,
+			el("div", { class: "soap-response-bar" }, [responseTabs, responseHead]),
 			responseBody,
 		]),
 	]),
@@ -1958,7 +2006,10 @@ app.append(
 	changesDialog,
 );
 servicesSide.append(
-	el("div", { class: "soap-load" }, [wsdlInput, loadButton, credentialsButton, importButton]),
+	el("div", { class: "soap-load" }, [
+		el("div", { class: "soap-load-row" }, [wsdlInput, credentialsButton, importButton]),
+		el("div", { class: "soap-load-row" }, [userInput, passwordInput, loadButton]),
+	]),
 	sideNotice,
 	el("div", { class: "k-scroll k-grow" }, [tree]),
 );

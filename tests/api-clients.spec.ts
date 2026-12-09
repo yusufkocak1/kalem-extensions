@@ -77,7 +77,7 @@ test("the SOAP client reads a WSDL, makes sample requests from its schema, and c
 
 	await expect(client.locator(".soap-side")).toContainText("Load a WSDL");
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
-	await client.getByRole("button", { name: "Load" }).click();
+	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");
 	await expect(client.locator(".soap-port-head")).toHaveCount(2);
 	await expect(client.locator(".soap-port-head").nth(1)).toContainText("SOAP 1.2");
