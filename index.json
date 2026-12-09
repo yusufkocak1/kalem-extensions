@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"name": "Kalem Eklentileri",
-	"updated": "2026-12-09T08:09:49.229Z",
+	"updated": "2026-12-09T11:56:00.556Z",
 	"extensions": [
 		{
 			"id": "kalem.database",
@@ -925,6 +925,25 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
 			"sha256": "b90ebae6c6813cb990f326a8bcb03bcff436477a03d795f3740e2ac2209fa395",
 			"size": 107124
+		},
+		{
+			"id": "kalem.soap-client",
+			"name": "SOAP Client",
+			"version": "1.6.2",
+			"description": "Calls SOAP web services from their WSDL: the services, endpoints and operations listed, a sample envelope made from the schema for each, filled in as text or as a form (types, enums, required fields) and checked against the schema as you type, SOAP 1.1 and 1.2, auth (Basic, Bearer, API key, WS-Security UsernameToken with PasswordText or PasswordDigest) kept per WSDL and used to load protected WSDLs too, the response pretty, raw or as a tree, and faults shown as such. Environments (Dev, Test, Prod…) with their own server, ${properties} and credentials, asking before a call goes to production. A history of calls to search, open again and compare; responses compared as XML (prefixes and element order ignored if you like) with the previous one or another environment's. Copy a call as code (cURL, PowerShell, Python requests or zeep, Java HttpClient, Spring WS, C#, Node.js). A reloaded WSDL shows what changed. A response saves as a route of the Mock Server extension (.kalem/mocks.json). Load tests: many users at once, p50 to p99, errors and a live chart. The assistant can read a WSDL and call it, when you allow each call. Import a call copied from the browser as cURL (or fetch, PowerShell, HAR, raw HTTP), a bare envelope, or a WSDL from a file. Test suites: test cases of SOAP request, property transfer and delay steps, properties used as ${name}, assertions (SOAP fault, contains, XPath match, HTTP status, SLA) added from a response's tree in a click, run one step, a case or the whole suite, and by the assistant when you allow it. A SoapUI project (its XML) imports with its test suites and requests.",
+			"publisher": "Kalem",
+			"engine": ">=3.36.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.soap-client-1.6.2.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
+			"sha256": "d84fe7ff91b2a14685af755944c5fb70e124c0656ebc3c38ae97ed1206834acb",
+			"size": 108950
 		},
 		{
 			"id": "kalem.sonarqube",
