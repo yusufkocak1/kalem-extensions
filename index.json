@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"name": "Kalem Eklentileri",
-	"updated": "2026-12-09T05:53:53.684Z",
+	"updated": "2026-12-09T08:09:49.229Z",
 	"extensions": [
 		{
 			"id": "kalem.database",
@@ -363,6 +363,26 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkthZmthPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzYjNiM2IiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwZDBkMGQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2YyZjJmMiIgc3Ryb2tlLXdpZHRoPSIzLjIiPjxjaXJjbGUgY3g9IjI0IiBjeT0iMTUiIHI9IjUiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjMyIiByPSI2LjUiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjQ5IiByPSI1Ii8+PGNpcmNsZSBjeD0iNDMiIGN5PSIyMiIgcj0iNSIvPjxjaXJjbGUgY3g9IjQzIiBjeT0iNDIiIHI9IjUiLz48cGF0aCBkPSJNMjQgMjB2NS41TTI0IDM4LjVWNDRNMjkuNSAyOWw5LTQuNU0yOS41IDM1bDkgNC41Ii8+PC9nPjwvc3ZnPgo=",
 			"sha256": "6a651ba44d9ac199e05381d10e5f1c28de0dcb9d062fb43efb01cafaa47ad2a8",
 			"size": 46103
+		},
+		{
+			"id": "kalem.kafka",
+			"name": "Kafka",
+			"version": "1.2.0",
+			"description": "A Kafka client: the cluster at a glance (brokers, controller, under-replicated and offline partitions, broker settings); topics with their partitions, offsets, settings and the consumer groups that read them; consumer groups with their members and lag; messages read from the end, the beginning, an offset or a time (without joining a group, nothing is committed), filtered by key, value or header, shown as JSON and followed live; Avro, Protobuf and JSON Schema messages read and sent with Schema Registry; sending messages with a key and headers; creating topics, adding partitions, changing settings, emptying and deleting them; moving a group's offsets; ACLs; Schema Registry (subjects, versions, compatibility checks, registering); Kafka Connect (connectors, tasks, pause, resume, restart, config); ksqlDB (streams, tables, queries and a console). PLAINTEXT, SSL and SASL (PLAIN, SCRAM) with any extra client property. Read-only connections for production. The assistant can list topics, read messages, check lag, brokers, schemas and connectors and run ksqlDB queries that read; sending one is asked first. Needs Java 17 or later (the Kafka client is downloaded from Maven the first time).",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"http": [
+					"*"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.kafka-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkthZmthPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzYjNiM2IiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwZDBkMGQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2YyZjJmMiIgc3Ryb2tlLXdpZHRoPSIzLjIiPjxjaXJjbGUgY3g9IjI0IiBjeT0iMTUiIHI9IjUiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjMyIiByPSI2LjUiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjQ5IiByPSI1Ii8+PGNpcmNsZSBjeD0iNDMiIGN5PSIyMiIgcj0iNSIvPjxjaXJjbGUgY3g9IjQzIiBjeT0iNDIiIHI9IjUiLz48cGF0aCBkPSJNMjQgMjB2NS41TTI0IDM4LjVWNDRNMjkuNSAyOWw5LTQuNU0yOS41IDM1bDkgNC41Ii8+PC9nPjwvc3ZnPgo=",
+			"sha256": "b41fbe7db1292ce14f6aa23454acf5c6f18d3b1c8903651d194f086e6cac30d5",
+			"size": 80485
 		},
 		{
 			"id": "kalem.kubernetes",
@@ -886,6 +906,25 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
 			"sha256": "2e4a0cba9263641b7e56ad19871661fbd752806279b4684da9d23deb5f2fa916",
 			"size": 53053
+		},
+		{
+			"id": "kalem.soap-client",
+			"name": "SOAP Client",
+			"version": "1.5.0",
+			"description": "Calls SOAP web services from their WSDL: the services, endpoints and operations listed, a sample envelope made from the schema for each, filled in as text or as a form (types, enums, required fields) and checked against the schema as you type, SOAP 1.1 and 1.2, auth (Basic, Bearer, API key, WS-Security UsernameToken with PasswordText or PasswordDigest) kept per WSDL and used to load protected WSDLs too, the response pretty, raw or as a tree, and faults shown as such. Environments (Dev, Test, Prod…) with their own server, ${properties} and credentials, asking before a call goes to production. A history of calls to search, open again and compare; responses compared as XML (prefixes and element order ignored if you like) with the previous one or another environment's. Copy a call as code (cURL, PowerShell, Python requests or zeep, Java HttpClient, Spring WS, C#, Node.js). A reloaded WSDL shows what changed. A response saves as a route of the Mock Server extension (.kalem/mocks.json). Load tests: many users at once, p50 to p99, errors and a live chart. The assistant can read a WSDL and call it, when you allow each call. Import a call copied from the browser as cURL (or fetch, PowerShell, HAR, raw HTTP), a bare envelope, or a WSDL from a file. Test suites: test cases of SOAP request, property transfer and delay steps, properties used as ${name}, assertions (SOAP fault, contains, XPath match, HTTP status, SLA) added from a response's tree in a click, run one step, a case or the whole suite, and by the assistant when you allow it. A SoapUI project (its XML) imports with its test suites and requests.",
+			"publisher": "Kalem",
+			"engine": ">=3.36.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.soap-client-1.5.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
+			"sha256": "b90ebae6c6813cb990f326a8bcb03bcff436477a03d795f3740e2ac2209fa395",
+			"size": 107124
 		},
 		{
 			"id": "kalem.sonarqube",
