@@ -1,4 +1,4 @@
-import { el, icon } from "./dom.js";
+import { copyText, el, icon } from "./dom.js";
 import { translator } from "./i18n.js";
 
 const kalem = window.kalem;
@@ -14,6 +14,7 @@ const RANGES = [
 	["1440", "Last day"],
 	["10080", "Last 7 days"],
 ];
+const DOUBLE_CLICK = 300;
 const EXAMPLES = ["level:3", "source:api*", '"Exception"', "http_status:[500 TO 599]"];
 
 const remembered = (() => {
@@ -202,6 +203,39 @@ function empty() {
 	]);
 }
 
+/** Text is being selected: a click that ends a drag or a double-click does not act. */
+function selecting() {
+	const selection = getSelection();
+	return selection !== null && !selection.isCollapsed && selection.toString() !== "";
+}
+
+/** Text that can be selected and copied, with a menu on a plain click or Enter. */
+function selectable(className, text, onMenu) {
+	let pending;
+	return el("span", {
+		class: className,
+		role: "button",
+		tabindex: "0",
+		text,
+		onclick: (event) => {
+			event.stopPropagation();
+			clearTimeout(pending);
+			if (event.detail > 1 || selecting()) return;
+			// A second click selects a word instead.
+			const at = { clientX: event.clientX, clientY: event.clientY };
+			pending = setTimeout(() => {
+				if (!selecting()) onMenu(at);
+			}, DOUBLE_CLICK);
+		},
+		onkeydown: (event) => {
+			if (event.key !== "Enter" && event.key !== " ") return;
+			event.preventDefault();
+			const box = event.currentTarget.getBoundingClientRect();
+			onMenu({ clientX: box.left, clientY: box.bottom });
+		},
+	});
+}
+
 function show(result) {
 	const counts = new Map();
 	for (const row of result.rows) {
@@ -239,6 +273,7 @@ function show(result) {
 			}),
 		);
 		line.addEventListener("click", () => {
+			if (selecting()) return;
 			const next = line.nextElementSibling;
 			if (next?.classList.contains("detail")) {
 				next.remove();
@@ -250,12 +285,13 @@ function show(result) {
 				"button",
 				{
 					class: "k-button ghost small",
-					onclick: async (event) => {
+					onclick: (event) => {
 						event.stopPropagation();
-						try {
-							await navigator.clipboard.writeText(JSON.stringify(row, null, 2));
-						} catch {}
-						copy.replaceChildren(icon("check"), document.createTextNode(t("Copied")));
+						copy.replaceChildren(
+							...(copyText(JSON.stringify(row, null, 2))
+								? [icon("check"), document.createTextNode(t("Copied"))]
+								: [icon("copy"), document.createTextNode(t("Could not copy"))]),
+						);
 					},
 				},
 				[icon("copy"), document.createTextNode(t("Copy"))],
@@ -269,28 +305,14 @@ function show(result) {
 								{ class: "graylog-kv" },
 								Object.entries(row).flatMap(([key, value]) => [
 									el("dt", {}, [
-										el("button", {
-											type: "button",
-											class: "graylog-field-name",
-											text: key,
-											onclick: (event) => {
-												event.stopPropagation();
-												fieldMenu(event, key);
-											},
-										}),
+										selectable("graylog-field-name", key, (event) => fieldMenu(event, key)),
 									]),
 									el("dd", { class: "k-mono" }, [
 										key === "timestamp" || cellText(value) === ""
 											? el("span", { text: cellText(value) })
-											: el("button", {
-													type: "button",
-													class: "graylog-value",
-													text: cellText(value),
-													onclick: (event) => {
-														event.stopPropagation();
-														fieldMenu(event, key, value);
-													},
-												}),
+											: selectable("graylog-value", cellText(value), (event) =>
+													fieldMenu(event, key, value),
+												),
 									]),
 								]),
 							),
@@ -516,7 +538,7 @@ function fieldMenu(event, field, value) {
 						{
 							text: t("Copy value"),
 							icon: "copy",
-							run: () => void navigator.clipboard.writeText(cellText(value)).catch(() => undefined),
+							run: () => copyText(cellText(value)),
 						},
 					]
 				: []),
