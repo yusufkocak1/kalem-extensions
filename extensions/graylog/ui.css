@@ -464,6 +464,16 @@ form.graylog-bar {
 	overflow-wrap: anywhere;
 }
 
+.graylog-kv .graylog-field-name,
+.graylog-kv .graylog-value {
+	user-select: text;
+}
+
+.graylog-table,
+.graylog-detail {
+	user-select: text;
+}
+
 .graylog-menu {
 	position: fixed;
 	z-index: 20;

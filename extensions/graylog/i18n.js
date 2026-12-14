@@ -16,6 +16,7 @@ const TR = {
 	"{0} ms": "{0} ms",
 	Copy: "Kopyala",
 	Copied: "Kopyalandı",
+	"Could not copy": "Kopyalanamadı",
 	Connected: "Bağlı",
 	"Not connected": "Bağlı değil",
 	Fields: "Alanlar",

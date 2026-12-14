@@ -355,8 +355,25 @@ test("the Graylog pane shows any of Graylog's fields, a trend over time, top val
 		.click();
 	await expect(pane.locator("#query")).toHaveValue("(level:3) AND source:api-1");
 
-	// A value's menu: left out of the results.
+	// A message's fields are text that can be selected; the whole message and a value copy.
 	await pane.locator("tbody tr.row").first().click();
+	const detail = pane.locator("tr.detail");
+	const value = detail.getByRole("button", { name: "500", exact: true });
+	await value.dblclick();
+	expect(await value.evaluate((node) => node.ownerDocument.getSelection()?.toString())).toBe("500");
+	await expect(pane.getByRole("menu")).toHaveCount(0);
+	await expect(detail).toHaveCount(1);
+	await app.evaluate(({ clipboard }) => clipboard.clear());
+	await detail.getByRole("button", { name: "Copy", exact: true }).click();
+	await expect(detail.getByRole("button", { name: "Copied" })).toBeVisible();
+	expect(JSON.parse(await app.evaluate(({ clipboard }) => clipboard.readText())).http_status).toBe(
+		500,
+	);
+	await value.click();
+	await pane.getByRole("menuitem", { name: "Copy value" }).click();
+	expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe("500");
+
+	// A value's menu: left out of the results.
 	await pane.locator("tr.detail").getByRole("button", { name: "500", exact: true }).click();
 	await pane.getByRole("menuitem", { name: "Exclude from results" }).click();
 	await expect(pane.locator("#query")).toHaveValue(

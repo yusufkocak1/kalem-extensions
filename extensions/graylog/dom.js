@@ -190,3 +190,18 @@ export function el(tag, props = {}, children = []) {
 	);
 	return element;
 }
+
+/** Copies text: the Clipboard API is not allowed in an extension's frame, a selection copy is. */
+export function copyText(text) {
+	const area = document.createElement("textarea");
+	area.value = text;
+	area.setAttribute("readonly", "");
+	area.style.cssText = "position:fixed;top:-1000px;left:-1000px;opacity:0";
+	const focused = document.activeElement;
+	document.body.append(area);
+	area.select();
+	const copied = document.execCommand("copy");
+	area.remove();
+	focused?.focus?.();
+	return copied;
+}
