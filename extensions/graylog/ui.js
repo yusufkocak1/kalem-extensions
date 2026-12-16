@@ -236,6 +236,124 @@ function selectable(className, text, onMenu) {
 	});
 }
 
+/** Graylog's own bookkeeping: shown apart from a message's fields, or not at all. */
+const internalField = (name) =>
+	name === "_id" || name === "timestamp" || name === "streams" || name.startsWith("gl2_");
+
+let streamTitles = new Map();
+let sourceNames = null;
+
+function copyButton(label, text) {
+	const button = el(
+		"button",
+		{
+			type: "button",
+			class: "k-button ghost small",
+			onclick: (event) => {
+				event.stopPropagation();
+				button.replaceChildren(
+					...(copyText(text())
+						? [icon("check"), document.createTextNode(t("Copied"))]
+						: [icon("copy"), document.createTextNode(t("Could not copy"))]),
+				);
+			},
+		},
+		[icon("copy"), document.createTextNode(label)],
+	);
+	return button;
+}
+
+function receivedBy(row) {
+	const input = cellText(row.gl2_source_input);
+	const node = cellText(row.gl2_source_node);
+	const target = el("span", { class: "graylog-received", text: input || node });
+	sourceNames ??= kalem.call("sources").catch(() => ({ inputs: {}, nodes: {} }));
+	void sourceNames.then((names) => {
+		const inputName = names.inputs[input] || input;
+		const nodeName = names.nodes[node] ? `${node.slice(0, 8)} / ${names.nodes[node]}` : node;
+		target.textContent =
+			inputName && nodeName ? t("{0} on {1}", inputName, nodeName) : inputName || nodeName;
+	});
+	return target;
+}
+
+function streamLinks(row) {
+	const ids = Array.isArray(row.streams) ? row.streams.map(String) : [];
+	return el(
+		"ul",
+		{ class: "graylog-streams" },
+		ids.map((id) =>
+			el("li", {}, [
+				streamTitles.has(id)
+					? el("button", {
+							type: "button",
+							class: "graylog-stream-link",
+							title: t("Search only this stream"),
+							text: streamTitles.get(id),
+							onclick: (event) => {
+								event.stopPropagation();
+								stream.value = id;
+								void run();
+							},
+						})
+					: el("span", { class: "k-mono", text: id }),
+			]),
+		),
+	);
+}
+
+/** A message opened in the table, laid out as Graylog does: where it came from, then every field. */
+function messageDetail(row, index) {
+	const id = cellText(row._id);
+	const meta = [
+		[t("Timestamp"), el("span", { class: "k-mono", text: timeText(row.timestamp) })],
+		row.gl2_source_input || row.gl2_source_node ? [t("Received by"), receivedBy(row)] : null,
+		index ? [t("Stored in index"), el("span", { class: "k-mono", text: index })] : null,
+		Array.isArray(row.streams) && row.streams.length > 0
+			? [t("Routed into streams"), streamLinks(row)]
+			: null,
+	].filter(Boolean);
+	const names = Object.keys(row)
+		.filter((name) => !internalField(name) && cellText(row[name]).trim() !== "")
+		.sort();
+	return el("div", { class: "graylog-detail" }, [
+		el("div", { class: "graylog-detail-head" }, [
+			icon("mail"),
+			el("span", { class: "graylog-message-id k-mono", text: id || timeText(row.timestamp) }),
+			el("span", { class: "graylog-detail-actions" }, [
+				id ? copyButton(t("Copy ID"), () => id) : null,
+				copyButton(t("Copy"), () => JSON.stringify(row, null, 2)),
+			]),
+		]),
+		el("div", { class: "graylog-detail-body" }, [
+			el(
+				"dl",
+				{ class: "graylog-meta" },
+				meta.flatMap(([name, value]) => [el("dt", { text: name }), el("dd", {}, [value])]),
+			),
+			el(
+				"dl",
+				{ class: "graylog-kv" },
+				names.flatMap((key) => {
+					const value = row[key];
+					return [
+						el("dt", {}, [
+							selectable("graylog-field-name", key, (event) => fieldMenu(event, key)),
+						]),
+						el("dd", { class: "k-mono" }, [
+							selectable(
+								key === "message" ? "graylog-value graylog-full-message" : "graylog-value",
+								cellText(value),
+								(event) => fieldMenu(event, key, value),
+							),
+						]),
+					];
+				}),
+			),
+		]),
+	]);
+}
+
 function show(result) {
 	const counts = new Map();
 	for (const row of result.rows) {
@@ -258,71 +376,49 @@ function show(result) {
 		return;
 	}
 	open.clear();
-	const body = el("tbody");
-	result.rows.forEach((row, index) => {
+	// As in Graylog, the message is read under its row rather than squeezed into a column.
+	const withMessage = result.fields.includes("message");
+	const columns = result.fields.filter((field) => field !== "message");
+	const groups = result.rows.map((row, index) => {
 		const line = el(
 			"tr",
 			{ class: "row", "data-index": String(index) },
-			result.fields.map((field) => {
+			columns.map((field) => {
 				if (field === "timestamp")
 					return el("td", { class: "graylog-time k-mono", text: timeText(row[field]) });
 				if (field === "level") return el("td", {}, [levelBadge(row[field])]);
-				if (field === "message")
-					return el("td", { class: "message k-mono", text: cellText(row[field]) });
 				return el("td", { class: "graylog-cell", text: cellText(row[field]) });
 			}),
 		);
-		line.addEventListener("click", () => {
-			if (selecting()) return;
-			const next = line.nextElementSibling;
-			if (next?.classList.contains("detail")) {
-				next.remove();
+		const preview =
+			withMessage && cellText(row.message) !== ""
+				? el("tr", { class: "preview" }, [
+						el("td", { colspan: String(columns.length) }, [
+							el("div", { class: "graylog-preview k-mono", text: cellText(row.message) }),
+						]),
+					])
+				: null;
+		const group = el("tbody", { class: "graylog-message" }, [line, preview]);
+		group.addEventListener("click", (event) => {
+			if (event.target.closest("tr.detail") || selecting()) return;
+			const detail = group.querySelector("tr.detail");
+			if (detail) {
+				detail.remove();
 				line.removeAttribute("aria-expanded");
+				group.removeAttribute("data-open");
 				return;
 			}
 			line.setAttribute("aria-expanded", "true");
-			const copy = el(
-				"button",
-				{
-					class: "k-button ghost small",
-					onclick: (event) => {
-						event.stopPropagation();
-						copy.replaceChildren(
-							...(copyText(JSON.stringify(row, null, 2))
-								? [icon("check"), document.createTextNode(t("Copied"))]
-								: [icon("copy"), document.createTextNode(t("Could not copy"))]),
-						);
-					},
-				},
-				[icon("copy"), document.createTextNode(t("Copy"))],
-			);
-			line.after(
+			group.dataset.open = "";
+			group.append(
 				el("tr", { class: "detail" }, [
-					el("td", { colspan: String(result.fields.length) }, [
-						el("div", { class: "graylog-detail" }, [
-							el(
-								"dl",
-								{ class: "graylog-kv" },
-								Object.entries(row).flatMap(([key, value]) => [
-									el("dt", {}, [
-										selectable("graylog-field-name", key, (event) => fieldMenu(event, key)),
-									]),
-									el("dd", { class: "k-mono" }, [
-										key === "timestamp" || cellText(value) === ""
-											? el("span", { text: cellText(value) })
-											: selectable("graylog-value", cellText(value), (event) =>
-													fieldMenu(event, key, value),
-												),
-									]),
-								]),
-							),
-							copy,
-						]),
+					el("td", { colspan: String(columns.length) }, [
+						messageDetail(row, result.indices?.[index] ?? ""),
 					]),
 				]),
 			);
 		});
-		body.append(line);
+		return group;
 	});
 	results.replaceChildren(
 		el("table", { id: "table", class: "k-table graylog-table" }, [
@@ -330,7 +426,7 @@ function show(result) {
 				el(
 					"tr",
 					{},
-					result.fields.map((field) =>
+					columns.map((field) =>
 						el("th", {}, [
 							el("button", {
 								type: "button",
@@ -342,7 +438,7 @@ function show(result) {
 					),
 				),
 			]),
-			body,
+			...groups,
 		]),
 	);
 }
@@ -355,6 +451,7 @@ async function loadInfo() {
 		el("option", { value: "", text: t("All streams") }),
 		...info.streams.map((each) => el("option", { value: each.id, text: each.title })),
 	);
+	streamTitles = new Map(info.streams.map((each) => [each.id, each.title]));
 	if (remembered.stream) stream.value = remembered.stream;
 	defaultFields =
 		info.fields.length > 0 ? info.fields : ["timestamp", "source", "level", "message"];

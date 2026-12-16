@@ -156,6 +156,7 @@ const PATHS = {
 	columns: "M4 5h16v14H4zM10 5v14M15 5v14",
 	chart: "M4 20h16M7 16v-5M11 16V7M15 16v-3M19 16V9",
 	minus: "M5 12h14",
+	mail: "M3 6h18v12H3zM3 6l9 7 9-7",
 	zoomOut: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6",
 };
 

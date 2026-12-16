@@ -80,9 +80,7 @@ export function createGraylog(kalem) {
 		};
 	}
 
-	async function search(options = {}) {
-		const defaults = await settings();
-		const query = String(options.query ?? "").trim() || "*";
+	function wantedFields(options, defaults) {
 		const fields = fieldList(
 			Array.isArray(options.fields) ? options.fields.join(",") : options.fields,
 		);
@@ -93,6 +91,13 @@ export function createGraylog(kalem) {
 					? defaults.fields
 					: ["timestamp", "source", "message"];
 		if (!wanted.includes("timestamp")) wanted.unshift("timestamp");
+		return wanted;
+	}
+
+	async function search(options = {}) {
+		const defaults = await settings();
+		const query = String(options.query ?? "").trim() || "*";
+		const wanted = wantedFields(options, defaults);
 		const size = clamp(options.limit, 1, MAX_LIMIT, defaults.limit);
 		const streams = options.stream ? [String(options.stream)] : [];
 		const timerange = timerangeOf(options);
@@ -146,6 +151,79 @@ export function createGraylog(kalem) {
 			total: legacy.json?.total_results ?? rows.length,
 			took: Date.now() - started,
 			api: "search/universal",
+		};
+	}
+
+	/**
+	 * The newest messages with every field, as Graylog's own search page reads them (views API),
+	 * each with its index; without the views API the scripting API's chosen fields.
+	 */
+	async function messages(options = {}) {
+		const defaults = await settings();
+		const wanted = wantedFields(options, defaults);
+		const size = clamp(options.limit, 1, MAX_LIMIT, defaults.limit);
+		const started = Date.now();
+		const answer = await request("/views/search/sync", {
+			method: "POST",
+			body: {
+				queries: [
+					{
+						id: "q",
+						timerange: timerangeOf(options),
+						query: { type: "elasticsearch", query_string: String(options.query ?? "").trim() || "*" },
+						...(options.stream
+							? { filter: { type: "or", filters: [{ type: "stream", id: String(options.stream) }] } }
+							: {}),
+						search_types: [
+							{
+								id: "messages",
+								type: "messages",
+								limit: size,
+								offset: 0,
+								sort: [{ field: "timestamp", order: "DESC" }],
+								decorators: [],
+							},
+						],
+					},
+				],
+			},
+		});
+		const result = answer.ok ? answer.json?.results?.q : null;
+		const problem = answer.ok
+			? [...(answer.json?.errors ?? []), ...(result?.errors ?? [])][0]
+			: null;
+		const list = result?.search_types?.messages?.messages;
+		if (!answer.ok || problem || !Array.isArray(list)) {
+			if (problem) throw new Error(`Graylog: ${problem.description ?? problem.message ?? "the search failed"}`);
+			if (answer.ok || [404, 405].includes(answer.status)) return search(options);
+			throw failure(answer);
+		}
+		return {
+			fields: wanted,
+			rows: list.map((each) => each.message ?? {}),
+			indices: list.map((each) => String(each.index ?? "")),
+			total: result.search_types.messages.total_results ?? list.length,
+			took: Date.now() - started,
+			api: "views",
+		};
+	}
+
+	/** Names of inputs and nodes, for where a message was received; empty when not allowed. */
+	async function sources() {
+		const [inputs, nodes] = await Promise.all([
+			request("/system/inputs").catch(() => null),
+			request("/system/cluster/nodes").catch(() => null),
+		]);
+		return {
+			inputs: Object.fromEntries(
+				(inputs?.ok ? (inputs.json?.inputs ?? []) : []).map((each) => [each.id, String(each.title ?? "")]),
+			),
+			nodes: Object.fromEntries(
+				(nodes?.ok ? (nodes.json?.nodes ?? []) : []).map((each) => [
+					each.node_id,
+					String(each.hostname ?? each.short_node_id ?? ""),
+				]),
+			),
 		};
 	}
 
@@ -282,7 +360,7 @@ export function createGraylog(kalem) {
 		return bucketize(points, from, to, step, splitBy, limit, approximate);
 	}
 
-	return { info, search, topValues, fieldNames, histogram };
+	return { info, search, messages, sources, topValues, fieldNames, histogram };
 }
 
 const internal = (name) => (name.startsWith("gl2_") || name.startsWith("_") ? 1 : 0);
@@ -440,7 +518,8 @@ export async function activate(kalem) {
 	const graylog = createGraylog(kalem);
 
 	await kalem.ui.handle("info", () => graylog.info());
-	await kalem.ui.handle("search", (input) => graylog.search(input ?? {}));
+	await kalem.ui.handle("search", (input) => graylog.messages(input ?? {}));
+	await kalem.ui.handle("sources", () => graylog.sources());
 	await kalem.ui.handle("topValues", (input) => graylog.topValues(input ?? {}));
 	await kalem.ui.handle("fields", (input) => graylog.fieldNames(input ?? {}));
 	await kalem.ui.handle("histogram", (input) => graylog.histogram(input ?? {}));

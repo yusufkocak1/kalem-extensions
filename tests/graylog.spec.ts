@@ -36,6 +36,11 @@ const MESSAGES = [
 		level: 3,
 		message: "NullPointerException at OrderService.java:42",
 		http_status: 500,
+		trace_id: "",
+		_id: "e1e581db-f93a-11f1-9acb-005056ab4a7a",
+		streams: ["s-api"],
+		gl2_source_input: "in-1",
+		gl2_source_node: "19b5275a-1111-2222-3333-444455556666",
 	},
 	{
 		timestamp: "2026-11-25T10:00:01.000Z",
@@ -127,6 +132,24 @@ async function fakeGraylog(legacy = false) {
 			}
 			if (!legacy && path === "/api/views/search/sync") {
 				const spec = (JSON.parse(raw) as PivotRequest).queries[0].search_types[0];
+				if ((spec as { type?: string }).type === "messages") {
+					return send(200, {
+						execution: { done: true },
+						results: {
+							q: {
+								state: "COMPLETED",
+								search_types: {
+									messages: {
+										id: "messages",
+										type: "messages",
+										total_results: 42,
+										messages: MESSAGES.map((message) => ({ message, index: "graylog_127" })),
+									},
+								},
+							},
+						},
+					});
+				}
 				const split = spec.column_groups[0]?.fields[0];
 				const minute = 60_000;
 				const now = Math.floor(Date.now() / minute) * minute;
@@ -176,6 +199,14 @@ async function fakeGraylog(legacy = false) {
 							},
 						},
 					},
+				});
+			}
+			if (path === "/api/system/inputs") {
+				return send(200, { inputs: [{ id: "in-1", title: "Applog UDP" }] });
+			}
+			if (path === "/api/system/cluster/nodes") {
+				return send(200, {
+					nodes: [{ node_id: "19b5275a-1111-2222-3333-444455556666", hostname: "graylog-1" }],
 				});
 			}
 			if (!legacy && path === "/api/search/aggregate") {
@@ -255,26 +286,56 @@ test("the Graylog extension's pane searches Graylog with the token, docked as Ka
 	await pane.locator("#stream").selectOption({ label: "API" });
 	await expect(pane.locator("#stream option")).toHaveText(["All streams", "API", "Default Stream"]);
 	await pane.locator("#go").click();
-	await expect(pane.locator("#status")).toHaveText(/^2 of 2 messages/);
+	await expect(pane.locator("#status")).toHaveText(/^2 of 42 messages/);
 	await expect(pane.locator("tbody tr.row")).toHaveCount(2);
-	await expect(pane.locator("tbody tr.row").first()).toContainText(
+	// The chosen fields are columns; the message is read under its row, as in Graylog.
+	await expect(pane.locator("thead th")).toHaveText(["timestamp", "source", "level"]);
+	await expect(pane.locator("tbody.graylog-message").first().locator(".graylog-preview")).toHaveText(
 		"NullPointerException at OrderService.java:42",
 	);
 	await expect(pane.locator("tbody tr.row").first().locator(".level-error")).toHaveText("error");
 
-	const search = graylog.requests.find((request) => request.path === "/api/search/messages");
-	expect(search?.body).toEqual({
-		query: "level:3",
+	const search = graylog.requests.find(
+		(request) =>
+			request.path === "/api/views/search/sync" &&
+			JSON.stringify(request.body).includes('"type":"messages"'),
+	);
+	expect((search?.body as { queries: unknown[] }).queries[0]).toEqual({
+		id: "q",
 		timerange: { type: "relative", range: 3600 },
-		fields: ["timestamp", "source", "level", "message"],
-		size: 100,
-		streams: ["s-api"],
-		sort: "timestamp",
-		sort_order: "Descending",
+		query: { type: "elasticsearch", query_string: "level:3" },
+		filter: { type: "or", filters: [{ type: "stream", id: "s-api" }] },
+		search_types: [
+			{
+				id: "messages",
+				type: "messages",
+				limit: 100,
+				offset: 0,
+				sort: [{ field: "timestamp", order: "DESC" }],
+				decorators: [],
+			},
+		],
 	});
 
+	// Opened: where the message came from, then every field that has a value.
+	await pane.locator("tbody tr.preview").first().click();
+	const detail = pane.locator("tr.detail");
+	await expect(detail.locator(".graylog-message-id")).toHaveText(
+		"e1e581db-f93a-11f1-9acb-005056ab4a7a",
+	);
+	await expect(detail.locator(".graylog-meta")).toContainText(
+		"Received byApplog UDP on 19b5275a / graylog-1",
+	);
+	await expect(detail.locator(".graylog-meta")).toContainText("Stored in indexgraylog_127");
+	await expect(detail.locator(".graylog-meta")).toContainText("Routed into streamsAPI");
+	await expect(detail.locator(".graylog-kv dt")).toHaveText([
+		"http_status",
+		"level",
+		"message",
+		"source",
+	]);
 	await pane.locator("tbody tr.row").first().click();
-	await expect(pane.locator("tr.detail")).toContainText("api-1");
+	await expect(detail).toHaveCount(0);
 
 	await dock.getByRole("button", { name: "Close" }).click();
 	await expect(dock).toBeHidden();
@@ -306,8 +367,13 @@ test("the Graylog pane shows any of Graylog's fields, a trend over time, top val
 	await expect(trend.locator('.graylog-bar[data-total="5"]')).toHaveCount(1);
 	const pivot = () =>
 		(
-			graylog.requests.filter((each) => each.path === "/api/views/search/sync").at(-1)
-				?.body as PivotRequest
+			graylog.requests
+				.filter(
+					(each) =>
+						each.path === "/api/views/search/sync" &&
+						JSON.stringify(each.body).includes('"type":"pivot"'),
+				)
+				.at(-1)?.body as PivotRequest
 		).queries[0];
 	expect(pivot().query.query_string).toBe("level:3");
 	expect(pivot().search_types[0].row_groups[0].interval.timeunit).toBe("1m");
@@ -327,21 +393,8 @@ test("the Graylog pane shows any of Graylog's fields, a trend over time, top val
 	await expect(fields.locator(".graylog-field-item:not(:has(input:checked))")).toHaveCount(1);
 	await fields.getByLabel("http_status").check();
 	await fields.getByRole("button", { name: "Show" }).click();
-	await expect(pane.locator("thead th")).toHaveText([
-		"timestamp",
-		"source",
-		"level",
-		"message",
-		"http_status",
-	]);
-	const lastSearch = graylog.requests.filter((each) => each.path === "/api/search/messages").at(-1);
-	expect((lastSearch?.body as { fields: string[] }).fields).toEqual([
-		"timestamp",
-		"source",
-		"level",
-		"message",
-		"http_status",
-	]);
+	await expect(pane.locator("thead th")).toHaveText(["timestamp", "source", "level", "http_status"]);
+	await expect(pane.locator("tbody tr.row").first().locator("td").last()).toHaveText("500");
 
 	// A field's menu: its top values, and one of them added to the query.
 	await pane.locator("thead").getByRole("button", { name: "source", exact: true }).click();
