@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"name": "Kalem Eklentileri",
-	"updated": "2026-12-09T11:56:00.556Z",
+	"updated": "2026-12-16T08:44:43.151Z",
 	"extensions": [
 		{
 			"id": "kalem.database",
@@ -240,6 +240,24 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkdyYXlsb2c8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmNmI0YSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Q5MzYzZSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTE2IDIyaDMyIi8+PHBhdGggZD0iTTE2IDMyaDIyIi8+PHBhdGggZD0iTTE2IDQyaDI4Ii8+PC9nPjxjaXJjbGUgY3g9IjQ2IiBjeT0iMzIiIHI9IjMuNSIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
 			"sha256": "152f9630fb77ceafd71921e548f36c642a0a20f6e35818a09642c90863529170",
 			"size": 24421
+		},
+		{
+			"id": "kalem.graylog",
+			"name": "Graylog",
+			"version": "1.1.2",
+			"description": "Searches Graylog (5, 6 and 7) with an access token: a panel to search and read logs with any of Graylog's fields as columns, a trend chart of messages over time (split by level, source or any field; drag to zoom), saved searches one click away, and tools that let the assistant search, count and follow trends.",
+			"publisher": "Kalem",
+			"engine": ">=3.34.0",
+			"permissions": {
+				"httpFromSettings": [
+					"url"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.graylog-1.1.2.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkdyYXlsb2c8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmNmI0YSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Q5MzYzZSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTE2IDIyaDMyIi8+PHBhdGggZD0iTTE2IDMyaDIyIi8+PHBhdGggZD0iTTE2IDQyaDI4Ii8+PC9nPjxjaXJjbGUgY3g9IjQ2IiBjeT0iMzIiIHI9IjMuNSIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
+			"sha256": "d785b23229d2260561b14bc16b9e80b05732223b5a9d83e8eba7f9f190d0f6c9",
+			"size": 25025
 		},
 		{
 			"id": "kalem.helm",
