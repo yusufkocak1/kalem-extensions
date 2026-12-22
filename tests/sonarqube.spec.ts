@@ -6,6 +6,7 @@ import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { PROJECT, SONAR_TOKEN, fakeSonar } from "./fake-sonar.js";
 import { launch, tempDir } from "./launch.js";
+import { expectReadable } from "./readable.js";
 import { cleanup, test } from "./test.js";
 
 const ORDER_SERVICE = [
@@ -76,6 +77,7 @@ test("the SonarQube extension finds the project in pom.xml, shows the gate in th
 	await expect(pane.locator(".sq-conditions li").first()).toContainText("is 61.5, must be ≥ 80");
 	await expect(pane.locator('.sq-card[data-metric="Bugs"]').first()).toContainText("1");
 	await expect(pane.locator('.sq-card[data-metric="Bugs"] .sq-rating').first()).toHaveText("E");
+	await expectReadable(app, pane, ".sq-rating");
 	await expect(pane.locator('.sq-card[data-metric="Coverage"]').first()).toContainText("72.4%");
 	await expect(pane.locator('.sq-card[data-metric="Code smells"]').first()).toContainText("46 min of work");
 	const status = page.locator('.ext-status-item[data-extension="kalem.sonarqube"]');

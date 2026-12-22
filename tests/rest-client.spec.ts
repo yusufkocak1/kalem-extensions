@@ -3,6 +3,7 @@ import { fakeApi } from "./api-fakes.js";
 import { installSample } from "./install.js";
 import { launch } from "./launch.js";
 import { expectFitsSidePanel } from "./narrow.js";
+import { expectReadable } from "./readable.js";
 import { cleanup, test } from "./test.js";
 
 test("the REST client sends requests with an environment's variables and auth, shows the response, and keeps them", async () => {
@@ -31,6 +32,7 @@ test("the REST client sends requests with an environment's variables and auth, s
 	await rest.getByRole("button", { name: "Send" }).click();
 
 	await expect(rest.locator(".rest-status")).toHaveText("200 OK");
+	await expectReadable(app, rest, ".rest-method");
 	await expect(rest.locator(".rest-response")).toContainText('"name": "Ayşe Yılmaz"');
 	await expect(rest.locator(".rest-response .tok-key").first()).toHaveText('"page"');
 	await expect(rest.locator(".rest-response .tok-literal").first()).toHaveText("true");

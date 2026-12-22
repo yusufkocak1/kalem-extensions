@@ -126,23 +126,43 @@
 }
 
 .rest-method[data-method="GET"] {
-	color: #1f9d55;
+	color: #166e3c;
 }
 
 .rest-method[data-method="POST"] {
-	color: #d9822b;
+	color: #8a5219;
 }
 
 .rest-method[data-method="PUT"] {
-	color: #2f6fd0;
+	color: #285fb3;
 }
 
 .rest-method[data-method="PATCH"] {
-	color: #8a5cf5;
+	color: #6b31f2;
 }
 
 .rest-method[data-method="DELETE"] {
-	color: #d64545;
+	color: #b62828;
+}
+
+[data-theme="dark"] .rest-method[data-method="GET"] {
+	color: #26bf67;
+}
+
+[data-theme="dark"] .rest-method[data-method="POST"] {
+	color: #df964e;
+}
+
+[data-theme="dark"] .rest-method[data-method="PUT"] {
+	color: #82a9e3;
+}
+
+[data-theme="dark"] .rest-method[data-method="PATCH"] {
+	color: #b396f9;
+}
+
+[data-theme="dark"] .rest-method[data-method="DELETE"] {
+	color: #e68c8c;
 }
 
 .rest-send {

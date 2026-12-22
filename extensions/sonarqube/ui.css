@@ -189,6 +189,10 @@
 	background: var(--sq-e);
 }
 
+.sq-rating:is([data-rating="B"], [data-rating="C"], [data-rating="D"]) {
+	color: #1f1f1f;
+}
+
 /* --- Issues ------------------------------------------------------------------------------ */
 
 .sq-issues {

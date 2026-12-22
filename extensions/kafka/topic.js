@@ -329,7 +329,7 @@ export function startTopic(kalem, t, app) {
 		return [
 			el("div", { class: "x-table-wrap" }, [
 				el("table", { class: "x-table" }, [
-					el("thead", {}, [el("tr", {}, [t("Partition"), t("Leader"), t("Replicas"), t("In sync"), t("First offset"), t("End offset"), t("Messages")].map((name) => el("th", { text: name })))]),
+					el("thead", {}, [el("tr", {}, [t("Partition"), t("Leader"), t("Replicas"), t("In sync"), t("First offset"), t("End offset"), t("Messages")].map((name, index) => el("th", { class: [0, 4, 5, 6].includes(index) ? "num" : "", text: name })))]),
 					el(
 						"tbody",
 						{},
@@ -432,7 +432,7 @@ export function startTopic(kalem, t, app) {
 		return [
 			el("div", { class: "x-table-wrap" }, [
 				el("table", { class: "x-table kf-consumers" }, [
-					el("thead", {}, [el("tr", {}, [t("Consumer group"), t("State"), t("Members"), t("Partitions"), t("Lag")].map((name) => el("th", { text: name })))]),
+					el("thead", {}, [el("tr", {}, [t("Consumer group"), t("State"), t("Members"), t("Partitions"), t("Lag")].map((name, index) => el("th", { class: [2, 3, 4].includes(index) ? "num" : "", text: name })))]),
 					el(
 						"tbody",
 						{},

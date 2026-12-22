@@ -211,7 +211,7 @@ export function startConnect(kalem, t, app) {
 			]),
 			detail.status.connector?.trace ? el("pre", { class: "x-pre kf-trace", text: detail.status.connector.trace }) : null,
 			el("table", { class: "x-table kf-tasks" }, [
-				el("thead", {}, [el("tr", {}, [t("Task"), t("State"), t("Worker"), ""].map((name) => el("th", { text: name })))]),
+				el("thead", {}, [el("tr", {}, [t("Task"), t("State"), t("Worker"), ""].map((name, index) => el("th", { class: [0].includes(index) ? "num" : "", text: name })))]),
 				el(
 					"tbody",
 					{},
