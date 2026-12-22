@@ -500,3 +500,48 @@ test("the SOAP client keeps a SoapUI project over 5 MB, a WSDL and what is chang
 	await expect(reopened.locator(".soap-test-tree [data-suite]")).toHaveCount(9);
 	expect(later).toEqual([]);
 });
+
+test("the SOAP client fits a side dock: nothing runs past its edge", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const { app, page } = await launch();
+	cleanup.push(() => app.close());
+	await page.setViewportSize({ width: 1500, height: 1000 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	await client.getByLabel("WSDL address").fill(soap.wsdl);
+	await client.getByRole("button", { name: "Load", exact: true }).click();
+	await client.getByRole("button", { name: "Send", exact: true }).click();
+	await expect(client.locator(".soap-status")).toBeVisible();
+	await client.getByRole("button", { name: "Add to test case" }).click();
+	await client.locator(".soap-add-dialog").getByRole("button", { name: "Add", exact: true }).click();
+	const frame = page.locator('iframe.ext-pane-frame[title="SOAP"]');
+	for (const width of [320, 420, 560]) {
+		await frame.evaluate((element, px) => {
+			(element as HTMLElement).style.cssText = `position:fixed;left:0;top:40px;width:${px}px;height:860px;z-index:99999`;
+		}, width);
+		const fits = () =>
+			expect
+				.poll(() =>
+					client.locator("body").evaluate((body) =>
+						[...body.querySelectorAll("*")]
+							.filter((each) => {
+								const box = each.getBoundingClientRect();
+								return box.width > 0 && box.right > innerWidth + 1 && !each.closest(".k-code, .soap-editor, .k-tabs");
+							})
+							.map((each) => String(each.className)),
+					),
+				)
+				.toEqual([]);
+		await client.locator('[data-view="services"]').click();
+		await fits();
+		await expect(client.getByRole("button", { name: "Tree", exact: true })).toBeInViewport({ ratio: 1 });
+		await client.locator('[data-view="tests"]').click();
+		await client.locator(".soap-test-tree [data-case]").click();
+		await fits();
+		await client.locator(".soap-test-tree [data-step]").click();
+		await fits();
+		await client.locator('[data-view="history"]').click();
+		await client.locator(".soap-history-item").first().click();
+		await fits();
+	}
+});
