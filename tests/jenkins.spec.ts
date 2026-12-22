@@ -150,6 +150,12 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 
 	await pane.getByRole("button", { name: "History" }).click();
 	await expect(runs).toHaveCount(5);
+	await pane.locator(".jk-runs-head").getByRole("button", { name: "Delete", exact: true }).click();
+	const question = pane.getByRole("dialog", { name: "Clear the history?" });
+	await expect(question).toContainText("The 5 runs listed here are forgotten");
+	await expect(runs).toHaveCount(5);
+	await question.getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(runs).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
 

@@ -246,7 +246,22 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 
 	await client.getByRole("button", { name: "Services" }).click();
 	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");
-	await expect(client.locator('.soap-ops [data-operation="Add – Request 1"]')).toBeVisible();
+	const imported = client.locator('.soap-ops [data-operation="Add – Request 1"]');
+	await expect(imported).toBeVisible();
+
+	// Deleting asks in the button's place first.
+	await imported.hover();
+	await imported.getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(imported).toBeVisible();
+	await imported.getByRole("button", { name: "Delete?" }).click();
+	await expect(imported).toHaveCount(0);
+	await client.getByRole("button", { name: "Tests" }).click();
+	const suite = tree.locator('[data-suite="Calculator TestSuite"]');
+	await suite.click();
+	await client.locator(".soap-toolbar").getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(suite).toBeVisible();
+	await client.getByRole("button", { name: "Delete the suite?" }).click();
+	await expect(suite).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
 

@@ -1,4 +1,5 @@
 const TR = {
+	"Delete?": "Silinsin mi?",
 	Collection: "Koleksiyon",
 	History: "Geçmiş",
 	"New request": "Yeni istek",

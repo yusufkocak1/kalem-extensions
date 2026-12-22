@@ -15,6 +15,9 @@ export function startPane(kalem, t, app) {
 		if (message.type === "state") {
 			state = message;
 			render();
+		} else if (message.type === "changed" && views.get(message.id)?.expanded) {
+			const connection = state.connections.find((each) => each.id === message.id);
+			if (connection) void load(connection);
 		}
 	});
 

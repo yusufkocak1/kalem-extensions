@@ -64,6 +64,8 @@ export async function activate(kalem) {
 		return found;
 	}
 
+	const changed = (connection) => kalem.ui.post({ type: "changed", id: connection.id });
+
 	function writable(connection) {
 		if (connection.readOnly) throw new Error(t("{0} is read-only.", connection.name));
 	}
@@ -93,6 +95,7 @@ export async function activate(kalem) {
 	ui("readOnly", async ({ id }) => store.get(id).readOnly);
 	ui("browse", async ({ id, queue, vhost, count }) => {
 		const connection = store.get(id);
+		await queues(connection);
 		const found = await queueOf(connection, queue, vhost);
 		const api = client(connection);
 		return { messages: await api.browse(found, Math.min(500, Number(count) || 50)), note: api.browseNote, canRemoveOne: api.canRemoveOne, queue: found };
@@ -101,23 +104,33 @@ export async function activate(kalem) {
 		const connection = store.get(id);
 		writable(connection);
 		await client(connection).send(await queueOf(connection, queue, vhost), { body: String(body ?? ""), headers: headers ?? {} });
+		await changed(connection);
 	});
 	ui("purge", async ({ id, queue, vhost }) => {
 		const connection = store.get(id);
 		writable(connection);
 		await client(connection).purge(await queueOf(connection, queue, vhost));
+		await changed(connection);
 	});
 	ui("removeMessage", async ({ id, queue, vhost, message }) => {
 		const connection = store.get(id);
 		writable(connection);
 		await client(connection).remove(await queueOf(connection, queue, vhost), message);
+		await changed(connection);
 	});
 	ui("move", async ({ id, queue, vhost, target, ids }) => {
 		const connection = store.get(id);
 		writable(connection);
+		await queues(connection);
 		const found = await queueOf(connection, queue, vhost);
-		await queueOf(connection, target, vhost);
-		return client(connection).move(found, target, ids ?? null, found.depth);
+		const to = await queueOf(connection, target, vhost);
+		if (to === found) throw new Error(t("Name another queue: the messages are already in {0}.", queue));
+		if (to.vhost !== found.vhost) throw new Error(t("There is no queue {0} in {1}.", target, connection.name));
+		try {
+			return await client(connection).move(found, target, ids ?? null, found.depth);
+		} finally {
+			await changed(connection);
+		}
 	});
 	ui("openQueue", async ({ id, queue, vhost }) => {
 		const connection = store.get(id);

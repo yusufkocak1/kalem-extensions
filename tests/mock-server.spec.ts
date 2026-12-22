@@ -219,5 +219,9 @@ test("the Mock Server imports routes from an OpenAPI document with their example
 	expect((await health.json()).status).toBe("UP");
 	await expect(items).toHaveCount(4);
 	await expect(mocks.locator(".mk-url")).toHaveText(base);
+	await mocks.getByRole("button", { name: "Delete the route", exact: true }).click();
+	await expect(items).toHaveCount(4);
+	await mocks.getByRole("button", { name: "Delete the route?" }).click();
+	await expect(items).toHaveCount(3);
 	expect(errors).toEqual([]);
 });

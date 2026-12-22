@@ -1,3 +1,4 @@
+import { askFirst } from "./confirm.js";
 import { el, formatSize, icon, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
 import { isBrowserHeader, parseImport } from "./import.js";
@@ -201,20 +202,22 @@ function drawSide() {
 								methodBadge(item.method),
 								el("span", { class: "k-name", text: item.name || item.url }),
 								el("span", { class: "k-actions" }, [
-									el(
-										"button",
-										{
-											class: "k-button ghost icon small",
-											title: t("Delete"),
-											"aria-label": t("Delete"),
-											onclick: async (event) => {
-												event.stopPropagation();
-												data = await kalem.call("delete", item.id);
-												if (request.id === item.id) request = newRequest();
-												draw();
+									askFirst(
+										el(
+											"button",
+											{
+												class: "k-button ghost icon small",
+												title: t("Delete"),
+												"aria-label": t("Delete"),
 											},
+											[icon("trash")],
+										),
+										t("Delete?"),
+										async () => {
+											data = await kalem.call("delete", item.id);
+											if (request.id === item.id) request = newRequest();
+											draw();
 										},
-										[icon("trash")],
 									),
 								]),
 							],
@@ -791,17 +794,17 @@ function openEnvironments() {
 									{ "data-row": "env", "data-col": "name" },
 								),
 							),
-							el(
-								"button",
-								{
-									class: "k-button ghost small rest-env-delete",
-									onclick: () => {
-										environments = environments.filter((each) => each !== current);
-										chosen = environments[0]?.id ?? null;
-										draw();
-									},
+							askFirst(
+								el("button", { class: "k-button ghost small rest-env-delete" }, [
+									icon("trash"),
+									document.createTextNode(t("Delete")),
+								]),
+								t("Delete?"),
+								() => {
+									environments = environments.filter((each) => each !== current);
+									chosen = environments[0]?.id ?? null;
+									draw();
 								},
-								[icon("trash"), document.createTextNode(t("Delete"))],
 							),
 						]),
 						el("p", { class: "k-section-title", text: t("Variables") }),

@@ -26,6 +26,7 @@ export function startBrowser(kalem, t, app) {
 	let details = null;
 	let readOnly = false;
 	let dragging = false;
+	let latest = 0;
 
 	const call = (name, input = {}) => kalem.call(name, { id: target.id, root: target.root, ...input });
 
@@ -52,6 +53,7 @@ export function startBrowser(kalem, t, app) {
 	}
 
 	async function go(to, more = false) {
+		const mine = ++latest;
 		loading = true;
 		error = "";
 		if (!more) {
@@ -63,10 +65,12 @@ export function startBrowser(kalem, t, app) {
 		render();
 		try {
 			const result = await call("ls", { path: to, token: more ? next : "" });
+			if (mine !== latest) return;
 			entries = more ? [...entries, ...result.entries] : result.entries;
 			if (result.path !== undefined && !more) path = result.path;
 			next = result.next ?? "";
 		} catch (failure) {
+			if (mine !== latest) return;
 			error = failure.message;
 			if (!more) entries = [];
 		}
@@ -134,6 +138,7 @@ export function startBrowser(kalem, t, app) {
 		dragging = false;
 		const files = [...(event.dataTransfer?.files ?? [])];
 		if (files.length === 0 || readOnly) return render();
+		const folder = path;
 		for (const file of files) {
 			if (file.size > MAX_DROP) {
 				error = t("{0} is larger than {1}: use Upload files… for it.", file.name, bytes(MAX_DROP));
@@ -147,7 +152,7 @@ export function startBrowser(kalem, t, app) {
 				reader.onerror = () => reject(reader.error);
 				reader.readAsDataURL(file);
 			});
-			await act(() => call("uploadData", { path, name: file.name, data, contentType: file.type }), t("Uploaded {0}", file.name));
+			await act(() => call("uploadData", { path: folder, name: file.name, data, contentType: file.type }), t("Uploaded {0}", file.name));
 		}
 		await refresh();
 	}

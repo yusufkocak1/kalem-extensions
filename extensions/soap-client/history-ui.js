@@ -1,3 +1,4 @@
+import { askFirst } from "./confirm.js";
 import { el, formatSize, icon, keepScroll, renderBody } from "./highlight.js";
 
 const statusKind = (entry) =>
@@ -19,22 +20,25 @@ export function createHistory({ kalem, t, onRestore, compare }) {
 		drawSide();
 	});
 
-	const clearButton = el(
-		"button",
-		{
-			class: "k-button ghost icon small",
-			title: t("Clear the history"),
-			"aria-label": t("Clear the history"),
-			onclick: async () => {
-				await kalem.call("forgetHistory", "");
-				entries = [];
-				selected = null;
-				entry = null;
-				drawSide();
-				drawMain();
+	const clearButton = askFirst(
+		el(
+			"button",
+			{
+				class: "k-button ghost icon small",
+				title: t("Clear the history"),
+				"aria-label": t("Clear the history"),
 			},
+			[icon("trash")],
+		),
+		t("Clear the history?"),
+		async () => {
+			await kalem.call("forgetHistory", "");
+			entries = [];
+			selected = null;
+			entry = null;
+			drawSide();
+			drawMain();
 		},
-		[icon("trash")],
 	);
 	const list = el("div", { class: "k-scroll k-grow soap-history-list" });
 	side.append(

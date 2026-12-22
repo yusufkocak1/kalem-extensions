@@ -1,7 +1,7 @@
 {
   "id": "kalem.mq",
   "name": "Message Queues",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A client for message brokers through their web APIs, nothing to install on the broker: RabbitMQ (management plugin), ActiveMQ Classic and ActiveMQ Artemis (the web console's Jolokia) and IBM MQ (the mqweb REST API). See every queue with the messages waiting and its consumers; look at the messages with their headers, formatted when they are JSON, filtered by text; send a message with headers; delete one, move one or all to another queue (to replay a dead-letter queue) and purge a queue. Read-only connections for production. The assistant can list queues and look at messages; sending one is asked first.",
   "publisher": "Kalem",
   "icon": "icon.svg",

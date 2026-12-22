@@ -59,8 +59,14 @@ test("the REST client sends requests with an environment's variables and auth, s
 	await rest.getByRole("button", { name: "History" }).click();
 	await expect(rest.locator(".rest-history")).toHaveCount(2);
 	await rest.getByRole("button", { name: "Collection" }).click();
-	await rest.locator('.rest-list [data-request="Kullanıcılar"]').click();
+	const saved = rest.locator('.rest-list [data-request="Kullanıcılar"]');
+	await saved.click();
 	await expect(rest.getByLabel("URL")).toHaveValue("{{baseUrl}}/users?page=2");
+	await saved.hover();
+	await saved.getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(saved).toBeVisible();
+	await saved.getByRole("button", { name: "Delete?" }).click();
+	await expect(saved).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
 

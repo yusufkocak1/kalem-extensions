@@ -1,4 +1,5 @@
 import { normalizeAuth } from "./auth.js";
+import { askFirst } from "./confirm.js";
 import { el, formatSize, highlightGroovy, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
 import { xmlTree } from "./xml-tree.js";
 import { scriptProblems } from "./script-step.js";
@@ -558,7 +559,7 @@ export function createTests({
 	};
 
 	function drawSuite(suite) {
-		const remove = iconButton("trash", t("Delete"), () => {
+		const remove = askFirst(iconButton("trash", t("Delete")), t("Delete the suite?"), () => {
 			suites = suites.filter((each) => each !== suite);
 			saveOrder();
 			select(null);
@@ -642,7 +643,7 @@ export function createTests({
 			save();
 			drawSide();
 		});
-		const remove = iconButton("trash", t("Delete"), () => {
+		const remove = askFirst(iconButton("trash", t("Delete")), t("Delete the test case?"), () => {
 			suite.cases = suite.cases.filter((each) => each !== testCase);
 			save();
 			select({ suiteId: suite.id });
@@ -705,8 +706,7 @@ export function createTests({
 							on,
 							up,
 							down,
-							iconButton("trash", t("Delete"), (event) => {
-								event.stopPropagation();
+							askFirst(iconButton("trash", t("Delete")), t("Delete?"), () => {
 								testCase.steps.splice(index, 1);
 								save();
 								draw();
@@ -798,7 +798,7 @@ export function createTests({
 			nameInput(step, t("Step name")),
 			el("span", { class: "k-spacer" }),
 			...extra,
-			iconButton("trash", t("Delete"), () => {
+			askFirst(iconButton("trash", t("Delete")), t("Delete the step?"), () => {
 				testCase.steps = testCase.steps.filter((each) => each !== step);
 				save();
 				select({ suiteId: suite.id, caseId: testCase.id });

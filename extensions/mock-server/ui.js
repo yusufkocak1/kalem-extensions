@@ -1,3 +1,4 @@
+import { askFirst } from "./confirm.js";
 import { copyText, el, icon } from "./dom.js";
 import { prettyJson, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
@@ -374,7 +375,7 @@ function routeEditor(current, chosen) {
 			iconButton("downArrow", t("Move down"), () => void call("moveRoute", { server: current.id, route: chosen.id, by: 1 }), { disabled: index >= current.routes.length - 1 }),
 			iconButton("duplicate", t("Duplicate"), () => addRoute(current, { ...structuredClone(draft), name: draft.name ? `${draft.name} (2)` : "" })),
 			iconButton("copy", t("Copy the URL"), () => copyText(url) && flash(t("Copied"))),
-			iconButton("trash", t("Delete the route"), async () => {
+			askFirst(iconButton("trash", t("Delete the route")), t("Delete the route?"), async () => {
 				await quiet(call("deleteRoute", { server: current.id, route: chosen.id }));
 			}),
 		]),
@@ -746,10 +747,10 @@ function serverView(current) {
 					render();
 				}, "primary small", "check"),
 				el("span", { class: "k-spacer" }),
-				button(t("Delete the server"), async () => {
+				askFirst(button(t("Delete the server"), null, "small ghost mk-danger", "trash"), t("Delete the server and its routes?"), async () => {
 					await quiet(call("deleteServer", current.id));
 					view = "routes";
-				}, "small ghost mk-danger", "trash"),
+				}),
 			]),
 		]),
 	]);

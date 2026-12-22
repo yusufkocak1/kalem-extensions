@@ -44,6 +44,7 @@ public class RedisBridge {
         final InputStream in;
         final OutputStream out;
         final ExecutorService worker = Executors.newSingleThreadExecutor(daemon("redis"));
+        volatile int db;
 
         Session(Socket socket) throws IOException {
             this.socket = socket;
@@ -135,6 +136,11 @@ public class RedisBridge {
                 Session session = SESSIONS.get(cid);
                 if (session == null) throw new IllegalStateException("Not connected.");
                 List<Object> commands = command.get("commands") instanceof List<?> list ? new ArrayList<>(list) : List.of();
+                if (command.get("db") != null) {
+                    int db = (int) Json.number(command.get("db"));
+                    if (session.db != db) call(session, List.of("SELECT", String.valueOf(db)));
+                    session.db = db;
+                }
                 return pipeline(session, commands);
             }
             case "close": {
@@ -175,6 +181,7 @@ public class RedisBridge {
             }
             int db = (int) Json.number(command.get("db"));
             if (db > 0) call(session, List.of("SELECT", String.valueOf(db)));
+            session.db = db;
             call(session, List.of("CLIENT", "SETNAME", "kalem"));
         } catch (Exception error) {
             session.close();

@@ -395,3 +395,12 @@
 .rest-dialog.rest-import {
 	height: min(560px, calc(100vh - 40px));
 }
+
+.k-button.ask-first {
+	width: auto;
+	padding: 0 8px;
+	background: var(--k-error-bg);
+	color: var(--k-error);
+	font-size: 12px;
+	white-space: nowrap;
+}

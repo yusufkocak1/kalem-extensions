@@ -39,6 +39,8 @@ const xml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").
 export async function fakeS3({ accessKey = "AKIDEXAMPLE", secretKey = "secret/key", region = "eu-central-1" } = {}) {
 	const buckets = new Map<string, Map<string, S3Object>>();
 	const requests: { method: string; url: string }[] = [];
+	/** Folders whose listing waits until it is let go. */
+	const held = new Map<string, Promise<void>>();
 	const put = (bucket: string, key: string, body: string, type = "text/plain") => {
 		if (!buckets.has(bucket)) buckets.set(bucket, new Map());
 		buckets.get(bucket)?.set(key, { body: Buffer.from(body), type, modified: new Date("2026-11-20T10:00:00Z"), meta: {} });
@@ -102,6 +104,7 @@ export async function fakeS3({ accessKey = "AKIDEXAMPLE", secretKey = "secret/ke
 		if (!bucket) return fail(response, 404, "NoSuchBucket", "The specified bucket does not exist");
 		if (request.method === "GET" && key === "") {
 			const prefix = url.searchParams.get("prefix") ?? "";
+			await held.get(prefix);
 			const delimiter = url.searchParams.get("delimiter") ?? "";
 			const folders = new Set<string>();
 			const objects: [string, S3Object][] = [];
@@ -161,6 +164,11 @@ export async function fakeS3({ accessKey = "AKIDEXAMPLE", secretKey = "secret/ke
 		secretKey,
 		region,
 		requests,
+		hold: (prefix: string) => {
+			let release = () => {};
+			held.set(prefix, new Promise((resolve) => (release = resolve)));
+			return release;
+		},
 		object: (bucket: string, key: string) => buckets.get(bucket)?.get(key),
 		close: () => new Promise<void>((resolve) => server.close(() => resolve())),
 	};

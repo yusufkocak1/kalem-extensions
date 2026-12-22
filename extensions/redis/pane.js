@@ -27,7 +27,7 @@ export function startPane(kalem, t, app) {
 	const asking = new Map();
 
 	const view = (id) => {
-		if (!views.has(id)) views.set(id, { pattern: "", type: "", keys: [], cursor: "0", total: null, loading: false, error: "", databases: null, folders: new Set(), creating: false });
+		if (!views.has(id)) views.set(id, { pattern: "", type: "", keys: [], cursor: "0", total: null, loading: false, error: "", databases: null, folders: new Set(), creating: false, db: undefined, latest: 0 });
 		return views.get(id);
 	};
 
@@ -36,6 +36,7 @@ export function startPane(kalem, t, app) {
 		state = message;
 		for (const id of [...open]) if (!state.sessions[id]) open.delete(id);
 		render();
+		for (const id of open) if (view(id).db !== undefined && view(id).db !== state.sessions[id].db) void load(id, true);
 	});
 
 	async function call(name, input) {
@@ -80,21 +81,25 @@ export function startPane(kalem, t, app) {
 
 	async function load(id, fresh) {
 		const v = view(id);
+		const mine = ++v.latest;
 		v.loading = true;
 		v.error = "";
 		if (fresh) {
+			v.db = state.sessions[id]?.db ?? v.db;
 			v.keys = [];
 			v.cursor = "0";
 		}
 		render();
 		try {
 			const pattern = v.pattern.trim() === "" ? "*" : /[*?[]/.test(v.pattern) ? v.pattern.trim() : `*${v.pattern.trim()}*`;
-			const result = await kalem.call("scan", { id, pattern, cursor: v.cursor, type: v.type });
+			const result = await kalem.call("scan", { id, db: v.db, pattern, cursor: v.cursor, type: v.type });
+			if (mine !== v.latest) return;
 			const seen = new Set(v.keys.map((each) => each.key));
 			v.keys = [...v.keys, ...result.keys.filter((each) => !seen.has(each.key))].sort((a, b) => a.key.localeCompare(b.key));
 			v.cursor = result.cursor;
 			v.total = result.total;
 		} catch (error) {
+			if (mine !== v.latest) return;
 			v.error = error.message;
 		}
 		v.loading = false;
@@ -189,9 +194,9 @@ export function startPane(kalem, t, app) {
 						"data-key": each.key,
 						title: each.key,
 						style: `--depth:${depth}`,
-						onclick: () => kalem.call("openKey", { id: connection.id, key: each.key }),
+						onclick: () => kalem.call("openKey", { id: connection.id, db: v.db, key: each.key }),
 						onkeydown: (event) => {
-							if (event.key === "Enter") kalem.call("openKey", { id: connection.id, key: each.key });
+							if (event.key === "Enter") kalem.call("openKey", { id: connection.id, db: v.db, key: each.key });
 						},
 					},
 					[el("span", { class: "x-twisty" }), typeBadge(each.type), el("span", { class: "x-name", text: each.label }), each.ttl >= 0 ? el("span", { class: "x-meta", title: t("Time to live"), text: ttlText(each.ttl) }) : null],
@@ -226,10 +231,10 @@ export function startPane(kalem, t, app) {
 				stream: [["XADD", key, "*", values.field || "value", values.value]],
 			}[values.type];
 			if (Number(values.ttl) > 0) commands.push(["EXPIRE", key, String(Math.round(Number(values.ttl)))]);
-			await call("write", { id: connection.id, commands });
+			await call("write", { id: connection.id, db: v.db, commands });
 			v.creating = false;
 			await load(connection.id, true);
-			await kalem.call("openKey", { id: connection.id, key });
+			await kalem.call("openKey", { id: connection.id, db: v.db, key });
 		};
 		return el("div", { class: "rd-create", style: "--depth:1" }, [
 			input("key", t("Key name")),
@@ -306,7 +311,6 @@ export function startPane(kalem, t, app) {
 						"aria-label": t("Database"),
 						onchange: async (event) => {
 							await call("select", { id: connection.id, db: Number(event.target.value) });
-							await load(connection.id, true);
 						},
 					},
 					Array.from({ length: count }, (_, index) =>

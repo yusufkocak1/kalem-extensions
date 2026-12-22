@@ -1,4 +1,6 @@
 const TR = {
+	"Move every message?": "Bütün mesajlar taşınsın mı?",
+	"Name another queue: the messages are already in {0}.": "Başka bir kuyruk yazın: mesajlar zaten {0} içinde.",
 	"{0} is read-only.": "{0} salt okunur.",
 	"{0} messages, {1} consumers": "{0} mesaj, {1} consumer",
 	"{0} queues": "{0} kuyruk",

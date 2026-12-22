@@ -6,6 +6,8 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import type { ElectronApplication, FrameLocator, Page } from "@playwright/test";
 import { type Locator, expect } from "@playwright/test";
+// @ts-expect-error: the extension is plain JavaScript
+import { isReadOnly } from "../extensions/database/sql.js";
 import { fakeClaude } from "./fake-claude.js";
 import { clickMenu, launch, stubOpenDialog, tempDir } from "./launch.js";
 import { EXTENSIONS, PACK } from "./paths.js";
@@ -270,6 +272,13 @@ test("a read-only connection refuses changes, a password that is not saved is as
 	await write(sql, "delete from orders where id = 1");
 	await sql.press("Control+Enter");
 	await expect(console.locator(".dc-error")).toContainText("Prod is read-only: only statements that read can run on it.");
+	await write(sql, "select * from orders");
+	await sql.press("Control+Enter");
+	await expect(console.locator(".dc-error")).toHaveCount(0);
+	await write(sql, "select * from orders;\ndelete from orders where id = 1");
+	await sql.press("ControlOrMeta+a");
+	await sql.press("Control+Enter");
+	await expect(console.locator(".dc-error")).toContainText("Prod is read-only: only statements that read can run on it.");
 
 	await page.locator(".assistant-rail-button").click();
 	const assistant = page.locator(".assistant");
@@ -290,4 +299,12 @@ test("a read-only connection refuses changes, a password that is not saved is as
 	);
 	expect(refused?.text).toContain("Only statements that read run with db_query");
 	expect(executed?.text).toContain("Prod is read-only");
+});
+
+const READING = ["select 1","select * from t;","-- c\nselect 'a;b' from t","select 'it''s; delete from x'","with a as (select replace(n,'a','b') x from t) select * from a","explain select 1","explain plan for select 1 from dual","show tables","desc t","pragma table_info(t)","pragma user_version","select a, updated from t where x = 'C:\\'","(select 1) union (select 2)","select 1; select 2","values (1)","table t","select \"delete\" from t","select * from t where note = 'drop table x'","select count(*) into @n from t","/* x */ select `a;b` from t","select insert('abc',1,1,'x')","select * from orders where status='x' -- it's\n and id=1"];
+const CHANGING = ["","select 1; delete from t","select * from a\ndelete from a","select * from t into outfile '/x'","select * into b from a","pragma user_version = 5","pragma user_version(5)","table x; drop table y","select pg_terminate_backend(1)","select setval('s',1)","with a as (delete from t returning *) select * from a","explain analyze delete from t","explain (analyze) delete from t","select 1 /*! into outfile 'x' */","select '\\'; delete from t; --'","select $$'$$; delete from t; --'","select 1 # '\n; delete from t #'","select 1--1; delete from t","select * from t for update","begin delete from t; end;","update t set a=1","select 1 update t set a=1","exec sp_x","select 1; exec sp_x"];
+
+test("only statements that read pass as read-only, also behind another one, a comment or a quote", () => {
+	for (const sql of READING) expect(isReadOnly(sql), sql).toBe(true);
+	for (const sql of CHANGING) expect(isReadOnly(sql), sql).toBe(false);
 });

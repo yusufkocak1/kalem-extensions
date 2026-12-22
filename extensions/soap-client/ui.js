@@ -1,5 +1,6 @@
 import { normalizeAuth } from "./auth.js";
 import { createCredentials } from "./credentials-ui.js";
+import { askFirst } from "./confirm.js";
 import { codeFor, TARGETS } from "./codegen.js";
 import { createLoadTest } from "./loadtest-ui.js";
 import { createCompare } from "./compare-ui.js";
@@ -404,26 +405,16 @@ function fillTree() {
 										? []
 										: [
 												el("span", { class: "k-actions" }, [
-													el(
-														"button",
-														{
-															class: "k-button ghost icon small",
-															title: t("Delete"),
-															"aria-label": t("Delete"),
-															onclick: async (event) => {
-																event.stopPropagation();
-																const keptId = chosen?.operation.id;
-																show(
-																	await kalem.call("forgetImported", operation.id),
-																	(each) => each.id === keptId,
-																);
-																if (wsdl.services.length === 0) wsdl = null;
-																recent = await kalem.call("recent");
-																draw();
-															},
-														},
-														[icon("trash")],
-													),
+													askFirst(smallButton("trash", t("Delete")), t("Delete?"), async () => {
+														const keptId = chosen?.operation.id;
+														show(
+															await kalem.call("forgetImported", operation.id),
+															(each) => each.id === keptId,
+														);
+														if (wsdl.services.length === 0) wsdl = null;
+														recent = await kalem.call("recent");
+														draw();
+													}),
 												]),
 											]),
 								],

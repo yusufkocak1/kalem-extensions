@@ -145,3 +145,32 @@ test("a read-only S3 connection offers no changes, the secret key is asked when 
 	expect(read?.text).toBe("id,amount\n1,10\n2,32\n");
 	expect(write?.text).toContain("Prod is read-only.");
 });
+
+test("a folder that answers late does not replace the one opened after it", async () => {
+	const s3 = await fakeS3();
+	cleanup.push(s3.close);
+	const { app, page } = await launch();
+	await page.setViewportSize({ width: 1500, height: 950 });
+	await installExtension(app, page, "s3");
+	const pane = await openPane(page, "s3", "buckets", "S3");
+	await newConnection(pane, s3, { name: "Reports", secret: s3.secretKey });
+	await pane.getByRole("button", { name: "Save", exact: true }).click();
+	await pane.locator(".s3-connection").click();
+	await pane.locator('.s3-bucket[data-bucket="reports"]').click();
+	const bucket = editorFrame(page, "reports");
+	const names = bucket.locator(".fb-entry .fb-name");
+	await expect(names).toHaveText(["2026", "logo.bin", "readme.txt"]);
+
+	const release = s3.hold("2026/");
+	const asked = s3.requests.length;
+	await names.filter({ hasText: "2026" }).dblclick();
+	await expect.poll(() => s3.requests.slice(asked).some((each) => each.url.includes("prefix=2026%2F"))).toBe(true);
+	await bucket.getByLabel("Path").fill("2026/11/");
+	await bucket.getByLabel("Path").press("Enter");
+	await expect(names).toHaveText(["raw.csv", "summary.json"]);
+	const late = page.waitForTimeout(500);
+	release();
+	await late;
+	await expect(names).toHaveText(["raw.csv", "summary.json"]);
+	await expect(bucket.locator(".fb-crumb")).toHaveText(["reports", "2026", "11"]);
+});
