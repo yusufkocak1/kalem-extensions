@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { clickMenu, launch, stubOpenDialog, tempDir } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { EXTENSIONS, PACK } from "./paths.js";
 import { cleanup, test } from "./test.js";
 
@@ -309,12 +310,14 @@ test("the Graylog pane shows any of Graylog's fields, a trend over time, top val
 	expect(pivot().search_types[0].row_groups[0].interval.timeunit).toBe("1m");
 	await trend.getByLabel("Split by").selectOption("level");
 	await expect(trend.locator(".graylog-legend")).toHaveText(/error.*info/);
+	await expectFitsSidePanel(pane, "Graylog messages");
 	expect(pivot().search_types[0].column_groups[0].fields).toEqual(["level"]);
 
 	// Every field of the stream, filtered; the one picked becomes a column.
 	await pane.getByRole("button", { name: "Fields" }).click();
 	const fields = pane.locator(".graylog-dialog");
 	await expect(fields.locator(".graylog-field-item")).toHaveCount(6);
+	await expectFitsSidePanel(pane, "Graylog fields");
 	await expect(fields.locator(".graylog-field-item").last()).toHaveAttribute(
 		"data-field",
 		"gl2_source_input",
@@ -359,6 +362,7 @@ test("the Graylog pane shows any of Graylog's fields, a trend over time, top val
 	expect(await value.evaluate((node) => node.ownerDocument.getSelection()?.toString())).toBe("500");
 	await expect(pane.getByRole("menu")).toHaveCount(0);
 	await expect(detail).toHaveCount(1);
+	await expectFitsSidePanel(pane, "Graylog message");
 	await app.evaluate(({ clipboard }) => clipboard.clear());
 	await detail.getByRole("button", { name: "Copy", exact: true }).click();
 	await expect(detail.getByRole("button", { name: "Copied" })).toBeVisible();

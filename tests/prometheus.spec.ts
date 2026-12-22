@@ -3,6 +3,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { fakePrometheus } from "./fake-prometheus.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 test("the Prometheus extension charts PromQL over time, shows values now, and lists alerts, rules and targets", async () => {
@@ -25,6 +26,7 @@ test("the Prometheus extension charts PromQL over time, shows values now, and li
 	await expect(connection).toContainText("Prometheus 2.55.0");
 	await expect(pane.locator('[data-item="alerts"] .k-badge')).toHaveText("1 firing");
 	await expect(pane.locator('[data-item="targets"] .k-badge')).toHaveText("1 down");
+	await expectFitsSidePanel(pane, "Prometheus pane");
 
 	await pane.locator('[data-item="query"]').click();
 	const query = editorFrame(page, "Monitoring — PromQL");
@@ -43,6 +45,7 @@ test("the Prometheus extension charts PromQL over time, shows values now, and li
 	await expect(query.locator(".pm-tooltip-row")).toHaveCount(2);
 	await query.locator(".pm-legend-item").last().click();
 	await expect(query.locator(".pm-line")).toHaveCount(1);
+	await expectFitsSidePanel(query, "Prometheus query");
 
 	await query.getByLabel("Time range").selectOption("0");
 	await expr.fill("up");
@@ -58,11 +61,14 @@ test("the Prometheus extension charts PromQL over time, shows values now, and li
 	await expect(status.getByRole("tab", { name: "Targets" })).toHaveAttribute("aria-selected", "true");
 	await expect(status.locator(".pm-target").first()).toContainText("connection refused");
 	await expect(status.locator(".pm-target").first().locator(".k-badge")).toHaveText("down");
+	await expectFitsSidePanel(status, "Prometheus targets");
 	await status.getByRole("tab", { name: "Alerts" }).click();
 	await expect(status.locator(".pm-alert")).toHaveCount(2);
 	await expect(status.locator(".pm-alert").first()).toContainText("HighErrorRate");
+	await expectFitsSidePanel(status, "Prometheus alerts");
 	await status.getByRole("tab", { name: "Rules" }).click();
 	await expect(status.locator("tbody tr")).toHaveText([/HighErrorRate/, /job:requests:rate5m/]);
+	await expectFitsSidePanel(status, "Prometheus rules");
 	await status.getByText("Only problems").click();
 	await expect(status.locator("tbody tr")).toHaveCount(1);
 	expect(errors).toEqual([]);

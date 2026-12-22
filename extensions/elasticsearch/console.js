@@ -59,7 +59,7 @@ export function startConsole(kalem, t, app) {
 			app,
 			el("div", { class: "k-toolbar x-toolbar" }, [
 				icon("terminal"),
-				el("span", { class: "k-muted k-small", text: t("Ctrl+Enter sends the request at the cursor.") }),
+				el("span", { class: "k-muted k-small es-console-hint", text: t("Ctrl+Enter sends the request at the cursor.") }),
 				el("span", { class: "k-spacer" }),
 				button(t("Send"), send, "primary small", "play"),
 				button(t("Copy the response"), () => copyText(output.textContent), "small ghost", "copy"),

@@ -175,3 +175,33 @@
 .es-bad {
 	color: var(--k-error);
 }
+
+@media (max-width: 560px) {
+	.es-search {
+		flex-wrap: wrap;
+	}
+
+	.es-query {
+		flex: 1 1 100%;
+	}
+
+	.es-search .k-select {
+		flex: 1 1 100px;
+	}
+
+	.es-console {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(100px, 40%) minmax(0, 1fr);
+	}
+
+	.es-console-input {
+		border-right: 0;
+		border-bottom: 1px solid var(--k-line);
+	}
+
+	.es-console-hint {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}

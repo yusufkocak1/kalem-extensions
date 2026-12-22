@@ -128,7 +128,7 @@ export function createLoadTest({ kalem, t, request, confirm, title }) {
 			);
 			return;
 		}
-		const width = Math.max(320, chart.clientWidth || 640);
+		const width = Math.max(220, chart.clientWidth || 640);
 		const height = 220;
 		const pad = { left: 56, right: 16, top: 12, bottom: 28 };
 		const span = Math.max(1, samples.reduce((max, each) => Math.max(max, each.at), 0));

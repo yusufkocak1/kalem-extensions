@@ -195,3 +195,21 @@
 .pm-error {
 	color: var(--k-error);
 }
+
+.x-table td.wrap {
+	min-width: 220px;
+}
+
+@media (max-width: 560px) {
+	.x-toolbar {
+		flex-wrap: wrap;
+	}
+
+	.pm-toolbar .pm-expr {
+		flex: 1 1 calc(100% - 40px);
+	}
+
+	.pm-toolbar .k-select {
+		flex: 1 1 80px;
+	}
+}

@@ -440,7 +440,7 @@
 	.soap-response-head .soap-status {
 		display: block;
 		flex: 0 1 auto;
-		min-width: 40px;
+		min-width: 64px;
 		overflow: hidden;
 		line-height: 22px;
 		text-overflow: ellipsis;
@@ -2072,7 +2072,7 @@
 
 .soap-load-axis {
 	fill: var(--k-muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -2143,10 +2143,6 @@
 	.soap-response-bar > .soap-response-head {
 		padding: 0 6px;
 		gap: 2px;
-	}
-
-	.soap-response-head .soap-status {
-		min-width: 48px;
 	}
 
 	.soap-response-head .k-segmented button {

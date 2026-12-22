@@ -305,7 +305,7 @@ export function startPane(kalem, t, app) {
 		return el("div", { class: "k-toolbar x-toolbar hm-toolbar" }, [
 			el("label", { class: "hm-field" }, [
 				el("span", { class: "k-muted k-small", text: t("Context") }),
-				el("select", { class: "k-select hm-context", "aria-label": t("Context"), onchange: (event) => void openContext(event.target.value) }, contexts.map((each) => el("option", { value: each.name, selected: each.name === selected.context, text: `${each.label ?? each.name}${each.current && each.name ? " ●" : ""}` }))),
+				el("select", { class: "k-select hm-context", title: t("Context"), "aria-label": t("Context"), onchange: (event) => void openContext(event.target.value) }, contexts.map((each) => el("option", { value: each.name, selected: each.name === selected.context, text: `${each.label ?? each.name}${each.current && each.name ? " ●" : ""}` }))),
 			]),
 			ctx
 				? el("button", {
@@ -321,7 +321,7 @@ export function startPane(kalem, t, app) {
 				el("span", { class: "k-muted k-small", text: t("Namespace") }),
 				el("select", {
 					class: "k-select hm-namespace",
-					"aria-label": t("Namespace"),
+					title: t("Namespace"), "aria-label": t("Namespace"),
 					disabled: !cluster,
 					onchange: (event) => {
 						selected.namespace = event.target.value;

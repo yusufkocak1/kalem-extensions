@@ -461,3 +461,27 @@ tr[data-health="warn"] td[data-column="Status"] {
 .kb-term .xterm {
 	height: 100%;
 }
+
+@media (max-width: 480px) {
+	.kb-toolbar {
+		gap: 6px;
+	}
+
+	.kb-toolbar .kb-field {
+		flex: 1 1 110px;
+		min-width: 0;
+	}
+
+	.kb-toolbar .kb-field > span {
+		display: none;
+	}
+
+	.kb-toolbar .kb-field > .k-select {
+		width: 100%;
+	}
+
+	.kb-toolbar .kb-filter {
+		flex: 1 1 110px;
+		width: auto;
+	}
+}

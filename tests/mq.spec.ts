@@ -5,6 +5,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { fakeMq } from "./fake-mq.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 async function newConnection(pane: FrameLocator, { name, kind, url, broker = "", user, password, save = true, readOnly = false }: { name: string; kind: string; url: string; broker?: string; user: string; password: string; save?: boolean; readOnly?: boolean }) {
@@ -37,6 +38,7 @@ test("the MQ extension shows RabbitMQ queues, their messages, sends one, replays
 
 	await pane.locator(".mq-connection").click();
 	await expect(pane.locator(".mq-queue")).toHaveText(["orders2", "orders.dlq1no consumer"]);
+	await expectFitsSidePanel(pane, "MQ queues");
 	await pane.locator('.mq-queue[data-queue="orders"]').click();
 	const orders = editorFrame(page, "orders");
 	await expect(orders.locator(".mq-message")).toHaveCount(2);
@@ -44,6 +46,7 @@ test("the MQ extension shows RabbitMQ queues, their messages, sends one, replays
 	await orders.locator(".mq-message").first().click();
 	await expect(orders.locator(".mq-body")).toHaveText('{\n  "order": 1,\n  "total": 42\n}');
 	await expect(orders.locator(".mq-detail")).toContainText("source");
+	await expectFitsSidePanel(orders, "MQ messages");
 	await orders.getByLabel("Filter by body or header").fill('"total":7');
 	await expect(orders.locator(".mq-message")).toHaveCount(1);
 	await orders.getByLabel("Filter by body or header").fill("");
@@ -51,6 +54,7 @@ test("the MQ extension shows RabbitMQ queues, their messages, sends one, replays
 	await orders.getByRole("button", { name: "Send a message" }).click();
 	await orders.getByLabel("Message", { exact: true }).fill('{"order":3}');
 	await orders.getByLabel("Headers, one name=value per line").fill("tenant=tr");
+	await expectFitsSidePanel(orders, "MQ send");
 	await orders.getByRole("button", { name: "Send", exact: true }).click();
 	await expect(orders.locator(".k-badge.ok")).toHaveText("Sent");
 	await expect(orders.locator(".mq-message")).toHaveCount(3);
@@ -60,6 +64,7 @@ test("the MQ extension shows RabbitMQ queues, their messages, sends one, replays
 	const dlq = editorFrame(page, "orders.dlq");
 	await dlq.getByRole("button", { name: "Move…" }).click();
 	await dlq.getByLabel("Move to the queue").fill("orders");
+	await expectFitsSidePanel(dlq, "MQ move");
 	await dlq.getByRole("button", { name: "Move all" }).click();
 	expect(mq.queue("rabbit", "orders")).toHaveLength(3);
 	await dlq.getByRole("button", { name: "Move every message?" }).click();

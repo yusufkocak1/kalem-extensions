@@ -509,3 +509,27 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+@media (max-width: 480px) {
+	.hm-toolbar {
+		gap: 6px;
+	}
+
+	.hm-toolbar .hm-field {
+		flex: 1 1 110px;
+		min-width: 0;
+	}
+
+	.hm-toolbar .hm-field > span {
+		display: none;
+	}
+
+	.hm-toolbar .hm-field > .k-select {
+		width: 100%;
+	}
+
+	.hm-toolbar .hm-filter {
+		flex: 1 1 110px;
+		width: auto;
+	}
+}

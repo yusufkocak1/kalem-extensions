@@ -940,10 +940,44 @@
 	}
 }
 
+@media (max-width: 560px) {
+	.jk-head {
+		flex-wrap: wrap;
+	}
+
+	.jk-views {
+		flex: 1 1 100%;
+		height: 42px;
+	}
+
+	.jk-connection {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	.jk-head > .k-spacer {
+		display: none;
+	}
+}
+
 @media (max-width: 760px) {
 	.jk-frame {
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: minmax(0, 1fr) 38%;
+		grid-template-rows: minmax(0, 1fr) minmax(120px, 28%);
+	}
+
+	.jk-body {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(90px, 38%) minmax(0, 1fr);
+	}
+
+	.jk-body > .jk-side {
+		border-right: 0;
+		border-bottom: 1px solid var(--k-soft-line);
+	}
+
+	.jk-body > .jk-main {
+		border-left: 0;
 	}
 
 	.jk-runs {

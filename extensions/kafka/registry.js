@@ -260,7 +260,7 @@ export function startRegistry(kalem, t, app) {
 			el("div", { class: "k-toolbar x-toolbar" }, [
 				icon("file"),
 				el("span", { class: "x-title", text: t("Schema Registry") }),
-				selected ? el("span", { class: "k-small k-muted", text: `— ${selected}` }) : null,
+				selected ? el("span", { class: "k-small k-muted kf-chosen", text: `— ${selected}` }) : null,
 				readOnly ? el("span", { class: "k-badge warn", text: t("read-only") }) : null,
 				el("span", { class: "k-spacer" }),
 				status ? el("span", { class: "k-badge ok", role: "status", text: status }) : null,

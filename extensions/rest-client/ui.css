@@ -404,3 +404,14 @@
 	font-size: 12px;
 	white-space: nowrap;
 }
+
+@media (max-width: 480px) {
+	.k-toolbar:has(> .rest-name) {
+		flex-wrap: wrap;
+	}
+
+	.rest-name {
+		flex: 1 1 100%;
+		max-width: none;
+	}
+}
