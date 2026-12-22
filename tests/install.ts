@@ -52,3 +52,52 @@ export async function showAssistant(page: Page): Promise<Locator> {
 	await expect(assistant.locator(".assistant-input")).toBeVisible();
 	return assistant;
 }
+
+const WORDS = {
+	en: {
+		menu: "Extensions",
+		manage: "Manage Extensions…",
+		file: "Install from File…",
+		any: "Connect to any address, from this computer",
+		install: "Install",
+		running: "Running",
+	},
+	tr: {
+		menu: "Eklentiler",
+		manage: "Eklentileri Yönet…",
+		file: "Dosyadan Kur…",
+		any: "Bu bilgisayardan her adrese bağlanır",
+		install: "Kur",
+		running: "Çalışıyor",
+	},
+};
+
+export async function installSample(
+	app: ElectronApplication,
+	page: Page,
+	name: string,
+	pane: string,
+	title: string,
+	language: "en" | "tr" = "en",
+	configure?: (card: Locator) => Promise<void>,
+): Promise<FrameLocator> {
+	const words = WORDS[language];
+	const packagePath = join(await tempDir(name), `${name}.kalem-ext`);
+	execFileSync(process.execPath, [PACK, join(EXTENSIONS, name), packagePath]);
+	await stubOpenDialog(app, [packagePath]);
+	await clickMenu(app, words.menu, words.manage);
+	const settings = page.locator('[data-block="extensions"]');
+	await settings.locator(".ext-intro").getByRole("button", { name: words.file }).click();
+	const preview = settings.locator(".ext-preview");
+	if (name === "rest-client" || name === "soap-client")
+		await expect(preview).toContainText(words.any);
+	await preview.getByRole("button", { name: words.install, exact: true }).click();
+	const card = settings.locator(`.ext-card[data-extension="kalem.${name}"]`);
+	await expect(card.locator(".ext-badge")).toHaveText(words.running);
+	await configure?.(card);
+	await page.locator(`.stripe-bottom [data-pane="ext:kalem.${name}/${pane}"]`).click();
+	await page.evaluate(() => {
+		(document.querySelector(".tool-dock.dock-bottom") as HTMLElement).style.height = "560px";
+	});
+	return page.frameLocator(`iframe.ext-pane-frame[title="${title}"]`);
+}

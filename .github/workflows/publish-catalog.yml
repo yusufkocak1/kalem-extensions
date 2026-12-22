@@ -1,6 +1,7 @@
-# Every folder of extensions/ is an extension. Once the tests pass on main,
-# the new versions are packed with Kalem's own tools, index.json is signed
-# and published on GitHub Pages (gh-pages), keeping the versions published before.
+# Once "Test extensions" ends on main, each extension that passed there is packed
+# with Kalem's own tools, index.json is signed and published on GitHub Pages
+# (gh-pages), keeping the versions published before. One that failed waits, and is
+# tested again with the next push (or with "Re-run failed jobs"); the others do not wait for it.
 name: Publish catalog
 
 on:
@@ -9,9 +10,14 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      extensions:
+        description: "Extensions to publish without their tests (folder names, separated by spaces); empty: only blocked.json"
+        default: ""
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: publish-catalog
@@ -19,17 +25,21 @@ concurrency:
 
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+
+      - id: kalem
+        run: echo "ref=$(cat .github/kalem-ref)" >> "$GITHUB_OUTPUT"
 
       - name: Kalem's catalog tools
         uses: actions/checkout@v4
         with:
           repository: yusufkocak1/kalem
+          ref: ${{ steps.kalem.outputs.ref }}
           path: kalem
           sparse-checkout: apps/desktop/scripts
 
@@ -55,12 +65,42 @@ jobs:
         with:
           node-version: 22
 
+      - name: The extensions to publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          GIVEN: ${{ inputs.extensions }}
+        run: |
+          mkdir ready
+          if [ -n "$RUN_ID" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "success") | .name' > names
+          else
+            tr -s ' ' '\n' <<< "$GIVEN" > names
+          fi
+          if [ -e site/index.json ]; then
+            node scripts/extensions.mjs pending site/index.json > pending
+          else
+            node scripts/extensions.mjs all > pending
+          fi
+          jq -r '.[]' pending | while read -r name; do
+            if grep -qxF -- "$name" names; then
+              cp -r "extensions/$name" ready/
+              echo "- $name: published" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $name: waits, its tests did not pass" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          cat "$GITHUB_STEP_SUMMARY"
+          git fetch --depth 1 origin main
+          git show FETCH_HEAD:blocked.json > blocked.json
+
       - name: Build and sign
         env:
           KALEM_REGISTRY_KEY: ${{ secrets.KALEM_REGISTRY_KEY }}
         run: |
           npm install --prefix kalem/apps/desktop/scripts --no-audit --no-fund --no-save jszip@3.10.1
-          node kalem/apps/desktop/scripts/extension-registry.mjs build extensions site \
+          node kalem/apps/desktop/scripts/extension-registry.mjs build ready site \
             --name "${{ vars.CATALOG_NAME || 'Kalem Eklentileri' }}" \
             --blocked blocked.json
 

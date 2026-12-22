@@ -1,33 +1,86 @@
-# Each extension is tested in a real Kalem: Kalem's main (or the ref given
-# when run by hand) is built, and the tests in tests/ install the extensions
-# from extensions/ into it.
+# Each extension is tested on its own, in a real Kalem: a pull request tests the
+# extensions it touches, main those whose version is not published yet, and every
+# night all of them run in Kalem's main. scripts/extensions.mjs says which tests are whose.
+# By day Kalem is the one named in .github/kalem-ref.
 name: Test extensions
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 1 * * *"
   workflow_dispatch:
     inputs:
       kalem_ref:
-        description: "Kalem branch, tag or commit to test against"
+        description: "Kalem branch, tag or commit to test all extensions against"
         default: main
 
+permissions:
+  contents: read
+
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      extensions: ${{ steps.plan.outputs.extensions }}
+      kalem_ref: ${{ steps.plan.outputs.kalem_ref }}
+    steps:
+      # A pull request is checked out merged: its first parent is what it is compared with.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm run test:scripts
+
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          KALEM_REF: ${{ inputs.kalem_ref || 'main' }}
+        run: |
+          kalem_ref="$(cat .github/kalem-ref)"
+          if [ "$EVENT" = pull_request ]; then
+            extensions="$(node scripts/extensions.mjs changed HEAD^1)"
+          elif [ "$EVENT" = push ] && git fetch --depth 1 origin gh-pages; then
+            git show FETCH_HEAD:index.json > "$RUNNER_TEMP/index.json"
+            extensions="$(node scripts/extensions.mjs pending "$RUNNER_TEMP/index.json")"
+          else
+            extensions="$(node scripts/extensions.mjs all)"
+            [ "$EVENT" = push ] || kalem_ref="$KALEM_REF"
+          fi
+          echo "extensions=$extensions" >> "$GITHUB_OUTPUT"
+          echo "kalem_ref=$kalem_ref" >> "$GITHUB_OUTPUT"
+          echo "Kalem $kalem_ref, extensions: $extensions" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The job is named after its extension: "Publish catalog" reads there which ones passed.
   test:
+    needs: plan
+    if: needs.plan.outputs.extensions != '[]'
+    name: ${{ matrix.extension }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        extension: ${{ fromJSON(needs.plan.outputs.extensions) }}
+    env:
+      EXTENSION: ${{ matrix.extension }}
+      KALEM_DIR: ${{ github.workspace }}/kalem
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/checkout@v4
         with:
           repository: yusufkocak1/kalem
-          ref: ${{ inputs.kalem_ref || 'main' }}
+          ref: ${{ needs.plan.outputs.kalem_ref }}
           path: kalem
 
       - uses: pnpm/action-setup@v4
@@ -45,6 +98,15 @@ jobs:
           pnpm build
           pnpm --dir apps/desktop build
 
+      - name: The version is raised
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: |
+          if git fetch --depth 1 origin gh-pages; then
+            git show FETCH_HEAD:index.json > "$RUNNER_TEMP/index.json"
+            node kalem/apps/desktop/scripts/pack-extension.mjs "extensions/$EXTENSION" "$RUNNER_TEMP/extension.kalem-ext"
+            node scripts/extensions.mjs published "$EXTENSION" "$RUNNER_TEMP/index.json" "$RUNNER_TEMP/extension.kalem-ext"
+          fi
+
       - name: Test tools
         run: npm ci --no-audit --no-fund
 
@@ -55,19 +117,30 @@ jobs:
             ~/.m2/repository
             /tmp/kalem-test-maven
             /tmp/kalem-test-kafka
-          key: maven-${{ hashFiles('tests/*.ts', 'tests/fake-kafka/pom.xml', 'extensions/**/*.java') }}
-          restore-keys: maven-
+          key: maven-${{ matrix.extension }}-${{ hashFiles('tests/*.ts', 'tests/fake-kafka/pom.xml', 'extensions/**/*.java') }}
+          restore-keys: maven-${{ matrix.extension }}-
 
       - name: Run the tests
-        env:
-          KALEM_DIR: ${{ github.workspace }}/kalem
-        run: xvfb-run -a npx playwright test --trace retain-on-failure
+        run: xvfb-run -a node scripts/extensions.mjs test "$EXTENSION"
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: test-results
+          name: test-results-${{ matrix.extension }}
           path: |
             test-results/
             playwright-report/
           retention-days: 7
+
+  # One name that stands for all of them, for a branch rule.
+  result:
+    needs: [plan, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PLAN: ${{ needs.plan.result }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "plan: $PLAN, tests: $TEST"
+          [ "$PLAN" = success ] && { [ "$TEST" = success ] || [ "$TEST" = skipped ]; }

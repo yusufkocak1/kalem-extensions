@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:changed": "node scripts/extensions.mjs test",
+    "test:scripts": "node --test scripts/extensions.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
