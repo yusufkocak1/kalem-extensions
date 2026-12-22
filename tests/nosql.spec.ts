@@ -133,9 +133,14 @@ test("MongoDB: the driver is fetched, databases and collections are browsed, doc
 
 	await tab.getByLabel("Sort").fill("");
 	await tab.getByLabel("Filter", { exact: true }).fill("");
-	await tab.getByRole("button", { name: "Find" }).click();
 	const first = tab.locator('.ns-doc[data-id="000000000000000000000001"]');
-	await first.getByRole("button", { name: "Edit" }).click();
+	// Edit is pressed before the search answers: what is saved is the document that was opened, wherever the new list has it.
+	await tab.locator("body").evaluate((body) => {
+		([...body.querySelectorAll("button")].find((each) => each.textContent?.trim() === "Find") as HTMLElement).click();
+		(body.querySelector('.ns-doc[data-id="000000000000000000000001"] button[aria-label="Edit"]') as HTMLElement).click();
+	});
+	await expect(first.locator(".ns-json")).toBeVisible();
+	await expect(cards).toHaveCount(4);
 	const editor = tab.getByLabel("Document", { exact: true });
 	await editor.fill((await editor.inputValue()).replace('"NEW"', '"SHIPPED"'));
 	await tab.getByRole("button", { name: "Save" }).click();
