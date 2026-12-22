@@ -144,6 +144,8 @@ test("MongoDB: the driver is fetched, databases and collections are browsed, doc
 	expect(mongo.databases.shop.orders.find((each) => each.number === "ORD-1")?.status).toBe("SHIPPED");
 	expect(mongo.databases.shop.orders.find((each) => each.number === "ORD-1")?.createdAt).toEqual(new Date("2026-11-20T10:00:00Z"));
 
+	// The list is read again after a save; a click before that is lost with the old rows.
+	await expect(first.locator(".ns-json")).toContainText("SHIPPED");
 	const fourth = tab.locator(".ns-doc", { hasText: "ORD-4" });
 	await fourth.getByRole("button", { name: "Delete" }).click();
 	await fourth.getByRole("button", { name: "Delete?" }).click();

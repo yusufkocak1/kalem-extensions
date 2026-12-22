@@ -92,7 +92,7 @@ test("the S3 extension browses buckets like folders, edits text files, renames, 
 	await expect(rows.locator(".fb-name")).toHaveText(["drafts", "data.csv", "notes.md", "summary.json"]);
 
 	await bucket.getByRole("button", { name: "Up", exact: true }).click();
-	await rows.filter({ hasText: "10" }).click();
+	await bucket.locator('.fb-entry[data-name="10"]').click();
 	await bucket.getByRole("button", { name: "Delete", exact: true }).click();
 	await bucket.getByRole("button", { name: "Delete with their contents?" }).click();
 	await expect(rows.locator(".fb-name")).toHaveText(["11"]);
