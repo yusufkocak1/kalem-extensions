@@ -580,6 +580,7 @@ const formatButton = el(
 	"button",
 	{
 		class: "k-button ghost small",
+		title: t("Format"),
 		onclick: () => {
 			const formatted = prettyXml(editor.value);
 			if (formatted !== null) {
@@ -589,7 +590,7 @@ const formatButton = el(
 			}
 		},
 	},
-	[icon("code"), document.createTextNode(t("Format"))],
+	[icon("format"), document.createTextNode(t("Format"))],
 );
 
 const requestTabs = el("div", { class: "k-tabs", role: "tablist" });
@@ -1412,12 +1413,12 @@ const loadTest = createLoadTest({
 });
 const loadTestButton = el(
 	"button",
-	{ class: "k-button ghost small", onclick: () => chosen && loadTest.open() },
+	{ class: "k-button ghost small", title: t("Load test"), onclick: () => chosen && loadTest.open() },
 	[icon("play"), document.createTextNode(t("Load test"))],
 );
 const codeButton = el(
 	"button",
-	{ class: "k-button ghost small", onclick: () => void openCode() },
+	{ class: "k-button ghost small", title: t("Code"), onclick: () => void openCode() },
 	[icon("code"), document.createTextNode(t("Code"))],
 );
 

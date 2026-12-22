@@ -182,7 +182,7 @@
 	height: 20px;
 	border-radius: 6px;
 	background: color-mix(in srgb, #1769aa 14%, transparent);
-	color: #1f7fc4;
+	color: #155786;
 	font-family: Georgia, serif;
 	font-size: 12px;
 	font-style: italic;
@@ -848,16 +848,28 @@
 
 .soap-step-transfer {
 	background: color-mix(in srgb, #8a5cf6 16%, transparent);
-	color: #7c4ddb;
+	color: #5b2bc4;
 	font-family: inherit;
 	font-style: normal;
 }
 
 .soap-step-groovy {
 	background: color-mix(in srgb, #2f8f6b 16%, transparent);
-	color: #2f8f6b;
+	color: #1d5f46;
 	font-style: normal;
 	font-size: 10px;
+}
+
+[data-theme="dark"] .soap-op-icon {
+	color: #8fc6ed;
+}
+
+[data-theme="dark"] .soap-step-transfer {
+	color: #c9b3fa;
+}
+
+[data-theme="dark"] .soap-step-groovy {
+	color: #7fd6b3;
 }
 
 .soap-script-hint {

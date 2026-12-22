@@ -159,7 +159,7 @@ export function startRegistry(kalem, t, app) {
 		const rows = (subjects ?? []).filter((each) => each.subject.toLowerCase().includes(needle));
 		return el("div", { class: "x-table-wrap kf-subjects" }, [
 			el("table", { class: "x-table" }, [
-				el("thead", {}, [el("tr", {}, [t("Subject"), t("Schema id"), t("Type"), t("Latest version"), t("Compatibility")].map((name) => el("th", { text: name })))]),
+				el("thead", {}, [el("tr", {}, [t("Subject"), t("Schema id"), t("Type"), t("Latest version"), t("Compatibility")].map((name, index) => el("th", { class: [1, 3].includes(index) ? "num" : "", text: name })))]),
 				el(
 					"tbody",
 					{},

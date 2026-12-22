@@ -44,7 +44,7 @@
 	white-space: pre-wrap;
 }
 
-.hm-notice {
+.hm-notice:not(:has(> .x-grow)) {
 	flex-direction: column;
 }
 

@@ -1,4 +1,5 @@
-import { askButton, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
+import { askButton } from "./ask.js";
+import { confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 
 /** A consumer group's tab: its members, the offsets it committed and its lag; moving its offsets. */
 export function startGroup(kalem, t, app) {
@@ -101,7 +102,7 @@ export function startGroup(kalem, t, app) {
 								]),
 						el("div", { class: "x-section", text: t("Offsets") }),
 						el("table", { class: "x-table kf-offsets" }, [
-							el("thead", {}, [el("tr", {}, [t("Topic"), t("Partition"), t("Committed"), t("End offset"), t("Lag"), t("Read by")].map((name) => el("th", { text: name })))]),
+							el("thead", {}, [el("tr", {}, [t("Topic"), t("Partition"), t("Committed"), t("End offset"), t("Lag"), t("Read by")].map((name, index) => el("th", { class: [1, 2, 3, 4].includes(index) ? "num" : "", text: name })))]),
 							el(
 								"tbody",
 								{},

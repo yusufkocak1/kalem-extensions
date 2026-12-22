@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
-import { affected, ownerOf, problems, readRepository, specsOf } from "./extensions.mjs";
+import { SHARED, affected, ownerOf, problems, readRepository, specsOf } from "./extensions.mjs";
 
 const repository = {
 	extensions: ["git", "mq", "soap-client", "soap"],
@@ -42,4 +43,9 @@ test("what all of them share tests all of them", () => {
 
 test("every extension of this repository has tests, and every spec an extension", () => {
 	assert.deepEqual(problems(readRepository(resolve(import.meta.dirname, ".."))), []);
+});
+
+test("each extension's copy of a shared file is the one in shared/", () => {
+	const root = resolve(import.meta.dirname, "..");
+	for (const [file, users] of Object.entries(SHARED)) for (const name of users) assert.equal(readFileSync(resolve(root, "extensions", name, file), "utf8"), readFileSync(resolve(root, "shared", file), "utf8"), `extensions/${name}/${file}: change shared/${file} and run "npm run share"`);
 });
