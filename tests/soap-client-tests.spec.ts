@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { expect } from "@playwright/test";
-import { fakeSoap, installSample } from "./api-fakes.js";
+import { fakeSoap } from "./api-fakes.js";
+import { installSample } from "./install.js";
 import { clickMenu, launch } from "./launch.js";
 import { cleanup, test } from "./test.js";
 

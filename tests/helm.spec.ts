@@ -2,7 +2,7 @@ import { chmod, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ElectronApplication, FrameLocator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { installSample } from "./api-fakes.js";
+import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, tempDir } from "./launch.js";
 import { test } from "./test.js";

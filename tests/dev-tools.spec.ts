@@ -1,6 +1,6 @@
 import { createHmac, createSign, generateKeyPairSync } from "node:crypto";
 import { expect } from "@playwright/test";
-import { installSample } from "./api-fakes.js";
+import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, showPane, tempDir } from "./launch.js";
 import { test } from "./test.js";

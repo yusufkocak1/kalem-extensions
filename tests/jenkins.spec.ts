@@ -1,6 +1,6 @@
 import type { ElectronApplication, FrameLocator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { installSample } from "./api-fakes.js";
+import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeJenkins, JENKINS_TOKEN, JENKINS_USER, quickPipelineConfig } from "./fake-jenkins.js";
 import { launch, tempDir } from "./launch.js";

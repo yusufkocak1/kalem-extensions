@@ -1,7 +1,7 @@
 import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import { installSample } from "./api-fakes.js";
+import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
 import { test } from "./test.js";

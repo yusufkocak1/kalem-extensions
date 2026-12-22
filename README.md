@@ -1,8 +1,8 @@
 # Kalem Eklentileri
 
 [Kalem](https://github.com/yusufkocak1/kalem) için imzalı eklenti kataloğu.
-`main` dalına yapılan her push eklentileri paketler, `index.json` dosyasını
-imzalar ve GitHub Pages'te yayınlar.
+`main` dalına yapılan her push, testini geçen yeni eklenti sürümlerini
+paketler, `index.json` dosyasını imzalar ve GitHub Pages'te yayınlar.
 
 | Eklenti | Ne yapar |
 |---|---|
@@ -50,8 +50,13 @@ pnpm install && pnpm build && pnpm --dir apps/desktop build
 # burada
 npm install
 npx playwright test                 # hepsi
-npx playwright test tests/jenkins   # biri
+npm run test:changed                # yalnızca değiştirdiğiniz eklentiler
+node scripts/extensions.mjs test jenkins mq   # adı verilenler
 ```
+
+Bir test dosyası, adının başındaki eklentinindir: `soap-client-import.spec.ts`
+`soap-client`'ın testidir. Bir dosya iki eklentiyi birden denemez. Yalnızca bir
+eklentinin kullandığı sahte sunucu da (`fake-mq.ts` gibi) onunla birlikte sayılır.
 
 Linux'ta ekransız ortamda `xvfb-run -a npx playwright test`. Tomcat testi
 yalnızca `KALEM_TEST_TOMCAT` bir Tomcat klasörünü gösterdiğinde çalışır.
@@ -75,11 +80,18 @@ Eklenti API'si (`window.kalem`, izinler, panel kiti) Kalem'in belgelerinde:
 
 1. Bir dal açın, `extensions/<ad>/` altında değişikliği yapın,
    `manifest.json` içinde `version` değerini artırın.
-2. PR açın: **Test extensions** işi Kalem'in `main`'ini derleyip testleri
-   çalıştırır. Yeni bir çekirdek API'si gerekiyorsa önce `kalem`'e girer;
-   işi elle çalıştırıp `kalem_ref` ile o dalı seçebilirsiniz.
-3. PR birleşince testler `main`'de tekrar çalışır, geçerse **Publish
-   catalog** yeni sürümü imzalayıp yayınlar.
+2. PR açın: **Test extensions** yalnızca dokunduğunuz eklentileri dener, her
+   birini kendi işinde. Ortak test dosyaları (`launch.ts`, `test.ts`…), iş
+   akışları ya da `package.json` değişirse hepsi çalışır.
+3. PR birleşince yayınlanmamış sürümler `main`'de yeniden denenir. **Publish
+   catalog** geçenleri imzalayıp yayınlar; düşen eklenti katalogda eski
+   sürümüyle kalır, ötekileri bekletmez. Bir sonraki push'ta ya da
+   "Re-run failed jobs" ile yeniden denenir.
+
+Testler Kalem'in `.github/kalem-ref` dosyasında yazan sürümüyle yapılır. Yeni
+bir çekirdek API'si gerekiyorsa önce `kalem`'e girer, sonra bu dosyadaki sürüm
+yükseltilir. Her gece bütün eklentiler Kalem'in `main`'iyle denenir; düşen
+olursa GitHub e-posta gönderir.
 
 ## Bir kez: imza anahtarı
 
@@ -100,10 +112,11 @@ node ../kalem/apps/desktop/scripts/extension-registry.mjs keygen keys
 
 ## Eklenti eklemek veya güncellemek
 
-- Yeni eklenti: `extensions/<ad>/` klasörü (`manifest.json`, `host.js`…).
+- Yeni eklenti: `extensions/<ad>/` klasörü (`manifest.json`, `host.js`…) ve
+  testi, `tests/<ad>.spec.ts`.
 - Güncelleme: `manifest.json` içindeki `version` değerini artırın.
   Yayınlanmış bir sürüm asla değiştirilmez; aynı sürümle değişiklik
-  yapılırsa yayın durur.
+  yapılırsa o eklentinin testi düşer.
 - Kalem kataloğu açılışta ve 6 saatte bir kontrol eder: yeni sürümler
   uygulama güncellenmeden görünür. `engines.kalem` daha yeni bir Kalem
   istiyorsa eklenti "güncelleme gerekiyor" olarak gösterilir.
