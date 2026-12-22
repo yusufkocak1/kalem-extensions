@@ -758,6 +758,13 @@ const keep = () => {
 	};
 	keepTimers.set(key, { timer: setTimeout(write, 400), write });
 };
+/** Kept at once on leaving the editor: Kalem may be closed right after. */
+editor.addEventListener("blur", () => {
+	for (const { timer, write } of [...keepTimers.values()]) {
+		clearTimeout(timer);
+		write();
+	}
+});
 editor.addEventListener("input", () => {
 	paint();
 	keep();

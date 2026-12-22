@@ -475,7 +475,7 @@ test("the SOAP client keeps a SoapUI project over 5 MB, a WSDL and what is chang
 	await client.getByLabel("Filter").fill("");
 	await client.locator('.soap-ops [data-operation="Add"]').first().click();
 	await client.locator('.soap-ops [data-operation="Divide"]').first().click();
-	await expect.poll(() => keeps(userData, ["moved.example", "77<", '"view":"services"', '"name":"Divide"'])).toBe(true);
+	await expect.poll(() => keeps(userData, ["moved.example", "<ns1:intB>77<", '"view":"services"', '"name":"Divide"'])).toBe(true);
 	expect(errors).toEqual([]);
 	await app.close();
 	await soap.close();
