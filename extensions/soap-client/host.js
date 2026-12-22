@@ -6,7 +6,7 @@ import { normalizePlan, runLoad } from "./loadtest.js";
 import { mockRoute, upsertRoute } from "./mock.js";
 import { createStore } from "./store.js";
 import { fillIn } from "./inline.js";
-import { newId, report, requestScope, runSuite } from "./testing.js";
+import { newId, report, requestScope, runSuite, withoutWrittenReturns } from "./testing.js";
 import { faultOf, readWsdl } from "./wsdl.js";
 
 const MAX_RECENT = 100;
@@ -96,7 +96,7 @@ export async function activate(kalem) {
 				name: item.name,
 				action: item.action,
 				documentation: item.endpoint,
-				sample: item.envelope,
+				sample: project === "" ? item.envelope : withoutWrittenReturns(item.envelope),
 				headers: item.headers,
 				auth: normalizeAuth(item.auth, item),
 			});
@@ -386,7 +386,8 @@ export async function activate(kalem) {
 			return index;
 		}
 		const suites = await Promise.all(index.map((id) => read(`${SUITE}${id}`, null)));
-		return suites.filter((each) => each !== null);
+		// Projects imported up to 1.7.2 have SoapUI's written returns in them.
+		return suites.filter((each) => each !== null).map((each) => (each.project ? withoutWrittenReturns(each) : each));
 	}
 	/** `order`: every suite's id; `changed`: those to write. */
 	async function saveSuites({ order, changed }) {
@@ -569,7 +570,11 @@ export async function activate(kalem) {
 		await update("history", [], (history) => (id ? history.filter((each) => each.id !== id) : []));
 		return null;
 	});
-	await kalem.ui.handle("envelopes", () => read("envelopes", {}));
+	await kalem.ui.handle("envelopes", async () =>
+		Object.fromEntries(
+			Object.entries(await read("envelopes", {})).map(([key, value]) => [key, key.startsWith(PROJECT) ? withoutWrittenReturns(value) : value]),
+		),
+	);
 	const keepIn = (name) => async (input) => {
 		const key = String(input?.key ?? "");
 		await update(name, {}, (kept) =>

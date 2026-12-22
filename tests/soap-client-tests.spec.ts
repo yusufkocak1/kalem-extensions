@@ -1,8 +1,8 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { expect } from "@playwright/test";
 import { fakeSoap } from "./api-fakes.js";
 import { installSample } from "./install.js";
@@ -508,6 +508,63 @@ test("the SOAP client keeps a SoapUI project over 5 MB, a WSDL and what is chang
 	await reopened.getByRole("button", { name: "Tests" }).click();
 	await expect(reopened.locator(".soap-test-tree [data-suite]")).toHaveCount(9);
 	expect(later).toEqual([]);
+});
+
+test("the SOAP client takes SoapUI's written carriage returns out of a project, also of one imported before", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const endpoint = soap.wsdl.replace("?wsdl", "");
+	const envelope = [
+		'<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="http://acme.example/calc">',
+		"<soapenv:Body>",
+		String.raw`<ns1:Add note="C:\run"><ns1:intA>2</ns1:intA><ns1:intB>3</ns1:intB></ns1:Add>`,
+		"</soapenv:Body>",
+		"</soapenv:Envelope>",
+	].join("\n");
+	const written = `${envelope.replaceAll("\n", "\\r\n")}\\r`;
+	const request = `<con:endpoint>${endpoint}</con:endpoint><con:request><![CDATA[${written}]]></con:request>`;
+	const project = `<con:soapui-project name="Returns" xmlns:con="http://eviware.com/soapui/config"><con:interface name="Calc" soapVersion="1_1"><con:operation name="Add" action="http://acme.example/calc/Add"><con:call name="Request 1">${request}</con:call></con:operation></con:interface><con:testSuite name="Flow"><con:testCase name="Sum"><con:testStep type="request" name="First"><con:config><con:interface>Calc</con:interface><con:operation>Add</con:operation><con:request>${request}</con:request></con:config></con:testStep></con:testCase></con:testSuite></con:soapui-project>`;
+
+	const { app, page, errors, userData } = await launch();
+	await page.setViewportSize({ width: 1500, height: 950 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	await client.getByRole("button", { name: "Tests" }).click();
+	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
+	const dialog = client.locator(".soap-import-dialog");
+	await dialog.getByLabel("Text to import").fill(project);
+	await dialog.getByRole("button", { name: "Import the project" }).click();
+	await expect(dialog).toBeHidden();
+	await client.getByRole("button", { name: "Run suite" }).click();
+	await expect(client.locator(".soap-test-verdict")).toHaveText("Passed");
+	expect(soap.seen.at(-1)?.body).toBe(envelope);
+	await expect.poll(() => keeps(userData, ['"name":"First"', '"project":"Returns"'])).toBe(true);
+	expect(errors).toEqual([]);
+	await app.close();
+
+	// What 1.7.2 kept of the same project.
+	const path = join(userData, "extensions", "data", "kalem.soap-client.json");
+	const kept = JSON.parse(await readFile(path, "utf8")) as Record<string, { packed?: number; data?: string }>;
+	const inJson = (text: string) => JSON.stringify(text).slice(1, -1);
+	let changed = 0;
+	for (const [key, value] of Object.entries(kept)) {
+		const packed = value?.packed === 1;
+		const text = packed ? gunzipSync(Buffer.from(value.data ?? "", "base64")).toString("utf8") : JSON.stringify(value);
+		if (!text.includes(inJson(envelope))) continue;
+		const before = text.replaceAll(inJson(envelope), inJson(written));
+		kept[key] = packed ? { ...value, data: gzipSync(before).toString("base64") } : JSON.parse(before);
+		changed++;
+	}
+	expect(changed).toBeGreaterThan(1);
+	await writeFile(path, JSON.stringify(kept));
+
+	const { client: reopened } = await reopen(userData);
+	await reopened.getByRole("button", { name: "Tests" }).click();
+	await reopened.locator('.soap-test-tree [data-step="First"]').click();
+	await expect(reopened.locator(".soap-editor-input")).toHaveValue(envelope);
+	await reopened.getByRole("button", { name: "Services" }).click();
+	await reopened.getByLabel("Saved services").selectOption({ label: "Returns" });
+	await reopened.locator('.soap-ops [data-operation="Add – Request 1"]').click();
+	await expect(reopened.locator(".soap-editor-input")).toHaveValue(envelope);
 });
 
 test("the SOAP client fits a side dock: nothing runs past its edge", async () => {
