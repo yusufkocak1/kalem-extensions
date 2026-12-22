@@ -50,10 +50,18 @@ test("the Elasticsearch extension browses indices, searches documents, edits and
 	await expect(logs.locator(".es-hit")).toHaveCount(3);
 	await expect(logs.locator("thead th")).toHaveText(["_id", "@timestamp", "level", "service", "message"]);
 	await expect(logs.locator(".es-hit").first()).toContainText("disk full");
+	// An answer that comes after a newer search is not shown.
+	const release = es.hold("level:WARN");
+	await logs.getByLabel("Query").fill("level:WARN");
+	await logs.getByLabel("Query").press("Enter");
+	await expect.poll(() => es.requests.some((each) => each.body.includes("level:WARN"))).toBe(true);
 	await logs.getByLabel("Query").fill("level:ERROR");
 	await logs.getByLabel("Query").press("Enter");
 	await expect(logs.locator(".es-hit")).toHaveCount(1);
 	await expect(logs.locator(".x-status")).toContainText("1 documents");
+	release();
+	await page.waitForTimeout(500);
+	await expect(logs.locator(".es-hit")).toContainText("disk full");
 	await logs.locator(".es-hit").click();
 	await expect(logs.locator(".es-detail .es-json")).toContainText('"message": "disk full"');
 	await logs.getByRole("button", { name: "Edit", exact: true }).click();

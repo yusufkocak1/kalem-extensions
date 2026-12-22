@@ -211,3 +211,42 @@ test("the Git extension: local changes with a diff in the documents' place, comm
 	expect(errors).toEqual([]);
 	await app.close();
 });
+
+test("a merge that conflicts says which files and what to do, and the console shows no terminal codes", async () => {
+	const folder = await repository();
+	git(folder, "switch", "-q", "feature");
+	await writeFile(join(folder, "a.txt"), "one\nzwei\nthree\nfour\n");
+	git(folder, "commit", "-q", "-am", "German two");
+	git(folder, "switch", "-q", "main");
+	const { app, page, errors } = await launchIn(folder);
+	await page.setViewportSize({ width: 1500, height: 1000 });
+	const pane = await installSample(app, page, "git", "git", "Git");
+	await pane.getByRole("button", { name: "Trust…" }).click();
+	await pane.locator(".g-dialog").getByRole("button", { name: "Trust", exact: true }).click();
+	await expect(pane.locator(".gp-branch")).toContainText("main");
+
+	const startOf = async (action: RegExp) => {
+		await pane.locator(".gp-branch").click();
+		await pane.locator(".gp-popover").getByRole("menuitem", { name: /^feature/ }).click();
+		await pane.locator(".g-menu").getByRole("menuitem", { name: action }).click();
+	};
+	await startOf(/^Merge 'feature' into/);
+	const notice = pane.locator(".g-notice");
+	await expect(notice).toContainText("1 files conflict.");
+	await expect(notice).toContainText("• a.txt");
+	await expect(notice).toContainText("then press Continue");
+	await expect(notice).not.toContainText("Automatic merge failed");
+	await expect(pane.locator('.gp-file.conflict[data-path="a.txt"]')).toBeVisible();
+	await pane.locator(".gp-banner").getByRole("button", { name: "Abort" }).click();
+	await pane.locator(".g-dialog").getByRole("button", { name: "Abort" }).click();
+	await expect(pane.locator(".gp-file")).toHaveCount(0);
+
+	// A rebase rewrites its progress line with terminal codes.
+	await startOf(/^Rebase 'main' onto/);
+	await expect(notice).toContainText("1 files conflict.");
+	await pane.getByRole("tab", { name: /Console/ }).click();
+	const output = await pane.locator(".gp-console-entry", { hasText: "git rebase" }).locator(".gp-console-output").innerText();
+	expect(output).toContain("could not apply");
+	expect(output).not.toMatch(/[\x1b\r]|\[K/);
+	expect(errors).toEqual([]);
+});

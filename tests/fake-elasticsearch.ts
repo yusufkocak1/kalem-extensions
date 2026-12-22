@@ -102,6 +102,7 @@ export async function fakeElasticsearch() {
 		response.end(JSON.stringify(value));
 	};
 
+	let held: { text: string; until: Promise<void> } | null = null;
 	const server = createServer(async (request: IncomingMessage, response) => {
 		const chunks: Buffer[] = [];
 		for await (const chunk of request) chunks.push(chunk as Buffer);
@@ -120,12 +121,23 @@ export async function fakeElasticsearch() {
 		}
 		requests.push({ method: request.method ?? "GET", path: request.url ?? "/", body, via: "direct" });
 		const [status, value] = route(request.method ?? "GET", request.url ?? "/", body);
+		if (held && body.includes(held.text)) {
+			const { until } = held;
+			held = null;
+			await until;
+		}
 		reply(response, status, value);
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	return {
 		url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
 		requests,
+		/** Keeps the answer to the next request that has `text` in it back, until the function returned is called. */
+		hold: (text: string) => {
+			let release = () => {};
+			held = { text, until: new Promise<void>((resolve) => (release = resolve)) };
+			return release;
+		},
 		doc: (index: string, id: string) => indices.get(index)?.get(id),
 		close: () => new Promise<void>((resolve) => server.close(() => resolve())),
 	};

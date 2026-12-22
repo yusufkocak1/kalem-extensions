@@ -127,13 +127,35 @@ export function startPane(kalem, t, app) {
 				if (answer !== null) return run(label, options.retry);
 				return undefined;
 			}
-			notice(`${label}: ${text}`, "error");
+			const before = conflicted().length;
+			await refreshStatus();
+			if (conflicted().length > 0 && (before === 0 || /conflict|could not apply|unmerged/i.test(text))) {
+				tab = "changes";
+				store("tab", tab);
+				notice(conflictText(label), "error");
+			} else notice(`${label}: ${text}`, "error");
 			return undefined;
 		} finally {
 			busy = null;
 			if (refresh) await refreshAll();
 			else renderHeader();
 		}
+	}
+
+	const conflicted = () => (state?.files ?? []).filter((file) => file.kind === "conflict").map((file) => file.path);
+
+	/** What to do now, in place of what git printed (which is in the console). */
+	function conflictText(label) {
+		const paths = conflicted();
+		const names = paths.slice(0, 5).map((path) => `• ${path}`);
+		if (paths.length > 5) names.push(t("and {0} more", paths.length - 5));
+		return [
+			t("{0} stopped: {1} files conflict.", label, paths.length),
+			...names,
+			state.operation
+				? t("Fix each one under Merge Conflicts (or right-click to take yours or theirs), mark it as resolved, then press Continue. Abort takes everything back.")
+				: t("Fix each one under Merge Conflicts (or right-click to take yours or theirs), then mark it as resolved."),
+		].join("\n");
 	}
 
 	async function pullDiverged() {

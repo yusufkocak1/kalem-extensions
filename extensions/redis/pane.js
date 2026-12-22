@@ -31,7 +31,28 @@ export function startPane(kalem, t, app) {
 		return views.get(id);
 	};
 
+	/** Keys as they are now: one that is gone leaves the tree, a new one joins it unless a filter is on. */
+	function patch(message) {
+		const v = views.get(message.id);
+		if (!open.has(message.id) || !v || v.db !== message.db) return;
+		for (const each of message.keys) {
+			const at = v.keys.findIndex((known) => known.key === each.key);
+			if (each.type === "none") {
+				if (at === -1) continue;
+				v.keys = v.keys.filter((known) => known.key !== each.key);
+				if (v.total !== null) v.total--;
+			} else if (at !== -1) v.keys = v.keys.with(at, each);
+			else if (v.pattern.trim() === "" && (v.type === "" || v.type === each.type)) {
+				v.keys = [...v.keys, each].sort((a, b) => a.key.localeCompare(b.key));
+				if (v.total !== null) v.total = Math.max(v.keys.length, v.cursor === "0" ? v.keys.length : v.total);
+			}
+		}
+		render();
+	}
+
 	kalem.onMessage((message) => {
+		if (message.type === "keys") patch(message);
+		if (message.type === "changed" && open.has(message.id)) void load(message.id, true);
 		if (message.type !== "state") return;
 		state = message;
 		for (const id of [...open]) if (!state.sessions[id]) open.delete(id);

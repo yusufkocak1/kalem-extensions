@@ -77,6 +77,7 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	await topic.getByLabel("Value", { exact: true }).fill("ikinci sipariş");
 	await topic.getByRole("button", { name: "Send", exact: true }).click();
 	await expect(topic.locator(".k-badge.ok")).toHaveText("Sent to partition 0 at offset 1");
+	await expect(pane.locator(".kf-topic")).toHaveText(["orders2p · 2"]);
 	await topic.getByRole("button", { name: "Read", exact: true }).click();
 	const rows = topic.locator(".kf-record");
 	await expect(rows).toHaveCount(2);
@@ -116,14 +117,18 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	await expect(group.locator(".x-empty-small")).toHaveText("No consumer is running in this group.");
 	await group.getByLabel("To", { exact: true }).selectOption("latest");
 	await group.getByRole("button", { name: "Move", exact: true }).click();
+	await expect(group.locator(".x-toolbar")).toContainText("Total lag 1");
+	await group.getByRole("button", { name: "Skip the unread messages?" }).click();
 	await expect(group.locator(".kf-offsets tbody tr")).toHaveText(["orders0220", "orders1000"]);
 	await expect(group.locator(".x-toolbar")).toContainText("Total lag 0");
+	await expect(pane.locator(".kf-group")).toContainText("lag 0");
 
 	await page.locator(".doc-tab", { hasText: "orders" }).click();
 	await topic.getByRole("tab", { name: "Partitions" }).click();
 	await topic.getByRole("button", { name: "Delete the topic" }).click();
 	await topic.getByRole("button", { name: "Delete the topic?" }).click();
 	await expect(page.locator(".doc-tab", { hasText: "orders" })).toHaveCount(0);
+	await expect(pane.locator(".kf-topic")).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
 

@@ -23,12 +23,16 @@ export function startPane(kalem, t, app) {
 
 	async function load(connection) {
 		const v = view(connection.id);
+		const mine = (v.latest = (v.latest ?? 0) + 1);
 		v.loading = true;
 		render();
 		try {
-			v.data = await kalem.call("indices", { id: connection.id, hidden: v.hidden });
+			const found = await kalem.call("indices", { id: connection.id, hidden: v.hidden });
+			if (mine !== v.latest) return;
+			v.data = found;
 			v.error = "";
 		} catch (error) {
+			if (mine !== v.latest) return;
 			v.error = error.message;
 		}
 		v.loading = false;

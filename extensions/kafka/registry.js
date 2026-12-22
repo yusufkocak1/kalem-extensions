@@ -85,15 +85,22 @@ export function startRegistry(kalem, t, app) {
 			render();
 		}
 		await attempt(async () => {
-			detail = await call("subject", subject);
+			const found = await call("subject", subject);
+			if (selected !== subject) return;
+			detail = found;
 			shownVersion = detail.latest;
 			render();
 		});
 	}
 
+	let wanted = null;
 	async function showVersion(version) {
 		await attempt(async () => {
-			shownVersion = await call("version", selected, String(version));
+			const subject = selected;
+			const mine = (wanted = {});
+			const found = await call("version", subject, String(version));
+			if (selected !== subject || mine !== wanted) return;
+			shownVersion = found;
 			render();
 		});
 	}

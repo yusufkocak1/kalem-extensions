@@ -1,4 +1,4 @@
-import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
+import { askButton, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 
 /** A consumer group's tab: its members, the offsets it committed and its lag; moving its offsets. */
 export function startGroup(kalem, t, app) {
@@ -16,14 +16,19 @@ export function startGroup(kalem, t, app) {
 		await load();
 	});
 
+	let latest = 0;
 	async function load() {
+		const mine = ++latest;
 		loading = true;
 		error = "";
 		render();
 		try {
-			info = await kalem.call("group", { id: target.id, group: target.group });
+			const found = await kalem.call("group", { id: target.id, group: target.group });
+			if (mine !== latest) return;
+			info = found;
 			if (!reset.topic && info.offsets.length > 0) reset.topic = info.offsets[0].topic;
 		} catch (failure) {
+			if (mine !== latest) return;
 			error = failure.message;
 		}
 		loading = false;
@@ -46,7 +51,7 @@ export function startGroup(kalem, t, app) {
 				].map(([value, label]) => el("option", { value, text: label, selected: reset.to === value })),
 			),
 			reset.to === "timestamp" ? el("input", { class: "k-input", type: "datetime-local", step: "1", "aria-label": t("Time"), value: reset.time, oninput: (event) => (reset.time = event.target.value) }) : null,
-			button(t("Move"), async () => {
+			askButton(t("Move"), () => (reset.to === "latest" ? t("Skip the unread messages?") : t("Move the offsets?")), async () => {
 				try {
 					await kalem.call("resetOffsets", { id: target.id, group: target.group, topic: reset.topic, to: reset.to, timestamp: reset.time ? Date.parse(reset.time) : 0 });
 					status = t("Moved");
@@ -55,7 +60,7 @@ export function startGroup(kalem, t, app) {
 					error = failure.message;
 					render();
 				}
-			}, "small"),
+			}),
 			el("span", { class: "k-spacer" }),
 			confirmButton("trash", t("Delete the group"), t("Delete the group?"), async () => {
 				try {

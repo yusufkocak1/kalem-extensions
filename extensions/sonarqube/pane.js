@@ -34,12 +34,13 @@ export function startPane(kalem, t, app) {
 	const iconButton = (iconName, title, onclick, extra = {}) =>
 		el("button", { class: "k-button small ghost icon", type: "button", title, "aria-label": title, onclick, ...extra }, [icon(iconName)]);
 
-	async function guard(work) {
+	/** `wanted()` false: a newer question was asked since, and this one's error says nothing any more. */
+	async function guard(work, wanted = () => true) {
 		try {
 			notice = "";
 			return await work();
 		} catch (error) {
-			notice = error.message;
+			if (wanted()) notice = error.message;
 			return null;
 		} finally {
 			render();
@@ -57,33 +58,56 @@ export function startPane(kalem, t, app) {
 		else if (picking && state.url && state.hasToken) await search("");
 	}
 
+	/** Only the latest load is shown: an answer for filters or a branch left since is dropped. */
+	let latest = 0;
 	async function loadView() {
+		const mine = ++latest;
+		const wanted = () => mine === latest;
 		loading = true;
 		render();
 		await guard(async () => {
-			if (view === "overview" || overview === null) overview = await kalem.call("overview");
-			if (view === "issues") await loadIssues(false);
-			if (view === "hotspots") hotspots = await kalem.call("hotspots");
-		});
+			if (view === "overview" || overview === null) {
+				const found = await kalem.call("overview");
+				if (!wanted()) return;
+				overview = found;
+			}
+			if (view === "issues") await loadIssues(false, wanted);
+			if (view === "hotspots") {
+				const found = await kalem.call("hotspots");
+				if (wanted()) hotspots = found;
+			}
+		}, wanted);
+		if (!wanted()) return;
 		loading = false;
 		render();
 	}
 
-	async function loadIssues(more) {
-		filters.page = more ? filters.page + 1 : 1;
+	async function loadIssues(more, wanted) {
+		const page = more ? filters.page + 1 : 1;
 		const reply = await kalem.call("issues", {
-			page: filters.page,
+			page,
 			severities: [...filters.severities],
 			types: filters.type ? [filters.type] : [],
 			newCode: filters.newCode,
 		});
+		if (!wanted()) return;
+		filters.page = page;
 		issues = more && issues ? { ...reply, issues: [...issues.issues, ...reply.issues] } : reply;
 	}
 
+	async function loadMore() {
+		const now = latest;
+		const wanted = () => now === latest;
+		await guard(() => loadIssues(true, wanted), wanted);
+	}
+
+	let searched = 0;
 	async function search(q) {
+		const mine = ++searched;
 		await guard(async () => {
-			found = await kalem.call("searchProjects", q);
-		});
+			const projects = await kalem.call("searchProjects", q);
+			if (mine === searched) found = projects;
+		}, () => mine === searched);
 	}
 
 	async function choose(key, branch = "") {
@@ -337,7 +361,7 @@ export function startPane(kalem, t, app) {
 						),
 						issues.issues.length < issues.total
 							? el("div", { class: "sq-more" }, [
-									button(t("Load more ({0} of {1})", issues.issues.length, issues.total), () => void guard(() => loadIssues(true)), "small"),
+									button(t("Load more ({0} of {1})", issues.issues.length, issues.total), () => void loadMore(), "small"),
 								])
 							: null,
 					]),

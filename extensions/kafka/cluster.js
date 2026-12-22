@@ -75,7 +75,9 @@ export function startCluster(kalem, t, app) {
 		configs = null;
 		render();
 		if (broker !== null) await attempt(async () => {
-			configs = await kalem.call("brokerConfigs", { id: target.id, broker });
+			const found = await kalem.call("brokerConfigs", { id: target.id, broker });
+			if (broker !== id) return;
+			configs = found;
 			render();
 		});
 	}

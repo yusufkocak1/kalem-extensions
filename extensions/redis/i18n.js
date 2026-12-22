@@ -1,4 +1,5 @@
 const TR = {
+	"There is already a key named {0}.": "{0} adında bir anahtar zaten var.",
 	"{0} changes data.": "{0} veriyi değiştirir.",
 	"{0} is read-only: {1} changes data.": "{0} salt okunur: {1} veriyi değiştirir.",
 	"{0} keys": "{0} anahtar",
