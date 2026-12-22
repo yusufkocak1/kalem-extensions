@@ -184,7 +184,7 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 				),
 			),
 			foldedList(
-				t("Groovy steps"),
+				t("Groovy scripts"),
 				t("imported, but Kalem cannot run these as they are"),
 				project.groovy,
 			),

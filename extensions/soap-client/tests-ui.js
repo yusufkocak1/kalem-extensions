@@ -22,6 +22,7 @@ const ASSERTION_LABELS = {
 	xpath: "XPath match",
 	status: "HTTP status",
 	sla: "Response SLA",
+	script: "Script assertion",
 };
 
 const dotKind = (status) =>
@@ -805,6 +806,30 @@ export function createTests({
 		]);
 	}
 
+	/** A script's editor, and a notice of what in it Kalem cannot run. */
+	function scriptEditor(holder, label) {
+		const problems = el("div", { class: "k-notice warn soap-script-problems" });
+		const check = () => {
+			const found = scriptProblems(holder.script ?? "", t);
+			problems.hidden = found.length === 0;
+			problems.replaceChildren(icon("alert"), el("span", { text: found.join(" · ") }));
+		};
+		let timer;
+		const editor = codeEditor(
+			holder.script,
+			(value) => {
+				holder.script = value;
+				save();
+				clearTimeout(timer);
+				timer = setTimeout(check, 400);
+			},
+			label,
+			highlightGroovy,
+		);
+		check();
+		return { editor, problems };
+	}
+
 	function assertionCard(step, assertion, render) {
 		const on = el("input", { type: "checkbox", "aria-label": t("Enabled") });
 		on.checked = assertion.on !== false;
@@ -882,6 +907,16 @@ export function createTests({
 					t("At most (ms)"),
 					textInput(String(assertion.ms ?? ""), set("ms"), { "aria-label": t("At most (ms)") }),
 				),
+			);
+		} else if (assertion.type === "script") {
+			const { editor, problems } = scriptEditor(assertion, t("Script assertion"));
+			fields.push(
+				el("p", {
+					class: "k-muted k-small",
+					text: t("It fails when an assert fails. log, context and messageExchange are here as in SoapUI."),
+				}),
+				el("div", { class: "soap-assert-script" }, [editor]),
+				problems,
 			);
 		}
 		const result = results.get(step.id)?.assertions?.find((each) => each.id === assertion.id);
@@ -1109,6 +1144,9 @@ export function createTests({
 										el("span", { class: `k-dot ${dotKind(each.status)}` }),
 										el("strong", { text: t(ASSERTION_LABELS[each.type] ?? each.type) }),
 										el("span", { class: "k-name k-muted", text: each.message }),
+										each.log?.length > 0
+											? el("pre", { class: "k-code wrap soap-assert-log", text: each.log.map((one) => one.text).join("\n") })
+											: null,
 									]),
 								),
 					),
@@ -1540,25 +1578,7 @@ export function createTests({
 	}
 
 	function drawScriptStep(suite, testCase, step) {
-		const problems = el("div", { class: "k-notice warn soap-script-problems" });
-		const check = () => {
-			const found = scriptProblems(step.script ?? "", t);
-			problems.hidden = found.length === 0;
-			problems.replaceChildren(icon("alert"), el("span", { text: found.join(" · ") }));
-		};
-		let timer;
-		const editor = codeEditor(
-			step.script,
-			(value) => {
-				step.script = value;
-				save();
-				clearTimeout(timer);
-				timer = setTimeout(check, 400);
-			},
-			t("Groovy script"),
-			highlightGroovy,
-		);
-		check();
+		const { editor, problems } = scriptEditor(step, t("Groovy script"));
 		return [
 			stepToolbar(suite, testCase, step, [
 				runButton(t("Run step"), () => void start(suite, { caseId: testCase.id, stepId: step.id })),

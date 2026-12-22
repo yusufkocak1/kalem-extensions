@@ -384,7 +384,7 @@ const TR = {
 	"Reading {name}": "{name} okunuyor",
 	"This project was imported before: importing it again replaces its suites and requests, with the changes made to them here.": "Bu proje daha önce içe aktarılmış: yeniden aktarmak test suite'lerini ve isteklerini, burada yaptığınız değişikliklerle birlikte, yenisiyle değiştirir.",
 	"test cases": "test case",
-	"Groovy steps": "Groovy adımları",
+	"Groovy scripts": "Groovy script'leri",
 	"imported, but Kalem cannot run these as they are": "içe aktarılır, ama Kalem bunları bu haliyle çalıştıramaz",
 	"Other parts": "Diğer parçalar",
 	"left out: Kalem has no such step or assertion": "alınmadı: Kalem'de böyle bir adım ya da assertion yok",
@@ -435,6 +435,8 @@ const TR = {
 	"Unknown time zone: {zone}": "Bilinmeyen saat dilimi: {zone}",
 	"{name} does not take these arguments: {values}": "{name} şu değerleri almaz: {values}",
 	"{name} is not XML": "{name} XML değil",
+	"Script assertion": "Script assertion",
+	"It fails when an assert fails. log, context and messageExchange are here as in SoapUI.": "Bir assert tutmazsa başarısız olur. log, context ve messageExchange SoapUI'deki gibi kullanılır.",
 };
 
 export function translator(language) {

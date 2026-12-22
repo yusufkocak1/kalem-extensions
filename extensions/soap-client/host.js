@@ -5,7 +5,8 @@ import { translator } from "./i18n.js";
 import { normalizePlan, runLoad } from "./loadtest.js";
 import { mockRoute, upsertRoute } from "./mock.js";
 import { createStore } from "./store.js";
-import { newId, report, runSuite } from "./testing.js";
+import { fillIn } from "./inline.js";
+import { newId, report, requestScope, runSuite } from "./testing.js";
 import { faultOf, readWsdl } from "./wsdl.js";
 
 const MAX_RECENT = 100;
@@ -213,7 +214,10 @@ export async function activate(kalem) {
 	/** The request as it would go: environment, SOAP headers and auth applied. */
 	async function prepare(input) {
 		const env = await environmentOf(input?.environment);
-		const request = inEnvironment(
+		const values = valuesOfEnvironment(env);
+		// A test step's request comes filled in; a `${=…}` left there is a text of its own.
+		const scope = input?.filled ? { env: values } : requestScope(values, { t });
+		const request = await inEnvironment(
 			{
 				endpoint: String(input?.endpoint ?? "").trim(),
 				action: String(input?.action ?? ""),
@@ -222,6 +226,7 @@ export async function activate(kalem) {
 				auth: normalizeAuth(input?.auth, input ?? {}),
 			},
 			env,
+			(text) => fillIn(text, scope),
 		);
 		const split = splitCredentials(request.endpoint);
 		if (split !== null) {
@@ -592,7 +597,7 @@ export async function activate(kalem) {
 		try {
 			const env = await environmentOf(undefined);
 			return await runSuite(suite, {
-				call,
+				call: (request) => call({ ...request, filled: true }),
 				envValues: valuesOfEnvironment(env),
 				only,
 				t,
@@ -622,9 +627,15 @@ export async function activate(kalem) {
 		const state = { stopped: false };
 		loads.set(runId, state);
 		const plan = normalizePlan(input?.plan);
+		const changes = JSON.stringify([input?.request, prepared.env]).includes("${=");
 		const send = async () => {
-			const sent = await applyAuth(request.auth, { headers, envelope: request.envelope });
-			const response = await kalem.http.fetch(request.endpoint, {
+			const { endpoint, sent } = changes
+				? await prepare(input?.request).then((each) => ({ endpoint: each.request.endpoint, sent: each.sent }))
+				: {
+						endpoint: request.endpoint,
+						sent: await applyAuth(request.auth, { headers, envelope: request.envelope }),
+					};
+			const response = await kalem.http.fetch(endpoint, {
 				method: "POST",
 				headers: sent.headers,
 				body: sent.envelope,

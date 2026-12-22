@@ -2,8 +2,9 @@
 
 import { checkScript, runScript } from "./groovy.js";
 import { ScriptError } from "./groovy-parser.js";
-import { Class, Obj, Thrown, toIndex, toText } from "./groovy-values.js";
-import { expand, fill, readStep } from "./testing.js";
+import { Class, Obj, Thrown, items, toIndex, toText } from "./groovy-values.js";
+import { fillIn, inlineScripts } from "./inline.js";
+import { fill, readStep, sleep } from "./testing.js";
 import { parse, xpathAll } from "./xpath.js";
 
 const MAX_LOG = 500;
@@ -11,9 +12,20 @@ const MAX_MESSAGE = 300;
 
 const SOAPUI_CLASSES = ["GroovyUtils", "XmlHolder", "Thread"];
 
+/** A `${=…}` that failed. */
+export class InlineError extends Error {}
+
 /** What a script uses that Kalem cannot run, as texts; an empty list when it is all there. */
 export const scriptProblems = (source, t = (text) => text) =>
 	checkScript(source, SOAPUI_CLASSES).map((error) => describe(error, t));
+
+/** The same for the `${=…}` of a text. */
+export const inlineProblems = (text, t = (each) => each) =>
+	inlineScripts(text).flatMap((script) =>
+		checkScript(script.replace(/\$\{[^}]*\}/g, "0"), SOAPUI_CLASSES).map(
+			(error) => `\${=${script}}: ${fill(t(error.text), error.values)}`,
+		),
+	);
 
 function describe(error, t) {
 	const text =
@@ -25,7 +37,8 @@ function describe(error, t) {
 	return error.line ? fill(t("Line {line}: {error}"), { line: error.line, error: text }) : text;
 }
 
-export async function runStepScript(step, run, { t, wait, stopped = () => false }) {
+/** Runs a script of a step (or of none) with SoapUI's variables, and `more(objects)` beside them. */
+async function runWith(source, step, run, { t = (text) => text, wait = sleep, stopped = () => false }, more = () => ({})) {
 	const { scope, testCase } = run;
 	const lines = [];
 	const sets = new Map();
@@ -136,6 +149,30 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 			{ text: () => name },
 		);
 
+	/** Each header's values, its name in any case; `#status#` is the status line. */
+	const headersOf = (headers, response = null) => {
+		const all = new Map(Object.entries(headers ?? {}).map(([key, value]) => [key, [String(value)]]));
+		if (response) all.set("#status#", [`HTTP/1.1 ${response.status} ${response.statusText ?? ""}`.trim()]);
+		const read = (name) => {
+			const wanted = toText(name).toLowerCase();
+			return [...all].find(([key]) => key.toLowerCase() === wanted)?.[1] ?? null;
+		};
+		const size = () => BigInt(all.size);
+		return new Obj(
+			"Headers",
+			{
+				get: (name, other) => (other === undefined ? read(name) : (read(name)?.[0] ?? other)),
+				getAt: read,
+				propertyMissing: read,
+				containsKey: (name) => read(name) !== null,
+				hasValues: (name) => read(name) !== null,
+				getKeys: () => [...all.keys()],
+				keySet: () => new Set(all.keys()),
+				size,
+			},
+			{ text: () => toText(all), iterate: () => items(all) },
+		);
+	};
 	const responseOf = (each) => {
 		const response = run.responses.get(each.id);
 		if (!response) return null;
@@ -150,8 +187,7 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 				getTimeTaken: () => BigInt(Math.round(response.time ?? 0)),
 				getContentLength: () => BigInt(body().length),
 				getStatusCode: () => BigInt(response.status ?? 0),
-				getResponseHeaders: () =>
-					new Map(Object.entries(response.headers ?? {}).map(([key, value]) => [key, [String(value)]])),
+				getResponseHeaders: () => headersOf(response.headers, response),
 			},
 			{ text: body },
 		);
@@ -242,11 +278,11 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 	});
 
 	const shared = scope.contextValues ?? (scope.contextValues = new Map());
-	const readContext = (name) => {
+	const readContext = async (name) => {
 		const key = toText(name);
 		if (shared.has(key)) return shared.get(key);
 		const written = `\${${key}}`;
-		const value = expand(written, scope);
+		const value = await fillIn(written, scope);
 		return value === written ? null : value;
 	};
 	const writeContext = (name, value) => {
@@ -255,10 +291,10 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 		return null;
 	};
 	const context = new Obj("Context", {
-		expand: (value) => expand(text(value), scope),
+		expand: (value) => fillIn(text(value), scope),
 		getTestCase: () => caseOf(testCase),
 		getTestRunner: () => testRunner,
-		getCurrentStep: () => stepOf(step),
+		getCurrentStep: () => (step ? stepOf(step) : null),
 		getProperty: readContext,
 		setProperty: writeContext,
 		get: readContext,
@@ -293,18 +329,19 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 		const doc = parse(xml);
 		if (doc === null) throw new ScriptError("{name} is not XML", { name: from ? given : "XmlHolder" });
 		const namespaces = new Map();
-		const find = (path) => {
+		const find = async (path) => {
+			const expression = await fillIn(toText(path), scope);
 			try {
-				return xpathAll(doc, expand(toText(path), scope), Object.fromEntries([...namespaces].map(([key, uri]) => [toText(key), toText(uri)])));
+				return xpathAll(doc, expression, Object.fromEntries([...namespaces].map(([key, uri]) => [toText(key), toText(uri)])));
 			} catch (error) {
 				throw new ScriptError("XPath: {error}", { error: error.message });
 			}
 		};
 		const textOf = (node) => (typeof node === "string" ? node : node.textContent);
-		const values = (path) => find(path).map(textOf);
-		const get = (path) => values(path)[0] ?? null;
-		const set = (path, value) => {
-			const [node] = find(path);
+		const values = async (path) => (await find(path)).map(textOf);
+		const get = async (path) => (await values(path))[0] ?? null;
+		const set = async (path, value) => {
+			const [node] = await find(path);
 			if (node !== undefined && typeof node !== "string") node.textContent = text(value);
 			return null;
 		};
@@ -320,13 +357,13 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 				getNodeValue: get,
 				getNodeValues: values,
 				setNodeValue: set,
-				getAt: (path) => {
-					const all = values(path);
+				getAt: async (path) => {
+					const all = await values(path);
 					return all.length > 1 ? all : (all[0] ?? null);
 				},
 				putAt: set,
-				removeDomNodes: (path) => {
-					const nodes = find(path).filter((each) => typeof each !== "string");
+				removeDomNodes: async (path) => {
+					const nodes = (await find(path)).filter((each) => typeof each !== "string");
 					for (const node of nodes) node.remove?.();
 					return BigInt(nodes.length);
 				},
@@ -345,10 +382,11 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 		log: new Obj("Logger", Object.fromEntries(["trace", "debug", "info", "warn", "error", "fatal"].map((level) => [level, print(level)]))),
 		context,
 		testRunner,
+		...more({ stepOf, caseOf, responseOf, headersOf, project, suite }),
 	};
 	const classes = {
 		GroovyUtils: new Class("GroovyUtils", {
-			create: () => new Obj("GroovyUtils", { getXmlHolder: xmlHolder, expand: (value) => expand(text(value), scope) }),
+			create: () => new Obj("GroovyUtils", { getXmlHolder: xmlHolder, expand: (value) => fillIn(text(value), scope) }),
 		}),
 		XmlHolder: new Class("XmlHolder", { create: xmlHolder }),
 	};
@@ -361,7 +399,7 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 		log: lines,
 	});
 	try {
-		const out = await runScript(String(step.script ?? ""), {
+		const out = await runScript(String(source ?? ""), {
 			variables,
 			classes,
 			print: print("info"),
@@ -369,7 +407,6 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 			stopped,
 		});
 		const result = text(out);
-		run.results.set(step.id, result);
 		if (failure !== null) return done("fail", failure, result);
 		const parts = [...sets.values()].map((each) => `${each.property} = ${each.value}`);
 		return done("pass", result || parts.join(", ") || lines.at(-1)?.text || t("The script ran"), result);
@@ -377,5 +414,67 @@ export async function runStepScript(step, run, { t, wait, stopped = () => false 
 		if (stopped()) return done("skip", t("Stopped"));
 		if (!(error instanceof ScriptError) && !(error instanceof Thrown)) throw error;
 		return done(error.type === "AssertionError" ? "fail" : "error", describe(error, t));
+	}
+}
+
+export async function runStepScript(step, run, options) {
+	const done = await runWith(step.script, step, run, options);
+	if (done.result !== undefined) run.results.set(step.id, done.result);
+	return done;
+}
+
+/** A script assertion on a step's response, with SoapUI's `messageExchange`. */
+export const runAssertionScript = (assertion, step, request, run, options) =>
+	runWith(assertion.script, step, run, options, ({ stepOf, caseOf, responseOf, headersOf }) => {
+		const response = run.responses.get(step.id);
+		const { members } = responseOf(step);
+		const sent = () => response.sentEnvelope ?? request.envelope;
+		const modelItem = () =>
+			new Obj(
+				"Request",
+				{
+					...stepOf(step).members.getTestRequest().members,
+					getTestStep: () => stepOf(step),
+					getTestCase: () => caseOf(run.testCase),
+				},
+				{ text: () => step.name },
+			);
+		return {
+			messageExchange: new Obj("MessageExchange", {
+				getResponse: () => responseOf(step),
+				getResponseContent: members.getContentAsString,
+				getResponseContentAsXml: members.getContentAsString,
+				getResponseHeaders: members.getResponseHeaders,
+				getResponseStatusCode: members.getStatusCode,
+				getTimeTaken: members.getTimeTaken,
+				hasResponse: () => true,
+				getRequestContent: sent,
+				getRequestContentAsXml: sent,
+				getRequestHeaders: () => headersOf(response.sentHeaders ?? request.headers),
+				getEndpoint: () => response.endpoint ?? request.endpoint,
+				getModelItem: modelItem,
+				getOperation: () => new Obj("Operation", { getName: () => step.operation ?? step.name }),
+			}),
+		};
+	});
+
+const MAX_INLINE = 10;
+
+/** One `${=…}`: its value as a text. */
+export async function runInline(source, run, options) {
+	run.inline = (run.inline ?? 0) + 1;
+	try {
+		const done =
+			run.inline > MAX_INLINE
+				? { status: "error", message: options.t("The script calls itself too deep") }
+				: await runWith(source, null, run, options, ({ caseOf, suite, project }) => ({
+						testCase: caseOf(run.testCase),
+						testSuite: suite(),
+						project: project(),
+					}));
+		if (done.status !== "pass") throw new InlineError(`\${=${source}}: ${done.message}`);
+		return done.result;
+	} finally {
+		run.inline -= 1;
 	}
 }

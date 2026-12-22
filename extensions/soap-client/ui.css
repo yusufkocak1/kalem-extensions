@@ -1108,6 +1108,30 @@
 	white-space: normal;
 }
 
+.soap-assert-results .k-list-item:has(.soap-assert-log) {
+	flex-wrap: wrap;
+}
+
+.soap-assert-log {
+	flex-basis: 100%;
+	margin: 4px 0 0;
+	max-height: 160px;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+
+.soap-assert-script {
+	position: relative;
+	height: 170px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.soap-assert-card .soap-script-problems {
+	margin: 0;
+}
+
 .soap-pretty-line {
 	padding-bottom: 0;
 }

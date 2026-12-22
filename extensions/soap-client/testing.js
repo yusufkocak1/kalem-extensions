@@ -1,7 +1,8 @@
 /** Test suites as SoapUI has them: suites of test cases, each a list of steps, run in order. */
 
-import { mapAuth, normalizeAuth } from "./auth.js";
-import { runStepScript } from "./script-step.js";
+import { normalizeAuth } from "./auth.js";
+import { fillAuth, fillIn, guard, scriptedValues } from "./inline.js";
+import { InlineError, runAssertionScript, runInline, runStepScript } from "./script-step.js";
 import { xpathSet, xpathValue } from "./xpath.js";
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -14,6 +15,7 @@ export const ASSERTION_TYPES = [
 	"xpath",
 	"status",
 	"sla",
+	"script",
 ];
 
 export const STEP_TYPES = ["request", "transfer", "groovy", "delay"];
@@ -29,6 +31,8 @@ export function defaultAssertion(type) {
 			return { id: newId(), type, codes: "200" };
 		case "sla":
 			return { id: newId(), type, ms: 1000 };
+		case "script":
+			return { id: newId(), type, script: "assert messageExchange.responseContent != null\n" };
 		default:
 			return { id: newId(), type };
 	}
@@ -40,31 +44,6 @@ export const valuesOf = (rows) =>
 			.filter((row) => row.on !== false && row.key !== "")
 			.map((row) => [row.key, String(row.value ?? "")]),
 	);
-
-const PROPERTY = /\$\{(?:#(TestCase|TestSuite|Project|Env)#|([^}#$=]+)#)?([^}]+)\}/g;
-
-/**
- * `${name}`, `${#TestCase#name}`, `${#TestSuite#name}`, `${#Env#name}` and an earlier step's
- * `${step#result}` or `${step#Response#//xpath}`; an unknown one stays as written.
- */
-export function expand(text, scope, depth = 0) {
-	return String(text ?? "").replace(PROPERTY, (whole, level, step, name) => {
-		if (step !== undefined) return scope.step?.(step.trim(), name.trim()) ?? whole;
-		const key = name.trim();
-		const from =
-			level === "TestSuite" || level === "Project"
-				? [scope.suite]
-				: level === "TestCase"
-					? [scope.testCase]
-					: level === "Env"
-						? [scope.env]
-						: [scope.context, scope.testCase, scope.suite, scope.env];
-		for (const values of from)
-			if (values && Object.hasOwn(values, key))
-				return depth < 5 ? expand(values[key], scope, depth + 1) : values[key];
-		return whole;
-	});
-}
 
 /** An earlier step's property, as SoapUI names them; undefined when it has none. */
 function stepValue(run, name, rest) {
@@ -107,7 +86,7 @@ export const fill = (text, values) =>
 	);
 
 /** One assertion on a response; `t` translates its message. */
-export function checkAssertion(assertion, response, scope, t = (text) => text) {
+export async function checkAssertion(assertion, response, scope, t = (text) => text) {
 	const body = response.body ?? "";
 	const say = (pass, text, values = {}) => ({
 		id: assertion.id,
@@ -128,7 +107,7 @@ export function checkAssertion(assertion, response, scope, t = (text) => text) {
 				: say(false, "The response is not a SOAP fault");
 		case "contains":
 		case "notContains": {
-			const token = expand(assertion.token, scope);
+			const token = await fillIn(assertion.token, scope);
 			const has = assertion.ignoreCase
 				? body.toLocaleLowerCase().includes(token.toLocaleLowerCase())
 				: body.includes(token);
@@ -137,11 +116,12 @@ export function checkAssertion(assertion, response, scope, t = (text) => text) {
 			return say(!has, has ? "Contains “{token}”" : "Does not contain “{token}”", { token });
 		}
 		case "xpath": {
-			const expected = expand(assertion.expected, scope).trim();
+			const expected = (await fillIn(assertion.expected, scope)).trim();
 			let actual;
 			try {
-				actual = xpathValue(body, expand(assertion.expression, scope));
+				actual = xpathValue(body, await fillIn(assertion.expression, scope));
 			} catch (error) {
+				if (error instanceof InlineError) throw error;
 				return say(
 					false,
 					error.message === "not-xml" ? "The response is not XML" : "XPath: {error}",
@@ -167,7 +147,7 @@ export function checkAssertion(assertion, response, scope, t = (text) => text) {
 			);
 		}
 		case "sla": {
-			const ms = Number(expand(String(assertion.ms ?? ""), scope));
+			const ms = Number(await fillIn(String(assertion.ms ?? ""), scope));
 			return say(response.time <= ms, "Answered in {time} ms (limit {ms} ms)", {
 				time: response.time,
 				ms,
@@ -178,7 +158,7 @@ export function checkAssertion(assertion, response, scope, t = (text) => text) {
 	}
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const MAX_RUNS = 2000;
 const MAX_DEPTH = 20;
 const elapsed = (started) => Math.round(performance.now() - started);
@@ -189,7 +169,7 @@ async function runStep(step, run, options) {
 	const { steps } = run.testCase;
 	if (step.type === "groovy") return runStepScript(step, run, { ...options, t, wait });
 	if (step.type === "delay") {
-		const ms = Math.max(0, Number(expand(String(step.ms ?? 0), scope)) || 0);
+		const ms = Math.max(0, Number(await fillIn(String(step.ms ?? 0), scope)) || 0);
 		await wait(ms);
 		return { status: "pass", message: fill(t("Waited {ms} ms"), { ms }) };
 	}
@@ -212,8 +192,9 @@ async function runStep(step, run, options) {
 				value =
 					script && !transfer.expression?.trim()
 						? text
-						: xpathValue(text, expand(transfer.expression, scope));
+						: xpathValue(text, await fillIn(transfer.expression, scope));
 			} catch (error) {
+				if (error instanceof InlineError) throw error;
 				return {
 					status: "fail",
 					message:
@@ -238,10 +219,12 @@ async function runStep(step, run, options) {
 				try {
 					changed = xpathSet(
 						envelopes.get(request?.id) ?? request?.envelope,
-						expand(transfer.targetPath, scope),
-						value,
+						await fillIn(transfer.targetPath, scope),
+						guard(value),
 					);
-				} catch {}
+				} catch (error) {
+					if (error instanceof InlineError) throw error;
+				}
 				if (changed === null)
 					return {
 						status: "fail",
@@ -267,14 +250,14 @@ async function runStep(step, run, options) {
 	}
 	const headers = {};
 	for (const [key, value] of Object.entries(valuesOf(step.headers)))
-		headers[expand(key, scope)] = expand(value, scope);
+		headers[await fillIn(key, scope)] = await fillIn(value, scope);
 	const request = {
 		version: step.version === "1.2" ? "1.2" : "1.1",
-		endpoint: expand(run.endpoints.get(step.id) ?? step.endpoint, scope),
-		action: expand(step.action, scope),
-		envelope: expand(envelopes.get(step.id) ?? step.envelope, scope),
+		endpoint: await fillIn(run.endpoints.get(step.id) ?? step.endpoint, scope),
+		action: await fillIn(step.action, scope),
+		envelope: await fillIn(envelopes.get(step.id) ?? step.envelope, scope),
 		headers,
-		auth: mapAuth(normalizeAuth(step.auth, step), (value) => expand(value, scope)),
+		auth: await fillAuth(normalizeAuth(step.auth, step), (value) => fillIn(value, scope)),
 	};
 	let response;
 	try {
@@ -283,9 +266,20 @@ async function runStep(step, run, options) {
 		return { status: "error", message: error.message, request };
 	}
 	responses.set(step.id, response);
-	const assertions = (step.assertions ?? [])
-		.filter((each) => each.on !== false)
-		.map((each) => checkAssertion(each, response, scope, t));
+	const assertions = [];
+	for (const each of (step.assertions ?? []).filter((one) => one.on !== false)) {
+		if (each.type === "script") {
+			const { status, message, log } = await runAssertionScript(each, step, request, run, { ...options, t, wait });
+			assertions.push({ id: each.id, type: each.type, status: status === "pass" ? "pass" : "fail", message, log });
+			continue;
+		}
+		try {
+			assertions.push(await checkAssertion(each, response, scope, t));
+		} catch (error) {
+			if (!(error instanceof InlineError)) throw error;
+			assertions.push({ id: each.id, type: each.type, status: "fail", message: error.message });
+		}
+	}
 	const failed = assertions.filter((each) => each.status === "fail").length;
 	return {
 		status: failed === 0 ? "pass" : "fail",
@@ -331,6 +325,8 @@ async function runCase(testCase, suite, suiteScope, caseValues, options) {
 		env: options.envValues ?? {},
 		context: {},
 		step: (name, rest) => stepValue(run, name, rest),
+		scripted: scriptedValues(before, valuesOf(suite.properties), options.envValues),
+		run: (script) => runInline(script, run, { ...options, t }),
 	};
 	const kept = only.stepId ? memory.get(testCase.id) : undefined;
 	recall(scope.testCase, kept?.values);
@@ -359,7 +355,10 @@ async function runCase(testCase, suite, suiteScope, caseValues, options) {
 		const result =
 			depth > MAX_DEPTH || steps.length >= MAX_RUNS
 				? { status: "error", message: t("The steps run each other without an end") }
-				: await runStep(step, run, options);
+				: await runStep(step, run, options).catch((error) => {
+						if (!(error instanceof InlineError)) throw error;
+						return stopped() ? { status: "skip", message: t("Stopped") } : { status: "error", message: error.message };
+					});
 		depth -= 1;
 		result.time = elapsed(stepStarted);
 		return finish(step, result);
@@ -448,4 +447,27 @@ export function report(result) {
 		}
 	}
 	return lines.join("\n");
+}
+
+/** The scope of a request sent outside the test cases: its environment, and `${=…}`. */
+export function requestScope(envValues, options) {
+	const run = {
+		suite: { name: "", cases: [] },
+		testCase: { id: "", name: "", steps: [] },
+		caseValues: () => ({}),
+		responses: new Map(),
+		results: new Map(),
+		envelopes: new Map(),
+		endpoints: new Map(),
+		disabled: new Map(),
+		scope: {
+			suite: {},
+			testCase: {},
+			env: envValues,
+			context: {},
+			scripted: scriptedValues(envValues),
+			run: (script) => runInline(script, run, options),
+		},
+	};
+	return run.scope;
 }

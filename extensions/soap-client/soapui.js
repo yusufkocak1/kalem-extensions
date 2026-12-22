@@ -1,7 +1,7 @@
 /** A SoapUI project (…-soapui-project.xml): its test suites, and its requests as calls. */
 
 import { normalizeAuth } from "./auth.js";
-import { scriptProblems } from "./script-step.js";
+import { inlineProblems, scriptProblems } from "./script-step.js";
 import { defaultAssertion, newId } from "./testing.js";
 
 export const isSoapUiProject = (text) =>
@@ -58,6 +58,7 @@ const ASSERTIONS = {
 	"XPath Match": "xpath",
 	"Valid HTTP Status Codes": "status",
 	"Response SLA Assertion": "sla",
+	GroovyScriptAssertion: "script",
 };
 
 function assertionOf(node, skipped, where) {
@@ -76,6 +77,7 @@ function assertionOf(node, skipped, where) {
 		assertion.expected = text(config, "content");
 	} else if (kind === "status") assertion.codes = text(config, "codes");
 	else if (kind === "sla") assertion.ms = Number(text(config, "SLA")) || 1000;
+	else if (kind === "script") assertion.script = text(config, "scriptText");
 	if (node.getAttribute("disabled") === "true") assertion.on = false;
 	return assertion;
 }
@@ -87,7 +89,7 @@ function rewrite(value, stepNames) {
 	return out;
 }
 
-export function parseSoapUiProject(source, t) {
+export function parseSoapUiProject(source, t = (text) => text) {
 	const doc = new DOMParser().parseFromString(source, "application/xml");
 	if (doc.querySelector("parsererror")) return { error: "This is not well-formed XML." };
 	const project = doc.documentElement;
@@ -120,9 +122,11 @@ export function parseSoapUiProject(source, t) {
 	}
 
 	const skipped = [];
-	/** Groovy steps that use something Kalem cannot run; they are imported all the same. */
+	/** Scripts that use something Kalem cannot run; they are imported all the same. */
 	const groovy = [];
-	let scripts = 0;
+	const inspect = (where, problems) => {
+		if (problems.length > 0) groovy.push(`${where}: ${problems.join("; ")}`);
+	};
 	const projectProperties = propertiesOf(project);
 	const suites = kids(project, "testSuite").map((suiteNode) => {
 		const suiteName = suiteNode.getAttribute("name") ?? "TestSuite";
@@ -187,6 +191,12 @@ export function parseSoapUiProject(source, t) {
 								return each;
 							}),
 					};
+					for (const each of step.assertions)
+						if (each.type === "script") inspect(`${where} › ${t("Script assertion")}`, scriptProblems(each.script, t));
+					inspect(
+						where,
+						[step.endpoint, step.envelope, ...step.headers.map((row) => row.value)].flatMap((each) => inlineProblems(each, t)),
+					);
 				} else if (type === "transfer") {
 					const transfers = [];
 					for (const transfer of kids(config, "transfers")) {
@@ -232,9 +242,7 @@ export function parseSoapUiProject(source, t) {
 				} else if (type === "groovy") {
 					const script = text(config, "script");
 					step = { id: newId(), type: "groovy", name, script };
-					scripts += 1;
-					const problems = scriptProblems(script, t);
-					if (problems.length > 0) groovy.push(`${where}: ${problems.join("; ")}`);
+					inspect(where, scriptProblems(script, t));
 				} else skipped.push(`${where} (${type})`);
 				if (step === null) continue;
 				if (disabled) step.disabled = true;
@@ -264,6 +272,5 @@ export function parseSoapUiProject(source, t) {
 		calls: calls.filter((each) => each.envelope.trim() !== ""),
 		skipped,
 		groovy,
-		scripts,
 	};
 }

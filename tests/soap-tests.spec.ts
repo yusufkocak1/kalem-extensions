@@ -218,8 +218,7 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 		"1 test suites, 1 test cases, 6 steps, 1 requests",
 	);
 	const left = dialog.locator(".soap-import-skipped");
-	await expect(left.filter({ hasText: "Other parts" })).toContainText("Script Assertion");
-	await expect(left.filter({ hasText: "Groovy steps" })).toHaveCount(0);
+	await expect(left).toHaveCount(0);
 	await dialog.getByRole("button", { name: "Import the project" }).click();
 
 	const tree = client.locator(".soap-test-tree");
@@ -249,7 +248,7 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 	expect(divide?.headers["content-type"]).toContain("application/soap+xml");
 
 	await tree.locator('[data-step="Add"]').click();
-	await expect(client.locator('.soap-assert-results [data-status="pass"]')).toHaveCount(4);
+	await expect(client.locator('.soap-assert-results [data-status="pass"]')).toHaveCount(5);
 
 	await client.getByRole("button", { name: "Services" }).click();
 	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");
@@ -599,7 +598,7 @@ test("the SOAP client runs a SoapUI project's Groovy steps, and passes on what t
 	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
 	const dialog = client.locator(".soap-import-dialog");
 	await dialog.getByLabel("Text to import").fill(groovyProject(soap.wsdl.replace("?wsdl", "")));
-	const left = dialog.locator(".soap-import-skipped").filter({ hasText: "Groovy steps" });
+	const left = dialog.locator(".soap-import-skipped").filter({ hasText: "Groovy scripts" });
 	await expect(left.locator("li")).toHaveText([/› Files: Line 1: Kalem does not have File for scripts$/]);
 	await dialog.getByRole("button", { name: "Import the project" }).click();
 
@@ -635,5 +634,76 @@ test("the SOAP client runs a SoapUI project's Groovy steps, and passes on what t
 	await expect(client.locator(".soap-test-verdict")).toHaveText("Skipped");
 	await editor.fill("if (x {");
 	await expect(client.locator(".soap-script-problems")).toHaveText("Line 1: The script ends too early");
+	expect(errors).toEqual([]);
+});
+
+test("the SOAP client runs script assertions and ${=…} expressions, in test steps and in requests", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const { app, page, errors } = await launch();
+	cleanup.push(() => app.close());
+	await page.setViewportSize({ width: 1500, height: 950 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	const endpoint = soap.wsdl.replace("?wsdl", "");
+	const header =
+		"<id>${=java.util.UUID.randomUUID()}</id><up>${='${#TestCase#name}'.toUpperCase()}</up><map>${=[a: 'x}'].collect { k, v -> k + v }.join()}</map><stored>${stamp}</stored><echo>${#TestCase#given}</echo>";
+	const script = `log.info "took \${messageExchange.timeTaken >= 0}"
+assert messageExchange.responseHeaders["CONTENT-type"][0].contains("xml")
+assert messageExchange.requestContent.contains("O'BRIEN")
+def body = new XmlSlurper().parseText(messageExchange.responseContentAsXml).Body
+messageExchange.modelItem.testStep.testCase.setPropertyValue("sum", body.AddResponse.AddResult.text())
+assert context.expand('\${#TestCase#sum}') == "5"`;
+	const property = (name: string, value: string) =>
+		`<con:property><con:name>${name}</con:name><con:value>${value}</con:value></con:property>`;
+	const project = soapUiProject(endpoint)
+		.replace("<scriptText>assert true</scriptText>", () => `<scriptText><![CDATA[${script}]]></scriptText>`)
+		.replaceAll("<soapenv:Header/>", () => `<soapenv:Header>${header}</soapenv:Header>`)
+		.replace(
+			"<con:properties><con:property><con:name>a</con:name>",
+			() =>
+				`<con:properties>${property("name", "O'Brien")}${property("stamp", "${=new Date(0).format('yyyy')}")}${property("given", "")}<con:property><con:name>a</con:name>`,
+		)
+		.replace("<con:config><script>log.info(\"hi\")</script>", () => `<con:config><script>testRunner.testCase.setPropertyValue("given", '$' + '{=1+1}')</script>`);
+	await client.getByRole("button", { name: "Tests" }).click();
+	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
+	const dialog = client.locator(".soap-import-dialog");
+	await dialog.getByLabel("Text to import").fill(project);
+	await expect(dialog.locator(".soap-import-skipped")).toHaveCount(0);
+	await dialog.getByRole("button", { name: "Import the project" }).click();
+	await client.getByRole("button", { name: "Run suite" }).click();
+	const tree = client.locator(".soap-test-tree");
+	await expect(tree.locator('[data-step="Add"] .k-dot')).toHaveAttribute("data-status", "pass");
+	await expect(tree.locator('[data-step="Pause"] .k-dot')).toHaveAttribute("data-status", "pass");
+	const add = () => soap.seen.filter((each) => each.body.includes("Add>"));
+	expect(add()[0]?.body).toMatch(/<id>[0-9a-f-]{36}<\/id><up>O'BRIEN<\/up><map>ax}<\/map><stored>19(70|69)<\/stored>/);
+
+	// What a run put in a property is a text: only what is written in the project runs.
+	await tree.locator('[data-step="Add"]').click();
+	await client.getByRole("button", { name: "Run step" }).click();
+	await expect.poll(() => add().length).toBe(2);
+	expect(add()[1]?.body).toContain("<echo>${=1+1}</echo>");
+	await expect(client.locator(".soap-assert-log")).toHaveText("took true");
+
+	await client
+		.getByRole("tab", { name: /Assertions/ })
+		.first()
+		.click();
+	const editor = client.getByLabel("Script assertion", { exact: true });
+	await editor.fill('assert messageExchange.responseStatusCode == 500 : "no fault"');
+	await client.getByRole("button", { name: "Run step" }).click();
+	await expect(client.locator('.soap-assert-results [data-status="fail"]')).toContainText("Line 1: no fault");
+
+	await client.getByRole("tab", { name: "Envelope" }).click();
+	const envelope = client.locator(".soap-editor-input");
+	await envelope.fill((await envelope.inputValue()).replace("java.util.UUID.randomUUID()", "nothing.here"));
+	await client.getByRole("button", { name: "Run step" }).click();
+	await expect(client.locator(".soap-response-pane .k-notice")).toContainText("${=nothing.here}: Line 1: There is no variable named nothing");
+
+	await client.getByRole("button", { name: "Services" }).click();
+	await client.locator('.soap-ops [data-operation="Add – Request 1"]').click();
+	await envelope.fill((await envelope.inputValue()).replace(/<soapenv:Header>.*<\/soapenv:Header>/s, "<soapenv:Header><n>${=6 * 7}</n></soapenv:Header>"));
+	await client.getByRole("button", { name: "Send", exact: true }).click();
+	await expect(client.locator(".soap-status")).toBeVisible();
+	expect(soap.seen.at(-1)?.body).toContain("<n>42</n>");
 	expect(errors).toEqual([]);
 });
