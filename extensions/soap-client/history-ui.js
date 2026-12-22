@@ -1,4 +1,4 @@
-import { el, formatSize, icon, renderBody } from "./highlight.js";
+import { el, formatSize, icon, keepScroll, renderBody } from "./highlight.js";
 
 const statusKind = (entry) =>
 	entry.error ? "error" : entry.fault ? "error" : entry.status < 300 ? "ok" : entry.status < 500 ? "warn" : "error";
@@ -18,6 +18,32 @@ export function createHistory({ kalem, t, onRestore, compare }) {
 		query = search.value.trim().toLocaleLowerCase();
 		drawSide();
 	});
+
+	const clearButton = el(
+		"button",
+		{
+			class: "k-button ghost icon small",
+			title: t("Clear the history"),
+			"aria-label": t("Clear the history"),
+			onclick: async () => {
+				await kalem.call("forgetHistory", "");
+				entries = [];
+				selected = null;
+				entry = null;
+				drawSide();
+				drawMain();
+			},
+		},
+		[icon("trash")],
+	);
+	const list = el("div", { class: "k-scroll k-grow soap-history-list" });
+	side.append(
+		el("div", { class: "soap-history-tools" }, [
+			el("div", { class: "k-search k-grow" }, [icon("search"), search]),
+			clearButton,
+		]),
+		list,
+	);
 
 	const dayOf = (at) => {
 		const date = new Date(at);
@@ -41,28 +67,9 @@ export function createHistory({ kalem, t, onRestore, compare }) {
 			if (!groups.has(day)) groups.set(day, []);
 			groups.get(day).push(each);
 		}
-		side.replaceChildren(
-			el("div", { class: "soap-history-tools" }, [
-				el("div", { class: "k-search k-grow" }, [icon("search"), search]),
-				el(
-					"button",
-					{
-						class: "k-button ghost icon small",
-						title: t("Clear the history"),
-						"aria-label": t("Clear the history"),
-						disabled: entries.length === 0,
-						onclick: async () => {
-							await kalem.call("forgetHistory", "");
-							entries = [];
-							selected = null;
-							entry = null;
-							drawSide();
-							drawMain();
-						},
-					},
-					[icon("trash")],
-				),
-			]),
+		clearButton.disabled = entries.length === 0;
+		keepScroll(side, ".soap-history-list", () =>
+			list.replaceChildren(
 			entries.length === 0
 				? el("div", { class: "k-empty soap-side-empty" }, [
 						el("span", { class: "k-empty-icon" }, [icon("history")]),
@@ -71,14 +78,14 @@ export function createHistory({ kalem, t, onRestore, compare }) {
 					])
 				: el(
 						"div",
-						{ class: "k-scroll k-grow" },
-						[...groups].map(([day, list]) =>
+						{},
+						[...groups].map(([day, calls]) =>
 							el("section", {}, [
 								el("p", { class: "k-section-title soap-history-day", text: day }),
 								el(
 									"ul",
 									{ class: "k-list" },
-									list.map((each) =>
+									calls.map((each) =>
 										el(
 											"li",
 											{
@@ -103,6 +110,7 @@ export function createHistory({ kalem, t, onRestore, compare }) {
 							]),
 						),
 					),
+			),
 		);
 	}
 

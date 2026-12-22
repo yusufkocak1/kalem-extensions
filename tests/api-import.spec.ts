@@ -145,6 +145,7 @@ test("the SOAP client imports a call copied as cURL, into the loaded WSDL's oper
 	expect(soap.seen.at(-1)?.headers.authorization).toBe("Basic YWRtaW46cHc=");
 	expect(soap.seen.at(-1)?.headers["x-correlation-id"]).toBe("7");
 
+	await client.getByRole("button", { name: "Add a service" }).click();
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
 	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");

@@ -1,22 +1,38 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { fakeSoap, installSample } from "./api-fakes.js";
 import { clickMenu, launch } from "./launch.js";
 
 const cleanup: (() => Promise<void>)[] = [];
 
-const profileHolds = async (dir: string, texts: readonly string[]): Promise<boolean> => {
-	for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-		const path = join(dir, entry.name);
-		if (entry.isDirectory()) {
-			if (await profileHolds(path, texts)) return true;
-		} else if (entry.isFile() && (await stat(path)).size < 4_000_000) {
-			const content = await readFile(path, "utf8").catch(() => "");
-			if (texts.every((text) => content.includes(text))) return true;
-		}
-	}
-	return false;
+/** What the extension has on the disk, its packed values as their pieces. */
+const keptText = async (userData: string): Promise<string> => {
+	const file = await readFile(join(userData, "extensions", "data", "kalem.soap-client.json"), "utf8").catch(() => "{}");
+	return Object.values(JSON.parse(file) as Record<string, { packed?: number; data?: string }>)
+		.map((value) =>
+			value?.packed === 1
+				? gunzipSync(Buffer.from(value.data ?? "", "base64")).toString("utf8")
+				: JSON.stringify(value),
+		)
+		.join("\n");
+};
+const keeps = async (userData: string, texts: readonly string[]): Promise<boolean> => {
+	const kept = await keptText(userData);
+	return texts.every((text) => kept.includes(text));
+};
+const reopen = async (userData: string) => {
+	const again = await launch({ userData });
+	cleanup.push(() => again.app.close());
+	await again.page.setViewportSize({ width: 1500, height: 950 });
+	await clickMenu(again.app, "Extensions", "SOAP Client", "Open SOAP Client");
+	await again.page.evaluate(() => {
+		(document.querySelector(".tool-dock.dock-bottom") as HTMLElement).style.height = "560px";
+	});
+	return { ...again, client: again.page.frameLocator('iframe.ext-pane-frame[title="SOAP"]') };
 };
 test.afterEach(async () => {
 	for (const close of cleanup.splice(0)) await close();
@@ -118,30 +134,23 @@ test("the SOAP client's test suites run their steps with properties, transfers a
 	await client.getByRole("button", { name: "Run step" }).click();
 	await expect(client.locator(".soap-test-verdict")).toHaveText("Passed");
 	await expect(client.locator('.soap-assert-results [data-status="pass"]')).toHaveCount(2);
+	expect((await client.locator(".soap-response-pane > .soap-response-head").boundingBox())?.height).toBeLessThan(40);
 	await expect(client.locator(".soap-assert-results")).toContainText("XPath gives “5”");
 	expect(errors).toEqual([]);
 	// Closing before the suites reach the disk loses the last of them.
 	await expect
-		.poll(() => profileHolds(userData, ["X-Order", "${orderId}", "Divide", "//ns1:AddResult"]), {
+		.poll(() => keeps(userData, ["X-Order", "${orderId}", "Divide", "//ns1:AddResult"]), {
 			timeout: 15_000,
 		})
 		.toBe(true);
+	// Which step is open is kept a moment after it opens.
+	await page.waitForTimeout(800);
 	await app.close();
 
-	const again = await launch({ userData });
-	cleanup.push(() => again.app.close());
-	await again.page.setViewportSize({ width: 1500, height: 950 });
-	await clickMenu(again.app, "Extensions", "SOAP Client", "Open SOAP Client");
-	await again.page.evaluate(() => {
-		(document.querySelector(".tool-dock.dock-bottom") as HTMLElement).style.height = "560px";
-	});
-	const reopened = again.page.frameLocator('iframe.ext-pane-frame[title="SOAP"]');
-	// Chromium drops input to the just-opened pane's frame until it can hit-test it.
-	const testsView = reopened.getByRole("button", { name: "Tests" });
-	await expect(async () => {
-		await testsView.click();
-		await expect(testsView).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
-	}).toPass();
+	const { client: reopened } = await reopen(userData);
+	// It opens where it was left: on the step it ran last.
+	await expect(reopened.getByRole("button", { name: "Tests" })).toHaveAttribute("aria-pressed", "true");
+	await expect(reopened.locator('.soap-test-tree [data-step="Add"]')).toHaveAttribute("aria-selected", "true");
 	await reopened.locator('.soap-test-tree [data-step="Divide"]').click();
 	await reopened.getByRole("tab", { name: "Headers" }).click();
 	await expect(reopened.locator('.k-kv input[data-col="value"]').first()).toHaveValue("${orderId}");
@@ -203,13 +212,14 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 
 	await client.getByRole("button", { name: "Tests" }).click();
 	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
-	const dialog = client.locator(".soap-dialog").first();
+	const dialog = client.locator(".soap-import-dialog");
 	await dialog.getByLabel("Text to import").fill(soapUiProject(soap.wsdl.replace("?wsdl", "")));
 	await expect(dialog.locator(".soap-import-counts")).toHaveText(
 		"1 test suites, 1 test cases, 5 steps, 1 requests",
 	);
-	await expect(dialog.locator(".soap-import-skipped")).toContainText("Script Assertion");
-	await expect(dialog.locator(".soap-import-skipped")).toContainText("Log it (groovy)");
+	const left = dialog.locator(".soap-import-skipped");
+	await expect(left.filter({ hasText: "Other parts" })).toContainText("Script Assertion");
+	await expect(left.filter({ hasText: "Groovy steps" })).toContainText("Log it");
 	await dialog.getByRole("button", { name: "Import the project" }).click();
 
 	const tree = client.locator(".soap-test-tree");
@@ -241,7 +251,7 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 	await expect(client.locator('.soap-assert-results [data-status="pass"]')).toHaveCount(4);
 
 	await client.getByRole("button", { name: "Services" }).click();
-	await expect(client.locator(".soap-wsdl-head")).toContainText("Imported requests");
+	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");
 	await expect(client.locator('.soap-ops [data-operation="Add – Request 1"]')).toBeVisible();
 	expect(errors).toEqual([]);
 });
@@ -256,17 +266,23 @@ test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and 
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
 	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await client.locator('.soap-ops [data-operation="Add"]').first().click();
-	await client.getByRole("tab", { name: /^Auth/ }).click();
-	const main = client.locator("main");
+	const key = client.locator(".soap-credentials-button");
+	const main = client.locator(".soap-credentials-dialog");
+	const save = main.getByRole("button", { name: "Save", exact: true });
+	await key.click();
 	await main.getByLabel("Auth type").selectOption("bearer");
 	await main.locator('input[data-field="token"]').fill("t0k");
+	await save.click();
+	await expect(key).toHaveText("Bearer");
 	await client.getByRole("button", { name: "Send" }).click();
 	await expect(client.locator(".soap-response")).toContainText("AddResult");
 	expect(soap.seen.at(-1)?.headers.authorization).toBe("Bearer t0k");
 
+	await key.click();
 	await main.getByLabel("Auth type").selectOption("wsse");
 	await main.locator('input[data-field="username"]').fill("user");
 	await main.locator('input[data-field="password"]').fill("secret");
+	await save.click();
 	await client.getByRole("button", { name: "Send" }).click();
 	await expect(client.locator(".soap-status")).toBeVisible();
 	await expect.poll(() => soap.seen.at(-1)?.body ?? "").toContain("<wsse:UsernameToken");
@@ -274,12 +290,13 @@ test("the SOAP client keeps auth for the WSDL's operations and sends Bearer and 
 	expect(soap.seen.at(-1)?.headers.authorization).toBeUndefined();
 
 	await client.locator('.soap-ops [data-operation="Divide"]').first().click();
-	await expect(client.locator('[data-tab="auth"] .k-tab-count')).toHaveText("WSS");
+	await expect(key).toHaveText("WSS");
+	await key.click();
 	await expect(main.locator('input[data-field="username"]')).toHaveValue("user");
 	expect(errors).toEqual([]);
 });
 
-test("the SOAP client loads a WSDL with the username and password under its address, or in it, as Basic auth", async () => {
+test("the SOAP client loads a WSDL with the username and password in its address or its credentials, as Basic auth", async () => {
 	const soap = await fakeSoap();
 	cleanup.push(soap.close);
 	const { app, page, errors } = await launch();
@@ -295,12 +312,16 @@ test("the SOAP client loads a WSDL with the username and password under its addr
 	expect(wsdlRequest?.headers.authorization).toBe(
 		`Basic ${Buffer.from("cwsuser:p@ss").toString("base64")}`,
 	);
-	await expect(client.getByLabel("Username")).toHaveValue("cwsuser");
-	await expect(client.getByLabel("Password", { exact: true })).toHaveValue("p@ss");
+	await client.locator(".soap-credentials-button").click();
+	const credentials = client.locator(".soap-credentials-dialog");
+	await expect(credentials.getByLabel("Username")).toHaveValue("cwsuser");
+	await expect(credentials.locator('[data-field="password"]')).toHaveValue("p@ss");
 
-	await client.getByLabel("Username").fill("other");
-	await client.getByLabel("Password", { exact: true }).fill("pw");
-	await client.getByLabel("Password", { exact: true }).press("Enter");
+	await credentials.getByLabel("Username").fill("other");
+	await credentials.locator('[data-field="password"]').fill("pw");
+	await credentials.locator('[data-field="password"]').press("Enter");
+	await expect(credentials).toBeHidden();
+	await client.getByRole("button", { name: "Reload" }).click();
 	await expect
 		.poll(() => soap.seen.filter((each) => each.method === "GET").at(-1)?.headers.authorization)
 		.toBe(`Basic ${Buffer.from("other:pw").toString("base64")}`);
@@ -366,4 +387,116 @@ test("the SOAP client sends through environments, keeps a history, compares, che
 	expect(soap.seen.length - before).toBe(12);
 	await expect(load.locator(".soap-load-plot svg")).toBeVisible();
 	expect(errors).toEqual([]);
+});
+
+test("the SOAP client asks for a protected WSDL's credentials, in the one window that has them", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const guard = createServer(async (request, response) => {
+		if (request.headers.authorization !== `Basic ${Buffer.from("ada:pw").toString("base64")}`) {
+			response.writeHead(401).end();
+			return;
+		}
+		response.setHeader("Content-Type", "text/xml");
+		response.end(await (await fetch(soap.wsdl)).text());
+	});
+	await new Promise<void>((resolve) => guard.listen(0, "127.0.0.1", resolve));
+	cleanup.push(async () => void guard.close());
+	const { app, page } = await launch();
+	cleanup.push(() => app.close());
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	await expect(client.locator('input[type="password"]')).toHaveCount(0);
+	await client.getByLabel("WSDL address").fill(`http://127.0.0.1:${(guard.address() as AddressInfo).port}/calc?wsdl`);
+	await client.getByLabel("WSDL address").press("Enter");
+	const credentials = client.locator(".soap-credentials-dialog");
+	await credentials.getByLabel("Username").fill("ada");
+	await credentials.locator('[data-field="password"]').fill("pw");
+	await credentials.getByRole("button", { name: "Save and load" }).click();
+	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");
+	await expect(client.locator(".soap-credentials-button")).toHaveText("Basic");
+});
+
+const bigProject = (endpoint: string): string => {
+	const NS = 'xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="http://acme.example/calc"';
+	const envelope = (body: string) =>
+		`<![CDATA[<soapenv:Envelope ${NS}><soapenv:Body>${body}</soapenv:Body></soapenv:Envelope>]]>`;
+	const filler = (seed: number) =>
+		Array.from({ length: 500 }, (_, i) => `<ns1:passenger no="${i}">${(seed * 7919 + i * 104729) % 1000003}</ns1:passenger>`).join("\n");
+	const step = (name: string, operation: string, body: string) =>
+		`<con:testStep type="request" name="${name}"><con:config><con:interface>Calc</con:interface><con:operation>${operation}</con:operation><con:request><con:endpoint>${endpoint}</con:endpoint><con:request>${envelope(body)}</con:request></con:request></con:config></con:testStep>`;
+	const declare = "declare namespace ns='http://acme.example/calc';";
+	const flow = `<con:testSuite name="Flow"><con:testCase name="Sum of sums">${step("First", "Add", "<ns1:Add><ns1:intA>2</ns1:intA><ns1:intB>3</ns1:intB></ns1:Add>")}<con:testStep type="transfer" name="Pass on"><con:config><con:transfers><con:name>sum</con:name><con:sourceType>Response</con:sourceType><con:sourceStep>First</con:sourceStep><con:sourcePath>${declare} //ns:AddResult</con:sourcePath><con:targetType>Request</con:targetType><con:targetStep>Second</con:targetStep><con:targetPath>${declare} //ns:intA</con:targetPath></con:transfers></con:config></con:testStep>${step("Second", "Add", "<ns1:Add><ns1:intA>?</ns1:intA><ns1:intB>10</ns1:intB></ns1:Add>")}</con:testCase></con:testSuite>`;
+	const suites = Array.from(
+		{ length: 8 },
+		(_, s) =>
+			`<con:testSuite name="Big ${s}">${Array.from({ length: 10 }, (_, c) => `<con:testCase name="Case ${c}">${[0, 1, 2, 3].map((n) => step(`Step ${n}`, "Add", `<ns1:Add>${filler(s * 100 + c * 10 + n)}</ns1:Add>`)).join("")}</con:testCase>`).join("")}</con:testSuite>`,
+	).join("");
+	return `<con:soapui-project name="Booking" xmlns:con="http://eviware.com/soapui/config"><con:interface name="Calc" soapVersion="1_1"><con:endpoints><con:endpoint>${endpoint}</con:endpoint></con:endpoints><con:operation name="Add" action="http://acme.example/calc/Add"><con:call name="Request 1"><con:request>${envelope("<ns1:Add><ns1:intA>1</ns1:intA><ns1:intB>1</ns1:intB></ns1:Add>")}</con:request></con:call></con:operation></con:interface>${flow}${suites}</con:soapui-project>`;
+};
+
+test("the SOAP client keeps a SoapUI project over 5 MB, a WSDL and what is changed, and opens where it was left", async () => {
+	const soap = await fakeSoap();
+	const { app, page, errors, userData } = await launch();
+	await page.setViewportSize({ width: 1500, height: 950 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	const project = bigProject(soap.wsdl.replace("?wsdl", ""));
+	expect(project.length).toBeGreaterThan(6_000_000);
+	const file = { name: "booking-soapui-project.xml", mimeType: "text/xml", buffer: Buffer.from(project) };
+
+	const importIt = async (action: string) => {
+		await client.getByRole("button", { name: "Import", exact: true }).click();
+		const dialog = client.locator(".soap-import-dialog");
+		await dialog.getByLabel("Choose a file").setInputFiles(file);
+		await expect(dialog.locator(".soap-import-counts")).toHaveText("9 test suites, 81 test cases, 323 steps, 1 requests");
+		await expect(dialog.locator(".soap-import-skipped")).toHaveCount(0);
+		await dialog.getByRole("button", { name: action }).click();
+		await expect(dialog).toBeHidden({ timeout: 20_000 });
+	};
+	await importIt("Import the project");
+	const tree = client.locator(".soap-test-tree");
+	await expect(tree.locator("[data-suite]")).toHaveCount(9);
+	await client.getByRole("button", { name: "Run suite" }).click();
+	await expect(client.locator(".soap-test-verdict")).toHaveText("Passed");
+	expect(soap.seen.at(-1)?.body).toContain("<ns1:intA>5</ns1:intA>");
+	await client.getByRole("button", { name: "Services" }).click();
+	await importIt("Replace the project");
+	await expect(tree.locator("[data-suite]")).toHaveCount(9);
+
+	await client.getByRole("button", { name: "Services" }).click();
+	await client.getByRole("button", { name: "Add a service" }).click();
+	await client.getByLabel("WSDL address").fill(soap.wsdl);
+	await client.getByRole("button", { name: "Load", exact: true }).click();
+	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");
+	await client.getByLabel("Filter").pressSequentially("divi");
+	await expect(client.getByLabel("Filter")).toHaveValue("divi");
+	await client.locator('.soap-ops [data-operation="Divide"]').first().click();
+	const row = client.locator('.soap-ops [data-operation="Divide"]').first();
+	const height = (await row.boundingBox())?.height;
+	await row.hover();
+	expect((await row.boundingBox())?.height).toBe(height);
+	await client.getByLabel("Endpoint").fill("http://moved.example/calc");
+	const editor = client.locator(".soap-editor-input");
+	await editor.fill((await editor.inputValue()).replace("<ns1:intB>0<", "<ns1:intB>77<"));
+	// Moving on at once must not lose what was just typed.
+	await client.getByLabel("Filter").fill("");
+	await client.locator('.soap-ops [data-operation="Add"]').first().click();
+	await client.locator('.soap-ops [data-operation="Divide"]').first().click();
+	await expect.poll(() => keeps(userData, ["moved.example", "77<", '"view":"services"', '"name":"Divide"'])).toBe(true);
+	expect(errors).toEqual([]);
+	await app.close();
+	await soap.close();
+
+	const { client: reopened, errors: later } = await reopen(userData);
+	await expect(reopened.locator(".soap-wsdl-head")).toContainText("Calculator");
+	await expect(reopened.locator('.soap-ops [data-operation="Divide"]').first()).toHaveAttribute("aria-selected", "true");
+	await expect(reopened.getByLabel("Endpoint")).toHaveValue("http://moved.example/calc");
+	await expect(reopened.locator(".soap-editor-input")).toHaveValue(/<ns1:intB>77</);
+	const services = reopened.getByLabel("Saved services");
+	await expect(services.locator("option")).toHaveText(["Booking", "Calculator"]);
+	await services.selectOption({ label: "Booking" });
+	await expect(reopened.locator('.soap-ops [data-operation="Add – Request 1"]')).toBeVisible();
+	await reopened.getByRole("button", { name: "Tests" }).click();
+	await expect(reopened.locator(".soap-test-tree [data-suite]")).toHaveCount(9);
+	expect(later).toEqual([]);
 });

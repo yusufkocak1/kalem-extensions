@@ -1,5 +1,5 @@
-import { authLabel, normalizeAuth } from "./auth.js";
-import { authForm } from "./auth-form.js";
+import { normalizeAuth } from "./auth.js";
+import { createCredentials } from "./credentials-ui.js";
 import { codeFor, TARGETS } from "./codegen.js";
 import { createLoadTest } from "./loadtest-ui.js";
 import { createCompare } from "./compare-ui.js";
@@ -8,10 +8,10 @@ import { createHistory } from "./history-ui.js";
 import { xmlTree } from "./xml-tree.js";
 import { formView } from "./form-view.js";
 import { bodyOf, parseXml, validateEnvelope } from "./schema.js";
-import { el, formatSize, highlightXml, icon, prettyXml, renderBody } from "./highlight.js";
+import { el, formatSize, highlightXml, icon, keepScroll, prettyXml, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
-import { parseSoapImport } from "./import.js";
-import { isSoapUiProject, parseSoapUiProject } from "./soapui.js";
+import { createImport } from "./import-ui.js";
+import { resizer } from "./resize.js";
 import { defaultAssertion } from "./testing.js";
 import { createTests } from "./tests-ui.js";
 
@@ -22,6 +22,11 @@ const app = document.getElementById("app");
 let wsdl = null;
 let recent = [];
 let envelopes = {};
+let targets = {};
+let adding = false;
+let loading = false;
+let session = {};
+let restored = false;
 let chosen = null;
 let requestTab = "envelope";
 let responseTab = "body";
@@ -37,7 +42,34 @@ let view = "services";
 const IMPORTED = "kalem:imported";
 const keyOf = (selection) =>
 	`${wsdl?.url}#${selection.port.name}#${selection.operation.id ?? selection.operation.name}`;
+const isImported = (url) => url === IMPORTED || String(url).startsWith(`${IMPORTED}/`);
+const isAddress = (url) => /^https?:/i.test(url ?? "");
 const nameOf = (item) => (item.url === IMPORTED ? t("Imported requests") : item.name);
+const suiteBase = () => (wsdl.url === IMPORTED ? t("Imported") : wsdl.name);
+
+/** Keeps something in the host; what cannot be kept is said, not lost in silence. */
+async function persist(name, input) {
+	try {
+		return await kalem.call(name, input);
+	} catch (error) {
+		toast(t(error.message), "error");
+		return null;
+	}
+}
+
+let sessionTimer = 0;
+/** Where the pane is, to open there the next time. */
+function keepSession(changes = {}) {
+	if (!restored) return;
+	Object.assign(session, changes);
+	clearTimeout(sessionTimer);
+	sessionTimer = setTimeout(flushSession, 300);
+}
+function flushSession() {
+	clearTimeout(sessionTimer);
+	sessionTimer = 0;
+	void kalem.call("keepSession", session).catch(() => {});
+}
 const serviceName = (service) => (wsdl?.url === IMPORTED ? t("Imported") : service.name);
 
 /** Where auth and headers are kept: the WSDL, or the imported request itself. */
@@ -47,7 +79,7 @@ const scopeOf = (selection) =>
 /** Picks an operation, with the auth and headers kept for it (an imported one brings its own). */
 function select(selection) {
 	chosen = selection;
-	response = null;
+	response = lastResponses.get(keyOf(selection)) ?? null;
 	const { operation } = selection;
 	const kept = settings[scopeOf(selection)];
 	if (kept !== undefined) {
@@ -66,22 +98,24 @@ function select(selection) {
 	}
 }
 
+const lastResponses = new Map();
 const settingsTimers = new Map();
 /** Keeps the request's auth and headers, so they are there on the next call and the next start. */
-function keepSettings() {
-	if (chosen === null) return;
+function keepSettings(delay = 300) {
+	if (chosen === null) return Promise.resolve();
 	const scope = scopeOf(chosen);
 	const kept = { auth: { ...auth }, headers: extraHeaders.map((row) => ({ ...row })) };
 	settings[scope] = kept;
-	drawAuthCount();
-	clearTimeout(settingsTimers.get(scope));
-	settingsTimers.set(
-		scope,
-		setTimeout(() => {
-			settingsTimers.delete(scope);
-			void kalem.call("keepSettings", { scope, ...kept });
-		}, 300),
-	);
+	drawRequestCounts();
+	clearTimeout(settingsTimers.get(scope)?.timer);
+	settingsTimers.delete(scope);
+	const write = () => {
+		settingsTimers.delete(scope);
+		return persist("keepSettings", { scope, ...kept });
+	};
+	if (delay === 0) return write();
+	settingsTimers.set(scope, { timer: setTimeout(write, delay), write });
+	return Promise.resolve();
 }
 const statusKind = (status) =>
 	status < 300 ? "ok" : status < 400 ? "info" : status < 500 ? "warn" : "error";
@@ -94,59 +128,84 @@ const wsdlInput = el("input", {
 	spellcheck: "false",
 	"aria-label": t("WSDL address"),
 });
-const userInput = el("input", {
-	class: "k-input",
-	placeholder: t("Username"),
-	autocomplete: "off",
-	spellcheck: "false",
-	"aria-label": t("Username"),
+wsdlInput.addEventListener("keydown", (event) => {
+	if (event.key === "Enter") void load(wsdlInput.value.trim(), true);
 });
-const passwordInput = el("input", {
-	class: "k-input",
-	type: "password",
-	placeholder: t("Password"),
-	autocomplete: "off",
-	"aria-label": t("Password"),
-});
-
-/** The Basic auth kept for this address, in the fields under it. */
-function fillLogin(scope) {
-	const kept = normalizeAuth(settings[scope]?.auth);
-	userInput.value = kept.type === "basic" ? kept.username : "";
-	passwordInput.value = kept.type === "basic" ? kept.password : "";
-}
-
-/** Keeps what the fields say as the address's Basic auth, then loads it. */
-async function loadFromBar() {
-	const scope = wsdlInput.value.trim();
-	if (/^https?:\/\//i.test(scope)) {
-		const kept = settings[scope] ?? {};
-		const before = normalizeAuth(kept.auth);
-		const username = userInput.value;
-		const password = passwordInput.value;
-		let next = null;
-		if (username !== "" || password !== "")
-			next = normalizeAuth({ ...before, type: "basic", username, password });
-		else if (before.type === "basic") next = normalizeAuth(null);
-		if (next !== null) {
-			settings[scope] = { auth: next, headers: kept.headers ?? [] };
-			await kalem.call("keepSettings", { scope, ...settings[scope] });
-			if (chosen !== null && scopeOf(chosen) === scope) auth = normalizeAuth(next);
-		}
-	}
-	await load(scope, wsdl?.url === scope);
-}
-
-for (const input of [wsdlInput, userInput, passwordInput])
-	input.addEventListener("keydown", (event) => {
-		if (event.key === "Enter") void loadFromBar();
-	});
-wsdlInput.addEventListener("change", () => fillLogin(wsdlInput.value.trim()));
 const loadButton = el(
 	"button",
-	{ class: "k-button primary", onclick: () => void loadFromBar() },
+	{ class: "k-button primary", onclick: () => void load(wsdlInput.value.trim(), true) },
 	[document.createTextNode(t("Load"))],
 );
+const sourceSelect = el("select", {
+	class: "k-select soap-source",
+	"aria-label": t("Saved services"),
+});
+sourceSelect.addEventListener("change", () => {
+	if (sourceSelect.value !== "") void load(sourceSelect.value);
+});
+const smallButton = (name, label, onclick) =>
+	el("button", { class: "k-button ghost icon small", title: label, "aria-label": label, onclick }, [
+		icon(name),
+	]);
+const reloadButton = smallButton("refresh", t("Reload"), () => void load(wsdl.url, true));
+const addButton = smallButton("plus", t("Add a service"), () => {
+	adding = !adding;
+	if (adding) wsdlInput.value = "";
+	drawSource();
+	if (adding) wsdlInput.focus();
+});
+const moreButton = smallButton("more", t("More"), () => {
+	const { url } = wsdl;
+	compare.menu(moreButton, [
+		{ label: t("Remove from the list"), icon: "trash", run: () => void forget(url) },
+	]);
+});
+
+/** The saved services, one shown at a time; the address fields only while one is added. */
+function drawSource() {
+	const open = wsdl !== null;
+	const items =
+		open && !recent.some((each) => each.url === wsdl.url) ? [wsdl, ...recent] : recent;
+	sourceSelect.replaceChildren(
+		...(open
+			? []
+			: [
+					el("option", {
+						value: "",
+						text: recent.length === 0 ? t("No saved services") : t("Choose a saved service…"),
+					}),
+				]),
+		...items.map((each) => el("option", { value: each.url, text: nameOf(each), title: each.url })),
+	);
+	sourceSelect.value = wsdl?.url ?? "";
+	sourceSelect.title = wsdl?.url ?? "";
+	sourceSelect.disabled = loading || items.length === 0;
+	reloadButton.disabled = loading || !open || isImported(wsdl.url);
+	reloadButton.title =
+		open && wsdl.loadedAt
+			? t("Reload (read on {date})").replace(
+					"{date}",
+					new Date(wsdl.loadedAt).toLocaleString(kalem.language),
+				)
+			: t("Reload");
+	moreButton.disabled = loading || !open;
+	addButton.hidden = !open;
+	addButton.setAttribute("aria-expanded", String(adding));
+	loadForm.hidden = open && !adding;
+}
+
+async function forget(url) {
+	recent = await kalem.call("forget", url);
+	if (session.url === url) session.url = "";
+	if (wsdl?.url === url) {
+		wsdl = null;
+		chosen = null;
+		response = null;
+		adding = false;
+	}
+	draw();
+}
+
 const tree = el("div", { class: "soap-tree" });
 const sideNotice = el("div", { class: "soap-side-notice", hidden: true });
 const opFilter = el("input", {
@@ -160,29 +219,43 @@ opFilter.addEventListener("input", () => {
 	drawTree();
 });
 
-async function load(url, force = false) {
+const filterBox = el("div", { class: "k-search soap-filter" }, [icon("search"), opFilter]);
+
+async function load(url, force = false, pick = null) {
 	sideNotice.hidden = true;
+	loading = true;
 	loadButton.disabled = true;
 	loadButton.replaceChildren(el("span", { class: "k-spinner" }));
+	if (wsdl === null) drawTree();
+	else drawSource();
 	try {
+		const before = wsdl?.url === url ? chosen : null;
 		const next = await kalem.call("load", { url, force });
 		[recent, settings] = await Promise.all([kalem.call("recent"), kalem.call("settings")]);
-		show(next);
-		draw();
+		adding = false;
+		show(
+			next,
+			pick ??
+				(before === null
+					? null
+					: (operation, port) =>
+							port.name === before.port.name && operation.name === before.operation.name),
+		);
+		return true;
 	} catch (error) {
 		const locked = / answered 40[13]\b/.test(error.message);
-		if (locked && userInput.value === "") userInput.focus();
+		if (locked && restored) openWsdlCredentials(url);
 		sideNotice.replaceChildren(
 			el("div", { class: "k-notice error" }, [
 				icon("alert"),
 				el("div", {}, [
-					el("span", { text: error.message }),
+					el("span", { text: t(error.message) }),
 					...(locked
 						? [
 								el("div", { class: "soap-notice-action" }, [
 									el(
 										"button",
-										{ class: "k-button small", onclick: () => openCredentials() },
+										{ class: "k-button small", onclick: () => openWsdlCredentials(url) },
 										[icon("key"), document.createTextNode(t("Set credentials…"))],
 									),
 								]),
@@ -192,29 +265,53 @@ async function load(url, force = false) {
 			]),
 		);
 		sideNotice.hidden = false;
+		return false;
 	} finally {
+		loading = false;
 		loadButton.disabled = false;
 		loadButton.replaceChildren(document.createTextNode(t("Load")));
+		draw();
 	}
 }
 
+/** Shows a loaded service at the operation `pick` finds, else its first. */
 function show(next, pick = null) {
+	if (wsdl?.url !== next.url) {
+		filter = "";
+		opFilter.value = "";
+	}
 	wsdl = next;
-	wsdlInput.value = wsdl.url === IMPORTED || wsdl.url.startsWith("text:") ? "" : wsdl.url;
-	fillLogin(wsdlInput.value);
+	wsdlInput.value = isAddress(wsdl.url) ? wsdl.url : "";
+	const all = wsdl.services.flatMap((service) =>
+		service.ports.flatMap((port) =>
+			port.operations.map((operation) => ({ service, port, operation })),
+		),
+	);
 	chosen = null;
 	response = null;
-	for (const service of wsdl.services)
-		for (const port of service.ports)
-			for (const operation of port.operations)
-				if (chosen === null && (pick === null || pick(operation)))
-					select({ service, port, operation });
+	const first = (pick && all.find((each) => pick(each.operation, each.port))) ?? all[0];
+	if (first) select(first);
 }
 
 function drawTree() {
-	if (wsdl === null) {
+	drawSource();
+	filterBox.hidden = wsdl === null;
+	if (loading && wsdl === null) {
 		tree.replaceChildren(
 			el("div", { class: "k-empty soap-side-empty" }, [
+				el("span", { class: "k-spinner" }),
+				el("p", { text: t("Loading") }),
+			]),
+		);
+		return;
+	}
+	keepScroll(servicesSide, ".soap-side-scroll", fillTree);
+}
+
+function fillTree() {
+	if (wsdl === null) {
+		tree.replaceChildren(
+			recent.length > 0 ? "" : el("div", { class: "k-empty soap-side-empty" }, [
 				el("span", { class: "k-empty-icon" }, [icon("file")]),
 				el("strong", { text: t("Load a WSDL") }),
 				el("p", {
@@ -226,7 +323,7 @@ function drawTree() {
 			...(recent.length === 0
 				? []
 				: [
-						el("p", { class: "k-section-title soap-recent-title", text: t("Recent") }),
+						el("p", { class: "k-section-title soap-recent-title", text: t("Saved services") }),
 						el(
 							"ul",
 							{ class: "k-list" },
@@ -236,7 +333,7 @@ function drawTree() {
 									{ class: "k-list-item", title: item.url, onclick: () => void load(item.url) },
 									[
 										icon(
-											item.url === IMPORTED
+											isImported(item.url)
 												? "download"
 												: item.url.startsWith("text:")
 													? "file"
@@ -252,8 +349,7 @@ function drawTree() {
 													"aria-label": t("Forget"),
 													onclick: async (event) => {
 														event.stopPropagation();
-														recent = await kalem.call("forget", item.url);
-														drawTree();
+														await forget(item.url);
 													},
 												},
 												[icon("close")],
@@ -274,10 +370,11 @@ function drawTree() {
 				(operation) =>
 					filter === "" || operation.name.toLocaleLowerCase(kalem.language).includes(filter),
 			);
+			if (operations.length === 0 && filter !== "") continue;
 			groups.push(
 				el("section", { class: "soap-port" }, [
-					el("header", { class: "soap-port-head", title: port.endpoint }, [
-						el("span", { class: "soap-port-name", text: `${serviceName(service)} › ${port.name}` }),
+					el("header", { class: "soap-port-head", title: `${serviceName(service)} › ${port.name}\n${port.endpoint}` }, [
+						el("span", { class: "soap-port-name", text: port.name }),
 						el("span", {
 							class: `k-badge ${port.version === "1.2" ? "info" : ""}`,
 							text: `SOAP ${port.version}`,
@@ -321,7 +418,6 @@ function drawTree() {
 																	(each) => each.id === keptId,
 																);
 																if (wsdl.services.length === 0) wsdl = null;
-																else if (chosen === null) show(wsdl);
 																recent = await kalem.call("recent");
 																draw();
 															},
@@ -347,7 +443,6 @@ function drawTree() {
 			}),
 		]),
 		...(wsdl.changes ? [changesBanner(wsdl.changes)] : []),
-		el("div", { class: "k-search soap-filter" }, [icon("search"), opFilter]),
 		...groups,
 	);
 }
@@ -395,7 +490,7 @@ function changesBanner(changes) {
 
 async function acceptChanges() {
 	changesDialog.close();
-	await kalem.call("acceptChanges", wsdl.url);
+	await persist("acceptChanges", wsdl.url);
 	wsdl.changes = null;
 	drawTree();
 }
@@ -481,9 +576,11 @@ const resetButton = el(
 		onclick: () => {
 			if (chosen === null) return;
 			editor.value = chosen.operation.sample;
-			void kalem.call("keepEnvelope", { key: keyOf(chosen), text: "" });
+			clearTimeout(keepTimers.get(keyOf(chosen))?.timer);
+			keepTimers.delete(keyOf(chosen));
+			void persist("keepEnvelope", { key: keyOf(chosen), value: "" });
 			delete envelopes[keyOf(chosen)];
-			paint();
+			drawRequest();
 		},
 	},
 	[icon("refresh"), document.createTextNode(t("Reset to sample"))],
@@ -497,7 +594,7 @@ const formatButton = el(
 			if (formatted !== null) {
 				editor.value = formatted;
 				keep();
-				paint();
+				drawRequest();
 			}
 		},
 	},
@@ -505,13 +602,11 @@ const formatButton = el(
 );
 
 const requestTabs = el("div", { class: "k-tabs", role: "tablist" });
-const authCount = el("span", { class: "k-tab-count", hidden: true });
 const headerCount = el("span", { class: "k-tab-count", hidden: true });
 for (const [id, label, count] of [
 	["envelope", t("Envelope"), null],
 	["form", t("Form"), null],
 	["headers", t("Headers"), headerCount],
-	["auth", t("Auth"), authCount],
 ]) {
 	requestTabs.append(
 		el(
@@ -529,9 +624,7 @@ for (const [id, label, count] of [
 		),
 	);
 }
-function drawAuthCount() {
-	authCount.textContent = authLabel(auth);
-	authCount.hidden = authCount.textContent === "";
+function drawRequestCounts() {
 	const headers = extraHeaders.filter((row) => row.on && row.key !== "").length;
 	headerCount.textContent = String(headers);
 	headerCount.hidden = headers === 0;
@@ -652,15 +745,18 @@ function drawIssues() {
 			: []),
 	);
 }
-let keepTimer = 0;
+const keepTimers = new Map();
 const keep = () => {
 	if (chosen === null) return;
-	envelopes[keyOf(chosen)] = editor.value;
-	clearTimeout(keepTimer);
-	keepTimer = setTimeout(
-		() => void kalem.call("keepEnvelope", { key: keyOf(chosen), text: editor.value }),
-		400,
-	);
+	const key = keyOf(chosen);
+	const value = editor.value;
+	envelopes[key] = value;
+	clearTimeout(keepTimers.get(key)?.timer);
+	const write = () => {
+		keepTimers.delete(key);
+		void persist("keepEnvelope", { key, value });
+	};
+	keepTimers.set(key, { timer: setTimeout(write, 400), write });
 };
 editor.addEventListener("input", () => {
 	paint();
@@ -772,19 +868,8 @@ function drawRequest() {
 				kvEditor(),
 			]),
 		);
-	} else {
-		requestBody.replaceChildren(
-			el("div", { class: "k-scroll soap-fill" }, [
-				authForm(auth, keepSettings, t, {
-					hint:
-						chosen?.operation.id === undefined
-							? t("Kept for all of this WSDL's operations, and used to load it.")
-							: t("Kept with this imported request."),
-				}),
-			]),
-		);
 	}
-	drawAuthCount();
+	drawRequestCounts();
 	drawIssues();
 }
 
@@ -856,11 +941,11 @@ function drawResponse() {
 		}),
 		...(response.fault ? [el("span", { class: "k-badge error", text: t("SOAP fault") })] : []),
 		el("span", { class: "soap-metric" }, [
-			el("span", { class: "k-muted soap-metric-label", text: "Time " }),
+			el("span", { class: "k-muted soap-metric-label", text: `${t("Time")} ` }),
 			el("strong", { text: `${response.time} ms` }),
 		]),
 		el("span", { class: "soap-metric" }, [
-			el("span", { class: "k-muted soap-metric-label", text: "Size " }),
+			el("span", { class: "k-muted soap-metric-label", text: `${t("Size")} ` }),
 			el("strong", { text: formatSize(response.size) }),
 		]),
 		el("span", { class: "k-spacer" }),
@@ -984,7 +1069,7 @@ function drawResponse() {
 											expected: info.value,
 										});
 										tests.addToCase(step, {
-											suiteName: `${wsdl.url === IMPORTED ? t("Imported") : wsdl.name} TestSuite`,
+											suiteName: `${suiteBase()} TestSuite`,
 											caseName: `${chosen.operation.name} TestCase`,
 										});
 									},
@@ -1087,26 +1172,28 @@ function compareButton() {
 async function send() {
 	if (sending || chosen === null) return;
 	if (!(await envs.confirm(endpointInput.value))) return;
+	const target = chosen;
+	const key = keyOf(target);
 	sending = true;
 	sendButton.disabled = true;
 	drawResponse();
+	let answer;
 	try {
 		const request = currentRequest();
-		const previous = lastResponses.get(keyOf(chosen));
-		response = await kalem.call("call", { ...request, record: true, source: sourceOf(chosen) });
-		response.envelopeTyped = request.envelope;
-		response.previous = previous && !previous.error ? { ...previous, previous: null } : null;
-		lastResponses.set(keyOf(chosen), response);
+		const previous = lastResponses.get(key);
+		answer = await kalem.call("call", { ...request, record: true, source: sourceOf(target) });
+		answer.envelopeTyped = request.envelope;
+		answer.previous = previous && !previous.error ? { ...previous, previous: null } : null;
 	} catch (error) {
-		response = { error: error.message };
+		answer = { error: error.message };
 	} finally {
 		sending = false;
 		sendButton.disabled = false;
-		drawResponse();
 	}
+	lastResponses.set(key, answer);
+	if (chosen !== null && keyOf(chosen) === key) response = answer;
+	drawResponse();
 }
-
-const lastResponses = new Map();
 
 // --- Save as a mock --------------------------------------------------------------------
 
@@ -1215,11 +1302,12 @@ async function openMock() {
 
 const toaster = el("div", { class: "soap-toast", role: "status", hidden: true });
 let toastTimer = 0;
-function toast(text) {
-	toaster.replaceChildren(icon("check"), el("span", { text }));
+function toast(text, kind = "ok") {
+	toaster.dataset.kind = kind;
+	toaster.replaceChildren(icon(kind === "error" ? "alert" : "check"), el("span", { text }));
 	toaster.hidden = false;
 	clearTimeout(toastTimer);
-	toastTimer = setTimeout(() => (toaster.hidden = true), 6000);
+	toastTimer = setTimeout(() => (toaster.hidden = true), kind === "error" ? 12_000 : 6000);
 }
 
 const pathFromEndpoint = (endpoint) => {
@@ -1342,6 +1430,7 @@ const envs = createEnvironments({
 	t,
 	onChange: () => {
 		if (chosen !== null && view === "services") drawActionLine();
+		if (view === "tests") tests.environmentChanged();
 	},
 });
 function drawActionLine() {
@@ -1349,6 +1438,8 @@ function drawActionLine() {
 	const env = envs.active();
 	const moved = envs.where(endpointInput.value);
 	sendButton.classList.toggle("danger", env?.prod === true);
+	const fromEnv = env !== null && normalizeAuth(env.auth).type !== "none";
+	credentialsButton.show(fromEnv ? env.auth : auth, fromEnv ? env.name : "");
 	actionLine.replaceChildren(
 		el("span", { class: "k-muted", text: "SOAPAction " }),
 		document.createTextNode(chosen.operation.action || "—"),
@@ -1360,36 +1451,56 @@ function drawActionLine() {
 			: []),
 	);
 }
-endpointInput.addEventListener("input", drawActionLine);
+let targetTimer = 0;
+let writeTarget = null;
+/** An endpoint or version set by hand stays with the request; empty or the WSDL's own brings that back. */
+function keepTarget() {
+	if (chosen === null) return;
+	const key = keyOf(chosen);
+	const { port } = chosen;
+	const endpoint = endpointInput.value.trim();
+	const own = (endpoint === "" || endpoint === port.endpoint) && versionSelect.value === port.version;
+	const value = own ? null : { endpoint: endpoint || port.endpoint, version: versionSelect.value };
+	if (own) delete targets[key];
+	else targets[key] = value;
+	if (writeTarget?.key !== key) writeTarget?.();
+	clearTimeout(targetTimer);
+	writeTarget = () => {
+		clearTimeout(targetTimer);
+		writeTarget = null;
+		void persist("keepTarget", { key, value });
+	};
+	writeTarget.key = key;
+	targetTimer = setTimeout(() => writeTarget?.(), 400);
+}
+endpointInput.addEventListener("input", () => {
+	drawActionLine();
+	keepTarget();
+});
+endpointInput.addEventListener("blur", () => {
+	if (endpointInput.value.trim() !== "" || chosen === null) return;
+	endpointInput.value = chosen.port.endpoint;
+	drawActionLine();
+});
+versionSelect.addEventListener("change", keepTarget);
 
 // --- Import ---------------------------------------------------------------------------
-
-const FORMATS = {
-	curl: "cURL",
-	fetch: "fetch",
-	powershell: "PowerShell",
-	http: "HTTP",
-	har: "HAR",
-	wsdl: "WSDL",
-	envelope: "SOAP envelope",
-	soapui: "SoapUI",
-};
 
 const importButton = el(
 	"button",
 	{
-		class: "k-button icon",
+		class: "k-button ghost icon small",
 		title: t("Import"),
 		"aria-label": t("Import"),
-		onclick: () => openImport(),
+		onclick: () => importer.open(),
 	},
 	[icon("download")],
 );
-const dialog = el("dialog", { class: "soap-dialog" });
+
 
 /** Finds the loaded WSDL's operation an imported call is for: by SOAPAction, else by name. */
 function matchingOperation(call) {
-	if (wsdl === null || wsdl.url === IMPORTED) return null;
+	if (wsdl === null || isImported(wsdl.url)) return null;
 	const all = wsdl.services.flatMap((service) =>
 		service.ports.flatMap((port) =>
 			port.operations.map((operation) => ({ service, port, operation })),
@@ -1410,12 +1521,16 @@ async function useCalls(calls) {
 		select(match);
 		const formatted = prettyXml(call.envelope) ?? call.envelope;
 		envelopes[keyOf(match)] = formatted;
-		void kalem.call("keepEnvelope", { key: keyOf(match), text: formatted });
+		void persist("keepEnvelope", { key: keyOf(match), value: formatted });
 		extraHeaders = Object.entries(call.headers).map(([key, value]) => ({ key, value, on: true }));
 		auth = normalizeAuth(call.auth, call);
 		keepSettings();
 		draw();
-		if (call.endpoint !== "") endpointInput.value = call.endpoint;
+		if (call.endpoint !== "") {
+			endpointInput.value = call.endpoint;
+			drawActionLine();
+			keepTarget();
+		}
 		return;
 	}
 	const tidy = calls.map((call) => ({
@@ -1428,311 +1543,92 @@ async function useCalls(calls) {
 	draw();
 }
 
-function openImport() {
-	let browserHeaders = false;
-	const input = el("textarea", {
-		class: "k-textarea k-mono soap-import-input",
-		spellcheck: "false",
-		"aria-label": t("Text to import"),
-		placeholder: `curl 'https://…/Service' -H 'SOAPAction: "…"' --data-raw '<soapenv:Envelope …>'`,
-	});
-	const preview = el("div", { class: "soap-import-preview k-scroll" });
-	const openButton = el("button", { class: "k-button primary" });
-	const fileInput = el("input", {
-		type: "file",
-		hidden: true,
-		accept: ".wsdl,.xml,.har,.json,.txt,.sh",
-		"aria-label": t("Choose a file"),
-	});
-	let fileName = "";
-	const readFile = async (file) => {
-		fileName = file.name.replace(/\.(wsdl|xml)$/i, "");
-		input.value = await file.text();
-		update();
-	};
-	fileInput.addEventListener("change", () => {
-		if (fileInput.files?.[0]) void readFile(fileInput.files[0]);
-	});
-	input.addEventListener("dragover", (event) => event.preventDefault());
-	input.addEventListener("drop", (event) => {
-		const file = event.dataTransfer?.files?.[0];
-		if (!file) return;
-		event.preventDefault();
-		void readFile(file);
-	});
-	const keepBox = el("input", { type: "checkbox" });
-	keepBox.addEventListener("change", () => {
-		browserHeaders = keepBox.checked;
-		update();
-	});
-	const failure = el("div", { class: "k-notice error", hidden: true });
-
-	let found = { format: null, calls: [] };
-	function update() {
-		found = isSoapUiProject(input.value)
-			? { format: "soapui", calls: [], project: parseSoapUiProject(input.value) }
-			: parseSoapImport(input.value, { browserHeaders });
-		failure.hidden = true;
-		const count = found.calls.length;
-		openButton.hidden = found.format !== "wsdl" && count === 0;
-		const match = count === 1 ? matchingOperation(found.calls[0]) : null;
-		openButton.replaceChildren(
-			document.createTextNode(
-				found.format === "wsdl"
-					? t("Open the WSDL")
-					: match !== null
-						? t("Open in {name}").replace("{name}", match.operation.name)
-						: count > 1
-							? t("Add {n} requests").replace("{n}", String(count))
-							: t("Open"),
-			),
-		);
-		if (input.value.trim() === "") {
-			preview.replaceChildren(
-				el("p", {
-					class: "k-muted k-small",
-					text: t(
-						"In the browser's DevTools, Network tab: right-click the call › Copy › Copy as cURL, then paste it here. A WSDL's text or a bare envelope works too.",
-					),
-				}),
-			);
-			return;
-		}
-		if (found.format === "soapui") {
-			const { project } = found;
-			openButton.hidden = project.error !== undefined;
-			openButton.replaceChildren(document.createTextNode(t("Import the project")));
-			if (project.error !== undefined) {
-				preview.replaceChildren(
-					el("div", { class: "k-notice warn" }, [
-						icon("alert"),
-						el("span", { text: t(project.error) }),
-					]),
-				);
-				return;
-			}
-			const cases = project.suites.reduce((n, suite) => n + suite.cases.length, 0);
-			const steps = project.suites.reduce(
-				(n, suite) => n + suite.cases.reduce((m, testCase) => m + testCase.steps.length, 0),
-				0,
-			);
-			preview.replaceChildren(
-				el("div", { class: "soap-import-found" }, [
-					el("span", { class: "k-badge ok", text: "SoapUI" }),
-					el("span", {
-						class: "k-muted k-small soap-import-counts",
-						text: t("{suites} test suites, {cases} test cases, {steps} steps, {calls} requests")
-							.replace("{suites}", String(project.suites.length))
-							.replace("{cases}", String(cases))
-							.replace("{steps}", String(steps))
-							.replace("{calls}", String(project.calls.length)),
-					}),
-				]),
-				el(
-					"ul",
-					{ class: "k-list soap-import-list" },
-					project.suites.flatMap((suite) =>
-						suite.cases.map((testCase) =>
-							el("li", { class: "k-list-item", title: suite.name }, [
-								el("span", { class: "soap-case-icon" }, [icon("check")]),
-								el("span", { class: "k-name", text: `${suite.name} › ${testCase.name}` }),
-								el("span", {
-									class: "k-muted k-small soap-import-meta",
-									text: `${testCase.steps.length} ${t("steps")}`,
-								}),
-							]),
-						),
-					),
-				),
-				...(project.skipped.length === 0
-					? []
-					: [
-							el("div", { class: "k-notice warn soap-import-skipped" }, [
-								icon("alert"),
-								el("div", {}, [
-									el("strong", {
-										text: t("Not imported (Kalem has no such step or assertion):"),
-									}),
-									el(
-										"ul",
-										{},
-										project.skipped.map((each) => el("li", { class: "k-small", text: each })),
-									),
-								]),
-							]),
-						]),
-			);
-			return;
-		}
-		if (found.format === "wsdl") {
-			preview.replaceChildren(
-				el("div", { class: "soap-import-found" }, [
-					el("span", { class: "k-badge ok", text: "WSDL" }),
-					el("span", {
-						class: "k-muted k-small",
-						text: t("Its services and operations open as if loaded from an address."),
-					}),
-				]),
-			);
-			return;
-		}
-		if (count === 0) {
-			preview.replaceChildren(
-				el("div", { class: "k-notice warn" }, [
-					icon("alert"),
-					el("span", {
-						text:
-							found.error === "none-soap"
-								? t("No SOAP call here: the requests found carry no SOAP envelope.")
-								: (found.error ?? t("This is not a SOAP call or a WSDL Kalem can read.")),
-					}),
-				]),
-			);
-			return;
-		}
-		preview.replaceChildren(
-			el("div", { class: "soap-import-found" }, [
-				el("span", { class: "k-badge ok", text: FORMATS[found.format] ?? found.format }),
-				el("span", {
-					class: "k-muted k-small",
-					text:
-						match !== null
-							? t("Opens in the loaded WSDL's {name} operation.").replace(
-									"{name}",
-									match.operation.name,
-								)
-							: t("Kept under Imported requests."),
-				}),
-			]),
-			el(
-				"ul",
-				{ class: "k-list soap-import-list" },
-				found.calls.map((call) =>
-					el("li", { class: "k-list-item", title: call.endpoint }, [
-						el("span", { class: "soap-op-icon", text: "ƒ" }),
-						el("span", { class: "k-name", text: call.name }),
-						el("span", {
-							class: "k-muted k-small soap-import-meta",
-							text: [`SOAP ${call.version}`, call.endpoint || t("no endpoint")].join(" · "),
-						}),
-					]),
-				),
-			),
-		);
-	}
-	input.addEventListener("input", update);
-	openButton.addEventListener("click", async () => {
-		openButton.disabled = true;
-		try {
-			if (found.format === "soapui") {
-				const { project } = found;
-				if (project.calls.length > 0) {
-					const { workspace } = await kalem.call("importCalls", { calls: project.calls });
-					show(workspace);
-					recent = await kalem.call("recent");
-				}
-				dialog.close();
-				tests.importSuites(project.suites);
-				return;
-			}
-			if (found.format === "wsdl") {
-				show(await kalem.call("loadText", { text: found.wsdl, name: fileName }));
-				recent = await kalem.call("recent");
-				draw();
-			} else await useCalls(found.calls);
-			dialog.close();
-		} catch (error) {
-			failure.replaceChildren(icon("alert"), el("span", { text: error.message }));
-			failure.hidden = false;
-		} finally {
-			openButton.disabled = false;
-		}
-	});
-
-	dialog.replaceChildren(
-		el("header", { class: "soap-dialog-head" }, [
-			el("strong", { text: t("Import") }),
-			el("span", {
-				class: "k-muted k-small",
-				text: t(
-					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL, an envelope or a SoapUI project.",
-				),
-			}),
-		]),
-		el("div", { class: "soap-import-body" }, [
-			input,
-			el("div", { class: "soap-import-options" }, [
-				el("button", { class: "k-button small", onclick: () => fileInput.click() }, [
-					icon("file"),
-					document.createTextNode(t("Choose file…")),
-				]),
-				fileInput,
-				el("label", { class: "soap-import-check" }, [
-					keepBox,
-					el("span", { text: t("Keep the browser's own headers (sec-*, user-agent…)") }),
-				]),
-			]),
-			preview,
-			failure,
-		]),
-		el("footer", { class: "soap-dialog-foot" }, [
-			el("button", { class: "k-button ghost", onclick: () => dialog.close() }, [
-				document.createTextNode(t("Cancel")),
-			]),
-			openButton,
-		]),
-	);
-	update();
-	if (!dialog.open) dialog.showModal();
-	input.focus();
-}
-
-/** Credentials for the WSDL address typed in, before it loads (and for its calls after). */
-function openCredentials() {
-	const scope = wsdlInput.value.trim();
-	if (scope === "") {
-		wsdlInput.focus();
-		return;
-	}
-	const kept = settings[scope] ?? {};
-	const draft = normalizeAuth(kept.auth);
-	const save = el("button", { class: "k-button primary" }, [
-		document.createTextNode(t("Save and load")),
-	]);
-	save.addEventListener("click", async () => {
-		settings[scope] = { auth: draft, headers: kept.headers ?? [] };
-		await kalem.call("keepSettings", { scope, ...settings[scope] });
-		if (chosen !== null && scopeOf(chosen) === scope) auth = normalizeAuth(draft);
-		dialog.close();
-		await load(scope, true);
-	});
-	dialog.replaceChildren(
-		el("header", { class: "soap-dialog-head" }, [
-			el("strong", { text: t("Credentials") }),
-			el("span", { class: "k-muted k-small k-mono soap-dialog-url", text: scope }),
-		]),
-		el("div", { class: "soap-import-body" }, [authForm(draft, () => {}, t, { forWsdl: true })]),
-		el("footer", { class: "soap-dialog-foot" }, [
-			el("button", { class: "k-button ghost", onclick: () => dialog.close() }, [
-				document.createTextNode(t("Cancel")),
-			]),
-			save,
-		]),
-	);
-	if (!dialog.open) dialog.showModal();
-	dialog.querySelector("input, select")?.focus();
-}
-
-const credentialsButton = el(
-	"button",
-	{
-		class: "k-button icon",
-		title: t("Credentials"),
-		"aria-label": t("Credentials"),
-		onclick: () => openCredentials(),
+const importer = createImport({
+	t,
+	matchingOperation,
+	known: (name) =>
+		recent.some((each) => each.url === `${IMPORTED}/${name}`) || tests.projects().has(name),
+	onWsdl: async (text, name) => {
+		show(await kalem.call("loadText", { text, name }));
+		recent = await kalem.call("recent");
+		adding = false;
+		view = "services";
+		draw();
 	},
-	[icon("key")],
-);
+	onCalls: async (calls) => {
+		view = "services";
+		adding = false;
+		await useCalls(calls);
+	},
+	onProject: async (project) => {
+		await tests.flush();
+		const { workspace, suites, first } = await kalem.call("importProject", {
+			name: project.name,
+			calls: project.calls,
+			suites: project.suites,
+		});
+		recent = await kalem.call("recent");
+		adding = false;
+		if (workspace !== null) show(workspace);
+		if (first !== null) tests.show(suites, first);
+		else {
+			view = "services";
+			draw();
+		}
+		toast(t("{name} is imported and kept.").replace("{name}", project.name));
+	},
+});
+
+const credentials = createCredentials({ t });
+
+/** A protected WSDL's credentials: kept for its address, then it is loaded again. */
+function openWsdlCredentials(address) {
+	const kept = settings[address] ?? {};
+	const known = normalizeAuth(kept.auth);
+	credentials.open({
+		detail: address,
+		action: t("Save and load"),
+		targets: [
+			{
+				id: address,
+				label: t("This service"),
+				auth: known,
+				forWsdl: true,
+				save: async (next) => {
+					settings[address] = { auth: next, headers: kept.headers ?? [] };
+					if (chosen !== null && scopeOf(chosen) === address) auth = normalizeAuth(next);
+					await persist("keepSettings", { scope: address, ...settings[address] });
+				},
+			},
+		],
+		done: () => load(address, true),
+	});
+}
+
+const credentialsButton = credentials.button(() => {
+	if (chosen === null) return;
+	const own = chosen.operation.id === undefined;
+	credentials.open({
+		detail: own ? (wsdl?.url ?? "") : chosen.operation.name,
+		targets: [
+			{
+				id: "own",
+				label: own ? t("This service") : t("This request"),
+				auth,
+				hint: own
+					? t("Kept for all of this WSDL's operations, and used to load it.")
+					: t("Kept with this imported request."),
+				save: (next) => {
+					auth = next;
+					drawActionLine();
+					return keepSettings(0);
+				},
+			},
+			...envs.credentialTargets(),
+		],
+		selected: envs.credentialTarget() ?? "own",
+	});
+});
 
 // --- Tests ----------------------------------------------------------------------------
 
@@ -1796,7 +1692,11 @@ const tests = createTests({
 	kalem,
 	t,
 	operations,
-	openImport: () => openImport(),
+	openImport: () => importer.open(),
+	credentials,
+	envs,
+	onSelect: (at) => keepSession({ test: at }),
+	onError: (error) => toast(t(error.message), "error"),
 	confirmRun: () => envs.confirm("", t("The test run's requests go to this environment.")),
 	reveal: () => {
 		view = "tests";
@@ -1819,7 +1719,7 @@ const addToCaseButton = el(
 					auth: { ...auth },
 				}),
 				{
-					suiteName: `${wsdl.url === IMPORTED ? t("Imported") : wsdl.name} TestSuite`,
+					suiteName: `${suiteBase()} TestSuite`,
 					caseName: `${chosen.operation.name} TestCase`,
 				},
 			);
@@ -1830,7 +1730,7 @@ const addToCaseButton = el(
 
 const viewSwitch = el("div", { class: "k-segmented soap-view-switch", role: "group" });
 const servicesSide = el("div", { class: "soap-side-part" });
-const testsSide = el("div", { class: "soap-side-part k-scroll" }, [tests.side]);
+const testsSide = el("div", { class: "soap-side-part" }, [tests.side]);
 
 // --- History --------------------------------------------------------------------------
 
@@ -1838,9 +1738,10 @@ const testsSide = el("div", { class: "soap-side-part k-scroll" }, [tests.side]);
 async function restore(entry) {
 	const source = entry.source ?? {};
 	let found = null;
-	if (source.wsdl && source.wsdl !== IMPORTED) {
+	if (source.wsdl && !isImported(source.wsdl)) {
 		try {
 			if (wsdl?.url !== source.wsdl) show(await kalem.call("load", { url: source.wsdl }));
+			adding = false;
 			for (const service of wsdl.services)
 				for (const port of service.ports)
 					for (const operation of port.operations)
@@ -1851,7 +1752,7 @@ async function restore(entry) {
 		}
 	}
 	if (found === null && source.operationId) {
-		const workspace = await kalem.call("load", { url: IMPORTED });
+		const workspace = await kalem.call("load", { url: isImported(source.wsdl) ? source.wsdl : IMPORTED });
 		for (const service of workspace.services)
 			for (const port of service.ports)
 				for (const operation of port.operations)
@@ -1877,7 +1778,7 @@ async function restore(entry) {
 	} else {
 		select(found);
 		envelopes[keyOf(found)] = entry.envelope;
-		void kalem.call("keepEnvelope", { key: keyOf(found), text: entry.envelope });
+		void persist("keepEnvelope", { key: keyOf(found), value: entry.envelope });
 	}
 	recent = await kalem.call("recent");
 	view = "services";
@@ -1905,7 +1806,10 @@ const workspace = el("div", { class: "soap-workspace" }, [
 		resetButton,
 	]),
 	el("div", { class: "soap-line" }, [
-		el("div", { class: "k-group" }, [versionSelect, endpointInput, sendButton]),
+		el("div", { class: "soap-request-line" }, [
+			el("div", { class: "k-group" }, [versionSelect, endpointInput, sendButton]),
+			credentialsButton.box,
+		]),
 		actionLine,
 	]),
 	el("div", { class: "k-split soap-split" }, [
@@ -1951,6 +1855,13 @@ function drawSwitch() {
 }
 
 function draw() {
+	keepSession({
+		view,
+		url: wsdl?.url ?? session.url,
+		operation: chosen
+			? { id: chosen.operation.id, name: chosen.operation.name, port: chosen.port.name }
+			: session.operation,
+	});
 	drawSwitch();
 	if (view === "tests") {
 		tests.draw();
@@ -1975,8 +1886,9 @@ function draw() {
 			text: `${serviceName(chosen.service)} › ${chosen.port.name}`,
 		}),
 	);
-	versionSelect.value = chosen.port.version;
-	endpointInput.value = chosen.port.endpoint;
+	const target = targets[keyOf(chosen)];
+	versionSelect.value = target?.version ?? chosen.port.version;
+	endpointInput.value = target?.endpoint ?? chosen.port.endpoint;
 	drawActionLine();
 	editor.value = envelopes[keyOf(chosen)] ?? chosen.operation.sample;
 	drawRequest();
@@ -1984,18 +1896,36 @@ function draw() {
 	drawResponse();
 }
 
-app.append(
-	el("div", { class: "soap-layout" }, [
-		el("aside", { class: "k-sidebar soap-side" }, [
-			el("div", { class: "soap-view-bar" }, [viewSwitch]),
-			envs.bar,
-			servicesSide,
-			testsSide,
-			historySide,
-		]),
-		main,
+const layout = el("div", { class: "soap-layout" }, [
+	el("aside", { class: "k-sidebar soap-side" }, [
+		el("div", { class: "soap-view-bar" }, [viewSwitch]),
+		envs.bar,
+		servicesSide,
+		testsSide,
+		historySide,
 	]),
-	dialog,
+	main,
+]);
+const loadForm = el("div", { class: "soap-load" }, [
+	el("div", { class: "soap-load-row" }, [wsdlInput, loadButton]),
+]);
+servicesSide.append(
+	el("div", { class: "soap-source-row" }, [
+		sourceSelect,
+		reloadButton,
+		addButton,
+		importButton,
+		moreButton,
+	]),
+	loadForm,
+	sideNotice,
+	filterBox,
+	el("div", { class: "k-scroll k-grow soap-side-scroll" }, [tree]),
+);
+app.append(
+	layout,
+	credentials.dialog,
+	importer.dialog,
 	tests.dialog,
 	...envs.dialogs,
 	compare.dialog,
@@ -2005,20 +1935,45 @@ app.append(
 	toaster,
 	changesDialog,
 );
-servicesSide.append(
-	el("div", { class: "soap-load" }, [
-		el("div", { class: "soap-load-row" }, [wsdlInput, credentialsButton, importButton]),
-		el("div", { class: "soap-load-row" }, [userInput, passwordInput, loadButton]),
-	]),
-	sideNotice,
-	el("div", { class: "k-scroll k-grow" }, [tree]),
-);
 
-[recent, envelopes, settings] = await Promise.all([
+resizer(layout, {
+	label: t("Sidebar width"),
+	min: 220,
+	max: () => Math.min(620, layout.clientWidth * 0.6),
+	initial: 300,
+	onChange: (width) => keepSession({ sideWidth: width }),
+});
+
+window.addEventListener("pagehide", () => {
+	for (const { timer, write } of [...keepTimers.values(), ...settingsTimers.values()]) {
+		clearTimeout(timer);
+		write();
+	}
+	writeTarget?.();
+	void tests.flush();
+	if (sessionTimer !== 0) flushSession();
+});
+
+[recent, envelopes, settings, targets, session] = await Promise.all([
 	kalem.call("recent"),
 	kalem.call("envelopes"),
 	kalem.call("settings"),
-	tests.load(),
+	kalem.call("targets"),
+	kalem.call("session"),
 	envs.load(),
 ]);
+await tests.load(session.test ?? null);
+layout.style.setProperty("--soap-side", `${session.sideWidth ?? 300}px`);
+if (["services", "tests", "history"].includes(session.view)) view = session.view;
+if (view === "history") void history.load();
+const last = session.operation;
+draw();
+if (recent.some((each) => each.url === session.url)) {
+	await load(session.url, false, (operation, port) =>
+		last?.id !== undefined
+			? operation.id === last.id
+			: operation.name === last?.name && port.name === last?.port,
+	);
+}
+restored = true;
 draw();

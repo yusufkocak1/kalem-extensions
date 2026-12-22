@@ -104,6 +104,7 @@ export function parseSoapUiProject(source) {
 			actions.set(name, action);
 			for (const call of kids(operation, "call")) {
 				calls.push({
+					group: node.getAttribute("name") ?? "",
 					name: `${name} – ${call.getAttribute("name") ?? ""}`.replace(/ – $/, ""),
 					version,
 					endpoint: text(call, "endpoint") || endpoint,
@@ -118,6 +119,7 @@ export function parseSoapUiProject(source) {
 	}
 
 	const skipped = [];
+	const groovy = [];
 	const projectProperties = propertiesOf(project);
 	const suites = kids(project, "testSuite").map((suiteNode) => {
 		const suiteName = suiteNode.getAttribute("name") ?? "TestSuite";
@@ -146,6 +148,7 @@ export function parseSoapUiProject(source) {
 			};
 			if (caseNode.getAttribute("disabled") === "true") testCase.disabled = true;
 			const ids = new Map();
+			const toRequests = [];
 			for (const stepNode of stepNodes) {
 				const type = stepNode.getAttribute("type");
 				const name = stepNode.getAttribute("name") ?? type;
@@ -196,17 +199,22 @@ export function parseSoapUiProject(source) {
 								: targetStep === "#TestCase#" || propertySteps.includes(targetStep)
 									? "TestCase"
 									: null;
-						if (target === null) {
-							skipped.push(label);
-							continue;
-						}
-						transfers.push({
+						const next = {
 							id: newId(),
 							source: ids.get(sourceStep),
 							expression: text(transfer, "sourcePath").trim(),
-							target,
-							property: text(transfer, "targetType"),
-						});
+							target: target ?? "Request",
+							property: target === null ? "" : text(transfer, "targetType"),
+						};
+						if (target === null) {
+							if (text(transfer, "targetType") !== "Request") {
+								skipped.push(label);
+								continue;
+							}
+							next.targetPath = text(transfer, "targetPath").trim();
+							toRequests.push({ transfer: next, targetStep, label });
+						}
+						transfers.push(next);
 					}
 					step = { id: newId(), type: "transfer", name, transfers };
 				} else if (type === "delay") {
@@ -215,11 +223,24 @@ export function parseSoapUiProject(source) {
 					for (const row of propertiesOf(config))
 						if (!testCase.properties.some((each) => each.key === row.key))
 							testCase.properties.push(row);
-				} else skipped.push(`${where} (${type})`);
+				} else if (type === "groovy") groovy.push(where);
+				else skipped.push(`${where} (${type})`);
 				if (step === null) continue;
 				if (disabled) step.disabled = true;
 				ids.set(name, step.id);
 				testCase.steps.push(step);
+			}
+			for (const { transfer, targetStep, label } of toRequests) {
+				const step = testCase.steps.find(
+					(each) => each.type === "request" && each.id === ids.get(targetStep),
+				);
+				if (step) transfer.targetStep = step.id;
+				else {
+					skipped.push(label);
+					for (const each of testCase.steps)
+						if (each.type === "transfer")
+							each.transfers = each.transfers.filter((one) => one !== transfer);
+				}
 			}
 			suite.cases.push(testCase);
 		}
@@ -231,5 +252,6 @@ export function parseSoapUiProject(source) {
 		suites,
 		calls: calls.filter((each) => each.envelope.trim() !== ""),
 		skipped,
+		groovy,
 	};
 }

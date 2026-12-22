@@ -120,8 +120,7 @@ export function xpathOf(element) {
 
 const DECLARE = /declare\s+namespace\s+([\w.-]+)\s*=\s*(['"])(.*?)\2\s*;?/g;
 
-/** An XPath's value on a document: text for a node, the number, string or boolean otherwise. */
-export function xpathValue(xml, expression) {
+function evaluate(xml, expression) {
 	const doc = parse(xml);
 	if (doc === null) throw new Error("not-xml");
 	const declared = {};
@@ -144,6 +143,12 @@ export function xpathValue(xml, expression) {
 		XPathResult.ANY_TYPE,
 		null,
 	);
+	return { doc, result };
+}
+
+/** An XPath's value on a document: text for a node, the number, string or boolean otherwise. */
+export function xpathValue(xml, expression) {
+	const { result } = evaluate(xml, expression);
 	switch (result.resultType) {
 		case XPathResult.NUMBER_TYPE:
 			return String(result.numberValue);
@@ -156,6 +161,16 @@ export function xpathValue(xml, expression) {
 			return node === null ? null : node.textContent.trim();
 		}
 	}
+}
+
+/** The document with the first node an XPath finds given a new text; null when nothing matches. */
+export function xpathSet(xml, expression, value) {
+	const { doc, result } = evaluate(xml, expression);
+	if (result.resultType < XPathResult.UNORDERED_NODE_ITERATOR_TYPE) return null;
+	const node = result.iterateNext();
+	if (node === null) return null;
+	node.textContent = value;
+	return new XMLSerializer().serializeToString(doc);
 }
 
 const fill = (text, values) =>
@@ -239,7 +254,7 @@ export function checkAssertion(assertion, response, scope, t = (text) => text) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const elapsed = (started) => Math.round(performance.now() - started);
 
-async function runStep(step, scope, responses, steps, options) {
+async function runStep(step, scope, responses, envelopes, steps, options) {
 	const { call, t = (text) => text, wait = sleep } = options;
 	if (step.type === "delay") {
 		const ms = Math.max(0, Number(expand(String(step.ms ?? 0), scope)) || 0);
@@ -281,6 +296,29 @@ async function runStep(step, scope, responses, steps, options) {
 					}),
 					transfers: done,
 				};
+			if (transfer.target === "Request") {
+				const request = steps.find((each) => each.id === transfer.targetStep);
+				let changed = null;
+				try {
+					changed = xpathSet(
+						envelopes.get(request?.id) ?? request?.envelope,
+						expand(transfer.targetPath, scope),
+						value,
+					);
+				} catch {}
+				if (changed === null)
+					return {
+						status: "fail",
+						message: fill(t("Nothing in {step} matches {expression}"), {
+							step: request?.name ?? "?",
+							expression: transfer.targetPath ?? "",
+						}),
+						transfers: done,
+					};
+				envelopes.set(request.id, changed);
+				done.push({ property: request.name, target: "Request", value });
+				continue;
+			}
 			const target = transfer.target === "TestSuite" ? scope.suite : scope.testCase;
 			target[transfer.property] = value;
 			done.push({ property: transfer.property, target: transfer.target ?? "TestCase", value });
@@ -298,7 +336,7 @@ async function runStep(step, scope, responses, steps, options) {
 		version: step.version === "1.2" ? "1.2" : "1.1",
 		endpoint: expand(step.endpoint, scope),
 		action: expand(step.action, scope),
-		envelope: expand(step.envelope, scope),
+		envelope: expand(envelopes.get(step.id) ?? step.envelope, scope),
 		headers,
 		auth: mapAuth(normalizeAuth(step.auth, step), (value) => expand(value, scope)),
 	};
@@ -340,6 +378,7 @@ async function runCase(testCase, suiteScope, options) {
 	const started = performance.now();
 	const scope = { suite: suiteScope, testCase: valuesOf(testCase.properties), env: options.envValues ?? {} };
 	const responses = new Map();
+	const envelopes = new Map();
 	const steps = [];
 	let failed = false;
 	for (const step of testCase.steps ?? []) {
@@ -353,7 +392,7 @@ async function runCase(testCase, suiteScope, options) {
 		else {
 			onProgress({ event: "start", caseId: testCase.id, stepId: step.id });
 			const stepStarted = performance.now();
-			result = await runStep(step, scope, responses, testCase.steps, options);
+			result = await runStep(step, scope, responses, envelopes, testCase.steps, options);
 			result.time = elapsed(stepStarted);
 		}
 		const done = { ...base, ...result };

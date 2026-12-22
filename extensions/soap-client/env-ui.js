@@ -1,5 +1,4 @@
 import { normalizeAuth } from "./auth.js";
-import { authForm } from "./auth-form.js";
 import { expandEnvironment, newEnvId, normalizeEnvironment, rebase, valuesOfEnvironment } from "./env.js";
 import { el, icon } from "./highlight.js";
 
@@ -274,11 +273,11 @@ export function createEnvironments({ kalem, t, onChange }) {
 							text: t("Used as ${name} or ${#Env#name} in envelopes, headers, the endpoint, auth and test steps."),
 						}),
 						rowsEditor(env.properties, changed, t, "customerId"),
-						el("p", { class: "k-section-title", text: t("Credentials") }),
+						el("p", {
+							class: "k-muted k-small",
+							text: t("Its own username and password are set with the key button beside a request's address."),
+						}),
 					]),
-					authForm(env.auth, changed, t, {
-						hint: t("They replace the WSDL's own while this environment is active."),
-					}),
 					el("div", { class: "soap-pad soap-env-actions" }, [
 						el("button", {
 							class: "k-button small",
@@ -340,6 +339,24 @@ export function createEnvironments({ kalem, t, onChange }) {
 		active,
 		list: () => store.list,
 		where,
+		/** Each environment's credentials, for the credentials window. */
+		credentialTargets: () =>
+			store.list.map((each) => ({
+				id: `env:${each.id}`,
+				label: `${t("Environment")}: ${each.name}`,
+				auth: each.auth,
+				hint: t("They replace the service's own while this environment is active."),
+				save: async (next) => {
+					each.auth = next;
+					await save();
+					onChange();
+				},
+			})),
+		/** The active environment's, when its credentials are the ones sent. */
+		credentialTarget: () => {
+			const env = active();
+			return env !== null && normalizeAuth(env.auth).type !== "none" ? `env:${env.id}` : null;
+		},
 		confirm,
 		open: openEditor,
 		/** Adds (or points again) an environment by name; returns it. */
