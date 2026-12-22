@@ -2,7 +2,7 @@
 
 import { normalizeAuth } from "./auth.js";
 import { inlineProblems, scriptProblems } from "./script-step.js";
-import { defaultAssertion, newId } from "./testing.js";
+import { defaultAssertion, fill, newId } from "./testing.js";
 
 export const isSoapUiProject = (text) =>
 	/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<(?:[\w.-]+:)?soapui-project\b/.test(text);
@@ -61,10 +61,34 @@ const ASSERTIONS = {
 	GroovyScriptAssertion: "script",
 };
 
-function assertionOf(node, skipped, where) {
+/** Why a transfer cannot be taken: `end` is the "source" or the "target" of it. */
+function whyNot(end, stepName, property, stepNodes, transferNode, t) {
+	const say = (key) => fill(t(key), { step: stepName, property });
+	const source = end === "source";
+	if (stepName === "") return say(source ? "its source step is not set" : "its target step is not set");
+	if (/^#\w+#$/.test(stepName))
+		return say(source ? "its source is the property {step}{property}; Kalem transfers from a response or a Groovy result" : "its target {step}{property} is not known");
+	const node = stepNodes.find((each) => each.getAttribute("name") === stepName);
+	if (!node) return say(source ? "its source step “{step}” is not in the test case" : "its target step “{step}” is not in the test case");
+	const type = node.getAttribute("type");
+	if (type === "properties")
+		return say("its source is “{property}” of the Properties step “{step}”; Kalem transfers from a response or a Groovy result");
+	if (!["request", "groovy"].includes(type) || (!source && type !== "request"))
+		return fill(t(source ? "its source step “{step}” is of the type {type}, which Kalem does not transfer from" : "its target step “{step}” is of the type {type}, which Kalem does not transfer to"), { step: stepName, type });
+	if (source && stepNodes.indexOf(node) > stepNodes.indexOf(transferNode))
+		return say("its source step “{step}” comes after it");
+	if (property === "") return say(source ? "the property of its source is not set" : "the property of its target is not set");
+	return say(
+		source
+			? "its source is “{property}” of “{step}”; Kalem transfers from a response or a Groovy result"
+			: "its target is “{property}” of “{step}”; Kalem transfers only to its Request",
+	);
+}
+
+function assertionOf(node, skipped, where, t) {
 	const kind = ASSERTIONS[node.getAttribute("type")];
 	if (!kind) {
-		skipped.push(`${where}: ${node.getAttribute("name") || node.getAttribute("type")}`);
+		skipped.push(`${where} › ${node.getAttribute("name") || node.getAttribute("type")}: ${fill(t("Kalem has no {type} assertion"), { type: node.getAttribute("type") })}`);
 		return null;
 	}
 	const assertion = defaultAssertion(kind);
@@ -183,7 +207,7 @@ export function parseSoapUiProject(source, t = (text) => text) {
 						})),
 						auth: credentialsOf(request),
 						assertions: kids(request, "assertion")
-							.map((each) => assertionOf(each, skipped, where))
+							.map((each) => assertionOf(each, skipped, where, t))
 							.filter(Boolean)
 							.map((each) => {
 								for (const key of ["token", "expression", "expected"])
@@ -206,7 +230,7 @@ export function parseSoapUiProject(source, t = (text) => text) {
 						const from = testCase.steps.find((each) => each.id === ids.get(sourceStep));
 						const wanted = from?.type === "groovy" ? "result" : "Response";
 						if (!["request", "groovy"].includes(from?.type) || text(transfer, "sourceType") !== wanted) {
-							skipped.push(label);
+							skipped.push(`${label}: ${whyNot("source", sourceStep, text(transfer, "sourceType"), stepNodes, stepNode, t)}`);
 							continue;
 						}
 						const target =
@@ -223,12 +247,13 @@ export function parseSoapUiProject(source, t = (text) => text) {
 							property: target === null ? "" : text(transfer, "targetType"),
 						};
 						if (target === null) {
+							const reason = whyNot("target", targetStep, text(transfer, "targetType"), stepNodes, stepNode, t);
 							if (text(transfer, "targetType") !== "Request") {
-								skipped.push(label);
+								skipped.push(`${label}: ${reason}`);
 								continue;
 							}
 							next.targetPath = text(transfer, "targetPath").trim();
-							toRequests.push({ transfer: next, targetStep, label });
+							toRequests.push({ transfer: next, targetStep, label: `${label}: ${reason}` });
 						}
 						transfers.push(next);
 					}
@@ -243,7 +268,7 @@ export function parseSoapUiProject(source, t = (text) => text) {
 					const script = text(config, "script");
 					step = { id: newId(), type: "groovy", name, script };
 					inspect(where, scriptProblems(script, t));
-				} else skipped.push(`${where} (${type})`);
+				} else skipped.push(`${where}: ${fill(t("Kalem has no {type} step"), { type })}`);
 				if (step === null) continue;
 				if (disabled) step.disabled = true;
 				ids.set(name, step.id);
