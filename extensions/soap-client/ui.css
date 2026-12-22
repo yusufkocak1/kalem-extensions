@@ -853,6 +853,55 @@
 	font-style: normal;
 }
 
+.soap-step-groovy {
+	background: color-mix(in srgb, #2f8f6b 16%, transparent);
+	color: #2f8f6b;
+	font-style: normal;
+	font-size: 10px;
+}
+
+.soap-script-hint {
+	flex: none;
+	margin: 0;
+	padding: 8px 14px;
+	border-bottom: 1px solid var(--k-soft-line);
+	overflow-wrap: anywhere;
+}
+
+.soap-script-problems {
+	flex: none;
+	margin: 8px;
+	max-height: 90px;
+	overflow: auto;
+}
+
+.soap-script-problems[hidden] {
+	display: none;
+}
+
+.soap-script-result {
+	display: grid;
+	gap: 14px;
+	min-width: 0;
+}
+
+.soap-script-part {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+
+.soap-script-part pre {
+	margin: 0;
+	max-height: 320px;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+
+.soap-script-part td {
+	overflow-wrap: anywhere;
+}
+
 .soap-step-delay {
 	background: color-mix(in srgb, var(--k-warn) 16%, transparent);
 	color: var(--k-warn);

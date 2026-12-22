@@ -1,5 +1,5 @@
 import { el, icon } from "./highlight.js";
-import { xpathOf } from "./testing.js";
+import { xpathOf } from "./xpath.js";
 
 const OPEN_DEPTH = 6;
 

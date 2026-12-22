@@ -1,11 +1,14 @@
 import { normalizeAuth } from "./auth.js";
-import { el, formatSize, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
+import { el, formatSize, highlightGroovy, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
 import { xmlTree } from "./xml-tree.js";
-import { ASSERTION_TYPES, declarations, defaultAssertion, newId } from "./testing.js";
+import { scriptProblems } from "./script-step.js";
+import { ASSERTION_TYPES, defaultAssertion, newId } from "./testing.js";
+import { declarations } from "./xpath.js";
 
 const STEP_LABELS = {
 	request: "SOAP request",
 	transfer: "Property transfer",
+	groovy: "Groovy script",
 	delay: "Delay",
 };
 
@@ -140,6 +143,7 @@ export function createTests({
 	const blankStep = (type, testCase) => {
 		const name = uniqueName(t(STEP_LABELS[type]), testCase.steps);
 		if (type === "delay") return { id: newId(), type, name, ms: 1000 };
+		if (type === "groovy") return { id: newId(), type, name, script: "return UUID.randomUUID().toString()\n" };
 		if (type === "transfer")
 			return {
 				id: newId(),
@@ -182,7 +186,7 @@ export function createTests({
 	const stepGlyph = (type) =>
 		el("span", {
 			class: `soap-op-icon soap-step-${type}`,
-			text: type === "transfer" ? "⇄" : type === "delay" ? "⏱" : "ƒ",
+			text: { transfer: "⇄", delay: "⏱", groovy: "{}" }[type] ?? "ƒ",
 		});
 
 	const button = (label, onclick, { kind = "ghost small", iconName, title } = {}) =>
@@ -283,8 +287,8 @@ export function createTests({
 		return box;
 	}
 
-	/** An XML text area over its own colours. */
-	function xmlEditor(value, onInput, label) {
+	/** A text area over its own colours. */
+	function codeEditor(value, onInput, label, highlight = highlightXml) {
 		const input = el("textarea", {
 			class: "soap-editor-input",
 			spellcheck: "false",
@@ -293,7 +297,7 @@ export function createTests({
 		const shade = el("pre", { class: "k-code soap-editor-shade", "aria-hidden": "true" });
 		input.value = value ?? "";
 		const paint = () => {
-			shade.replaceChildren(highlightXml(`${input.value}\n`));
+			shade.replaceChildren(highlight(`${input.value}\n`));
 			shade.scrollTop = input.scrollTop;
 			shade.scrollLeft = input.scrollLeft;
 		};
@@ -716,6 +720,7 @@ export function createTests({
 			el("optgroup", { label: t("Steps") }, [
 				el("option", { value: "request", text: t("Empty SOAP request") }),
 				el("option", { value: "transfer", text: t("Property transfer") }),
+				el("option", { value: "groovy", text: t("Groovy script") }),
 				el("option", { value: "delay", text: t("Delay") }),
 			]),
 		]);
@@ -772,7 +777,7 @@ export function createTests({
 					el("p", {
 						class: "k-muted k-small",
 						text: t(
-							"Used in its steps as ${#TestCase#name}, or ${name}; property transfers set them.",
+							"Used in its steps as ${#TestCase#name}, or ${name}; property transfers and Groovy scripts set them.",
 						),
 					}),
 					kvEditor(testCase.properties, "name"),
@@ -1190,7 +1195,7 @@ export function createTests({
 		const body = el("div", { class: "soap-pane-body" });
 		const drawBody = () => {
 			if (stepTab === "envelope")
-				body.replaceChildren(xmlEditor(step.envelope, set("envelope"), t("Envelope")));
+				body.replaceChildren(codeEditor(step.envelope, set("envelope"), t("Envelope")));
 			else if (stepTab === "headers")
 				body.replaceChildren(
 					el("div", { class: "soap-pad k-scroll" }, [
@@ -1309,7 +1314,7 @@ export function createTests({
 	function drawTransferStep(suite, testCase, step) {
 		const sources = testCase.steps
 			.slice(0, testCase.steps.indexOf(step))
-			.filter((each) => each.type === "request");
+			.filter((each) => each.type === "request" || each.type === "groovy");
 		const list = el("div", { class: "soap-transfers" });
 		const render = () => {
 			list.replaceChildren(
@@ -1414,14 +1419,14 @@ export function createTests({
 						el("p", {
 							class: "k-muted k-small",
 							text: t(
-								"Takes a value from an earlier request's response with an XPath and sets a property, for the steps after it to use as ${name}, or writes it into a later request.",
+								"Takes a value from an earlier request's response with an XPath, or a Groovy script's result, and sets a property, for the steps after it to use as ${name}, or writes it into a later request.",
 							),
 						}),
 						sources.length === 0
 							? el("div", { class: "k-notice warn" }, [
 									icon("alert"),
 									el("span", {
-										text: t("There is no SOAP request before this step to take a value from."),
+										text: t("There is no SOAP request or Groovy script before this step to take a value from."),
 									}),
 								])
 							: null,
@@ -1445,6 +1450,131 @@ export function createTests({
 						),
 					],
 				),
+			]),
+		];
+	}
+
+	function scriptResultPane(step) {
+		const head = el("div", { class: "soap-response-head" });
+		const body = el("div", { class: "soap-pane-body k-scroll" });
+		const draw_ = () => {
+			const result = results.get(step.id);
+			if (run?.active === step.id) {
+				head.replaceChildren(
+					el("span", { class: "k-spinner" }),
+					el("span", { class: "k-muted", text: t("Running") }),
+				);
+				body.replaceChildren();
+				return;
+			}
+			if (!result) {
+				head.replaceChildren(el("span", { class: "k-section-title", text: t("Result") }));
+				body.replaceChildren(
+					el("div", { class: "k-empty" }, [
+						el("span", { class: "k-empty-icon" }, [icon("play")]),
+						el("strong", { text: t("Run the step") }),
+						el("p", { text: t("What it returns, the properties it sets and its log show here.") }),
+					]),
+				);
+				return;
+			}
+			const passed = result.status === "pass";
+			head.replaceChildren(
+				el("span", {
+					class: `k-badge ${dotKind(result.status)} soap-test-verdict`,
+					text: t(passed ? "Passed" : result.status === "skip" ? "Skipped" : "Failed"),
+				}),
+				el("span", { class: "soap-metric k-muted k-small", text: result.time === undefined ? "" : `${result.time} ms` }),
+			);
+			const part = (title, content) =>
+				el("div", { class: "soap-script-part" }, [el("p", { class: "k-section-title", text: title }), content]);
+			body.replaceChildren(
+				el("div", { class: "soap-pad soap-script-result" }, [
+					passed
+						? null
+						: el("div", { class: `k-notice ${result.status === "skip" ? "" : "error"}` }, [
+								icon("alert"),
+								el("span", { text: result.message ?? "" }),
+							]),
+					result.result
+						? part(
+								`\${${step.name}#result}`,
+								el("pre", { class: "k-code wrap", "data-part": "result", text: result.result }),
+							)
+						: null,
+					result.sets?.length > 0
+						? part(
+								t("Properties it set"),
+								el("table", { class: "k-table", "data-part": "sets" }, [
+									el(
+										"tbody",
+										{},
+										result.sets.map((each) =>
+											el("tr", {}, [
+												el("td", { class: "k-mono soap-header-name", text: `${each.target} › ${each.property}` }),
+												el("td", { class: "k-mono", text: each.value }),
+											]),
+										),
+									),
+								]),
+							)
+						: null,
+					result.log?.length > 0
+						? part(
+								t("Log"),
+								el(
+									"pre",
+									{ class: "k-code wrap", "data-part": "log" },
+									result.log.map((each) =>
+										el("div", { class: ["error", "fatal"].includes(each.level) ? "soap-bad" : "", text: each.text }),
+									),
+								),
+							)
+						: null,
+				]),
+			);
+		};
+		draw_();
+		redrawResult = draw_;
+		return el("section", { class: "soap-pane soap-response-pane" }, [head, body]);
+	}
+
+	function drawScriptStep(suite, testCase, step) {
+		const problems = el("div", { class: "k-notice warn soap-script-problems" });
+		const check = () => {
+			const found = scriptProblems(step.script ?? "", t);
+			problems.hidden = found.length === 0;
+			problems.replaceChildren(icon("alert"), el("span", { text: found.join(" · ") }));
+		};
+		let timer;
+		const editor = codeEditor(
+			step.script,
+			(value) => {
+				step.script = value;
+				save();
+				clearTimeout(timer);
+				timer = setTimeout(check, 400);
+			},
+			t("Groovy script"),
+			highlightGroovy,
+		);
+		check();
+		return [
+			stepToolbar(suite, testCase, step, [
+				runButton(t("Run step"), () => void start(suite, { caseId: testCase.id, stepId: step.id })),
+			]),
+			el("div", { class: "k-split soap-split" }, [
+				el("section", { class: "soap-pane" }, [
+					el("p", {
+						class: "k-muted k-small soap-script-hint",
+						text: t(
+							"log, context and testRunner are here as in SoapUI. Later steps use what it returns as ${name#result}.",
+						).replace("name#", () => `${step.name}#`),
+					}),
+					el("div", { class: "soap-pane-body" }, [editor]),
+					problems,
+				]),
+				scriptResultPane(step),
 			]),
 		];
 	}
@@ -1488,7 +1618,9 @@ export function createTests({
 			content =
 				step.type === "transfer"
 					? drawTransferStep(suite, testCase, step)
-					: step.type === "delay"
+					: step.type === "groovy"
+						? drawScriptStep(suite, testCase, step)
+						: step.type === "delay"
 						? drawDelayStep(suite, testCase, step)
 						: drawRequestStep(suite, testCase, step);
 		} else if (testCase) content = drawCase(suite, testCase);

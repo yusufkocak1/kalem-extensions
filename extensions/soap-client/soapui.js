@@ -1,6 +1,7 @@
 /** A SoapUI project (…-soapui-project.xml): its test suites, and its requests as calls. */
 
 import { normalizeAuth } from "./auth.js";
+import { scriptProblems } from "./script-step.js";
 import { defaultAssertion, newId } from "./testing.js";
 
 export const isSoapUiProject = (text) =>
@@ -86,7 +87,7 @@ function rewrite(value, stepNames) {
 	return out;
 }
 
-export function parseSoapUiProject(source) {
+export function parseSoapUiProject(source, t) {
 	const doc = new DOMParser().parseFromString(source, "application/xml");
 	if (doc.querySelector("parsererror")) return { error: "This is not well-formed XML." };
 	const project = doc.documentElement;
@@ -119,7 +120,9 @@ export function parseSoapUiProject(source) {
 	}
 
 	const skipped = [];
+	/** Groovy steps that use something Kalem cannot run; they are imported all the same. */
 	const groovy = [];
+	let scripts = 0;
 	const projectProperties = propertiesOf(project);
 	const suites = kids(project, "testSuite").map((suiteNode) => {
 		const suiteName = suiteNode.getAttribute("name") ?? "TestSuite";
@@ -147,6 +150,7 @@ export function parseSoapUiProject(source) {
 				steps: [],
 			};
 			if (caseNode.getAttribute("disabled") === "true") testCase.disabled = true;
+			if (propertySteps.length > 0) testCase.propertySteps = propertySteps;
 			const ids = new Map();
 			const toRequests = [];
 			for (const stepNode of stepNodes) {
@@ -189,7 +193,9 @@ export function parseSoapUiProject(source) {
 						const label = `${where} › ${text(transfer, "name")}`;
 						const sourceStep = text(transfer, "sourceStep");
 						const targetStep = text(transfer, "targetStep");
-						if (text(transfer, "sourceType") !== "Response" || !ids.has(sourceStep)) {
+						const from = testCase.steps.find((each) => each.id === ids.get(sourceStep));
+						const wanted = from?.type === "groovy" ? "result" : "Response";
+						if (!["request", "groovy"].includes(from?.type) || text(transfer, "sourceType") !== wanted) {
 							skipped.push(label);
 							continue;
 						}
@@ -223,8 +229,13 @@ export function parseSoapUiProject(source) {
 					for (const row of propertiesOf(config))
 						if (!testCase.properties.some((each) => each.key === row.key))
 							testCase.properties.push(row);
-				} else if (type === "groovy") groovy.push(where);
-				else skipped.push(`${where} (${type})`);
+				} else if (type === "groovy") {
+					const script = text(config, "script");
+					step = { id: newId(), type: "groovy", name, script };
+					scripts += 1;
+					const problems = scriptProblems(script, t);
+					if (problems.length > 0) groovy.push(`${where}: ${problems.join("; ")}`);
+				} else skipped.push(`${where} (${type})`);
 				if (step === null) continue;
 				if (disabled) step.disabled = true;
 				ids.set(name, step.id);
@@ -253,5 +264,6 @@ export function parseSoapUiProject(source) {
 		calls: calls.filter((each) => each.envelope.trim() !== ""),
 		skipped,
 		groovy,
+		scripts,
 	};
 }

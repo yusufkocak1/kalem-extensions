@@ -215,11 +215,11 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 	const dialog = client.locator(".soap-import-dialog");
 	await dialog.getByLabel("Text to import").fill(soapUiProject(soap.wsdl.replace("?wsdl", "")));
 	await expect(dialog.locator(".soap-import-counts")).toHaveText(
-		"1 test suites, 1 test cases, 5 steps, 1 requests",
+		"1 test suites, 1 test cases, 6 steps, 1 requests",
 	);
 	const left = dialog.locator(".soap-import-skipped");
 	await expect(left.filter({ hasText: "Other parts" })).toContainText("Script Assertion");
-	await expect(left.filter({ hasText: "Groovy steps" })).toContainText("Log it");
+	await expect(left.filter({ hasText: "Groovy steps" })).toHaveCount(0);
 	await dialog.getByRole("button", { name: "Import the project" }).click();
 
 	const tree = client.locator(".soap-test-tree");
@@ -233,6 +233,7 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 		["Add", "pass"],
 		["CreateOrder", "pass"],
 		["Transfer orderId", "pass"],
+		["Log it", "pass"],
 		["Divide", "fail"],
 		["Pause", "pass"],
 	])
@@ -538,10 +539,101 @@ test("the SOAP client fits a side dock: nothing runs past its edge", async () =>
 		await client.locator('[data-view="tests"]').click();
 		await client.locator(".soap-test-tree [data-case]").click();
 		await fits();
-		await client.locator(".soap-test-tree [data-step]").click();
+		await client.locator(".soap-test-tree [data-step]").first().click();
+		await fits();
+		await client.locator(".soap-test-tree [data-case]").click();
+		await client.getByLabel("Step to add").selectOption("groovy");
+		await client.getByRole("button", { name: "Add step" }).click();
+		await client.getByRole("button", { name: "Run step" }).click();
+		await expect(client.locator('[data-part="result"]')).toBeVisible();
 		await fits();
 		await client.locator('[data-view="history"]').click();
 		await client.locator(".soap-history-item").first().click();
 		await fits();
 	}
+});
+
+/** The sample project with a test case that makes its ids in Groovy, as CID and TXID steps do. */
+const groovyProject = (endpoint: string): string => {
+	const groovy = (name: string, script: string) =>
+		`<con:testStep type="groovy" name="${name}"><con:settings/><con:config><script><![CDATA[${script}]]></script></con:config></con:testStep>`;
+	const add = `<con:testStep type="request" name="Add"><con:settings/><con:config><con:interface>CalculatorSoap</con:interface><con:operation>Add</con:operation><con:request name="Add"><con:settings/><con:endpoint>${endpoint}</con:endpoint><con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="http://acme.example/calc"><soapenv:Header><cid>\${CID#result}</cid><tx>\${Ids#TXID}</tx><day>\${#TestCase#day}</day></soapenv:Header><soapenv:Body><ns1:Add><ns1:intA>2</ns1:intA><ns1:intB>0</ns1:intB></ns1:Add></soapenv:Body></soapenv:Envelope>]]></con:request></con:request></con:config></con:testStep>`;
+	const testCase = `<con:testCase name="Ids" failOnError="false"><con:settings/>
+<con:testStep type="properties" name="Ids"><con:settings/><con:config><con:properties><con:property><con:name>TXID</con:name><con:value/></con:property></con:properties></con:config></con:testStep>
+${groovy("CID", "import java.util.UUID\ndef cid = UUID.randomUUID().toString()\nlog.info \"CID: ${cid}\"\nreturn cid")}
+${groovy(
+	"TXID",
+	`def stamp = new java.text.SimpleDateFormat("yyyyMMdd").format(Date.parse("dd/MM/yyyy", "22/12/2026"))
+testRunner.testCase.getTestStepByName("Ids").setPropertyValue("TXID", "TX" + stamp + "7".padLeft(4, "0"))
+testRunner.testCase.setPropertyValue("day", stamp)
+def utils = new com.eviware.soapui.support.GroovyUtils(context)
+def holder = utils.getXmlHolder("Add#Request")
+holder.namespaces["ns1"] = "http://acme.example/calc"
+holder.setNodeValue("//ns1:intB", 3)
+holder.updateProperty()`,
+)}
+${add}
+${groovy(
+	"Check",
+	`def holder = new com.eviware.soapui.support.GroovyUtils(context).getXmlHolder("Add#Response")
+holder.namespaces["n"] = "http://acme.example/calc"
+assert holder.getNodeValue("//n:AddResult") == "5"
+def body = new XmlSlurper().parseText(context.expand('\${Add#Response}')).Body
+assert body.AddResponse.AddResult.text().toInteger() == 5
+if (!context.again) { context.again = true; testRunner.gotoStepByName("Add") }
+context.expand('\${CID#result}').size()`,
+)}
+${groovy("Files", 'def f = new File("/etc/passwd")\nf.text')}
+</con:testCase>`;
+	return soapUiProject(endpoint).replace(/<con:testCase[\s\S]*<\/con:testCase>/, () => testCase);
+};
+
+test("the SOAP client runs a SoapUI project's Groovy steps, and passes on what they make", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const { app, page, errors } = await launch();
+	cleanup.push(() => app.close());
+	await page.setViewportSize({ width: 1500, height: 950 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	await client.getByRole("button", { name: "Tests" }).click();
+	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
+	const dialog = client.locator(".soap-import-dialog");
+	await dialog.getByLabel("Text to import").fill(groovyProject(soap.wsdl.replace("?wsdl", "")));
+	const left = dialog.locator(".soap-import-skipped").filter({ hasText: "Groovy steps" });
+	await expect(left.locator("li")).toHaveText([/› Files: Line 1: Kalem does not have File for scripts$/]);
+	await dialog.getByRole("button", { name: "Import the project" }).click();
+
+	const tree = client.locator(".soap-test-tree");
+	const status = (step: string) => tree.locator(`[data-step="${step}"] .k-dot`);
+	await client.getByRole("button", { name: "Run suite" }).click();
+	await expect(status("Files")).toHaveAttribute("data-status", "error");
+	for (const step of ["CID", "TXID", "Add", "Check"])
+		await expect(status(step)).toHaveAttribute("data-status", "pass");
+	const calls = soap.seen.filter((each) => each.body.includes("Add>"));
+	expect(calls).toHaveLength(2);
+	expect(calls[0]?.body).toMatch(/<cid>[0-9a-f-]{36}<\/cid><tx>TX202612220007<\/tx><day>20261222<\/day>/);
+
+	await tree.locator('[data-step="CID"]').click();
+	await expect(client.locator('[data-part="log"]')).toHaveText(/^CID: [0-9a-f-]{36}$/);
+	await tree.locator('[data-step="TXID"]').click();
+	await expect(client.locator('[data-part="sets"]')).toContainText("TX202612220007");
+
+	// A request run alone has what the last run made.
+	await tree.locator('[data-step="Add"]').click();
+	await client.getByRole("button", { name: "Run step" }).click();
+	await expect.poll(() => soap.seen.filter((each) => each.body.includes("Add>")).length).toBe(3);
+	expect(soap.seen.at(-1)?.body).toContain((calls[0]?.body.match(/<cid>.*<\/day>/) ?? ["?"])[0]);
+
+	await tree.locator('[data-step="CID"]').click();
+	const editor = client.getByLabel("Groovy script");
+	await editor.fill('def list = (1..3).collect { it * 2 }\nassert list.sum() == 13 : "sum is ${list.sum()}"');
+	await client.getByRole("button", { name: "Run step" }).click();
+	await expect(client.locator(".soap-script-result .k-notice")).toHaveText("Line 2: sum is 12");
+	await editor.fill("while (true) { }");
+	await client.getByRole("button", { name: "Run step" }).click();
+	await client.getByRole("button", { name: "Stop", exact: true }).click();
+	await expect(client.locator(".soap-test-verdict")).toHaveText("Skipped");
+	await editor.fill("if (x {");
+	await expect(client.locator(".soap-script-problems")).toHaveText("Line 1: The script ends too early");
+	expect(errors).toEqual([]);
 });

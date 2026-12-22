@@ -105,6 +105,22 @@ export function highlightXml(text) {
 	return fragment;
 }
 
+const GROOVY_TOKEN =
+	/(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|\b(def|if|else|for|while|do|in|switch|case|default|break|continue|return|try|catch|finally|throw|new|as|instanceof|import|assert|null|true|false|int|long|double|boolean|void)\b|\b(\d[\w.]*)/g;
+
+export function highlightGroovy(text) {
+	const fragment = document.createDocumentFragment();
+	let last = 0;
+	for (const match of text.matchAll(GROOVY_TOKEN)) {
+		if (match.index > last) fragment.append(text.slice(last, match.index));
+		const kind = ["comment", "string", "literal", "number"].find((_, index) => match[index + 1] !== undefined);
+		fragment.append(span(kind, match[0]));
+		last = match.index + match[0].length;
+	}
+	fragment.append(text.slice(last));
+	return fragment;
+}
+
 /** The body, pretty and coloured when it is JSON or XML. */
 export function renderBody(target, text, contentType = "") {
 	target.replaceChildren();

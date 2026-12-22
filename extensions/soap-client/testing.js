@@ -1,7 +1,8 @@
 /** Test suites as SoapUI has them: suites of test cases, each a list of steps, run in order. */
 
 import { mapAuth, normalizeAuth } from "./auth.js";
-import { ENVELOPE } from "./wsdl.js";
+import { runStepScript } from "./script-step.js";
+import { xpathSet, xpathValue } from "./xpath.js";
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -15,7 +16,7 @@ export const ASSERTION_TYPES = [
 	"sla",
 ];
 
-export const STEP_TYPES = ["request", "transfer", "delay"];
+export const STEP_TYPES = ["request", "transfer", "groovy", "delay"];
 
 export function defaultAssertion(type) {
 	switch (type) {
@@ -40,140 +41,66 @@ export const valuesOf = (rows) =>
 			.map((row) => [row.key, String(row.value ?? "")]),
 	);
 
-const PROPERTY = /\$\{(?:#(TestCase|TestSuite|Env)#)?([^}#]+)\}/g;
+const PROPERTY = /\$\{(?:#(TestCase|TestSuite|Project|Env)#|([^}#$=]+)#)?([^}]+)\}/g;
 
-/** `${name}`, `${#TestCase#name}`, `${#TestSuite#name}` and `${#Env#name}`; an unknown one stays as written. */
-export function expand(text, scope) {
-	return String(text ?? "").replace(PROPERTY, (whole, level, name) => {
+/**
+ * `${name}`, `${#TestCase#name}`, `${#TestSuite#name}`, `${#Env#name}` and an earlier step's
+ * `${step#result}` or `${step#Response#//xpath}`; an unknown one stays as written.
+ */
+export function expand(text, scope, depth = 0) {
+	return String(text ?? "").replace(PROPERTY, (whole, level, step, name) => {
+		if (step !== undefined) return scope.step?.(step.trim(), name.trim()) ?? whole;
 		const key = name.trim();
 		const from =
-			level === "TestSuite"
+			level === "TestSuite" || level === "Project"
 				? [scope.suite]
 				: level === "TestCase"
 					? [scope.testCase]
 					: level === "Env"
 						? [scope.env]
-						: [scope.testCase, scope.suite, scope.env];
-		for (const values of from) if (values && Object.hasOwn(values, key)) return values[key];
+						: [scope.context, scope.testCase, scope.suite, scope.env];
+		for (const values of from)
+			if (values && Object.hasOwn(values, key))
+				return depth < 5 ? expand(values[key], scope, depth + 1) : values[key];
 		return whole;
 	});
 }
 
-const parse = (xml) => {
-	const doc = new DOMParser().parseFromString(String(xml ?? "").trim(), "application/xml");
-	return doc.querySelector("parsererror") ? null : doc;
-};
-
-/** The prefixes an XPath can use on a document: its own, and ns1, ns2… for its default namespaces. */
-function prefixesOf(doc) {
-	const prefixes = {};
-	const defaults = new Set();
-	for (const node of doc.getElementsByTagName("*")) {
-		for (const attr of node.attributes)
-			if (attr.prefix === "xmlns") prefixes[attr.localName] ??= attr.value;
-		if (node.namespaceURI && !node.prefix) defaults.add(node.namespaceURI);
-	}
-	const known = new Set(Object.values(prefixes));
-	let n = 0;
-	for (const uri of defaults) {
-		if (known.has(uri)) continue;
-		let name;
-		do name = `ns${++n}`;
-		while (Object.hasOwn(prefixes, name));
-		prefixes[name] = uri;
-	}
-	return prefixes;
-}
-
-/** SoapUI's `declare namespace p='…';` lines for a document, to paste above an XPath. */
-export function declarations(xml) {
-	const doc = parse(xml);
-	if (doc === null) return "";
-	return Object.entries(prefixesOf(doc))
-		.filter(([, uri]) => uri !== "http://www.w3.org/2001/XMLSchema-instance")
-		.map(([prefix, uri]) => `declare namespace ${prefix}='${uri}';`)
-		.join("\n");
-}
-
-/** An XPath for an element that `xpathValue` reads back: `//p:name` when that is enough, else the full path. */
-export function xpathOf(element) {
-	const doc = element.ownerDocument;
-	const byUri = new Map(Object.entries(prefixesOf(doc)).map(([prefix, uri]) => [uri, prefix]));
-	const step = (node) => {
-		const prefix = node.namespaceURI ? byUri.get(node.namespaceURI) : null;
-		return prefix ? `${prefix}:${node.localName}` : node.localName;
-	};
-	const same = [...doc.getElementsByTagNameNS(element.namespaceURI ?? "", element.localName)];
-	const leafHasNoChildren = element.children.length === 0;
-	if (same.length === 1 && leafHasNoChildren) return `//${step(element)}`;
-	const parts = [];
-	for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
-		const siblings = node.parentElement
-			? [...node.parentElement.children].filter(
-					(each) => each.localName === node.localName && each.namespaceURI === node.namespaceURI,
-				)
-			: [node];
-		parts.unshift(siblings.length > 1 ? `${step(node)}[${siblings.indexOf(node) + 1}]` : step(node));
-	}
-	return `/${parts.join("/")}`;
-}
-
-const DECLARE = /declare\s+namespace\s+([\w.-]+)\s*=\s*(['"])(.*?)\2\s*;?/g;
-
-function evaluate(xml, expression) {
-	const doc = parse(xml);
-	if (doc === null) throw new Error("not-xml");
-	const declared = {};
-	const path = String(expression ?? "")
-		.replace(DECLARE, (_, prefix, _quote, uri) => {
-			declared[prefix] = uri;
-			return "";
-		})
-		.trim();
-	const prefixes = {
-		soapenv: ENVELOPE["1.1"],
-		soap12: ENVELOPE["1.2"],
-		...prefixesOf(doc),
-		...declared,
-	};
-	const result = doc.evaluate(
-		path,
-		doc,
-		(prefix) => prefixes[prefix] ?? null,
-		XPathResult.ANY_TYPE,
-		null,
-	);
-	return { doc, result };
-}
-
-/** An XPath's value on a document: text for a node, the number, string or boolean otherwise. */
-export function xpathValue(xml, expression) {
-	const { result } = evaluate(xml, expression);
-	switch (result.resultType) {
-		case XPathResult.NUMBER_TYPE:
-			return String(result.numberValue);
-		case XPathResult.STRING_TYPE:
-			return result.stringValue;
-		case XPathResult.BOOLEAN_TYPE:
-			return String(result.booleanValue);
-		default: {
-			const node = result.iterateNext();
-			return node === null ? null : node.textContent.trim();
-		}
+/** An earlier step's property, as SoapUI names them; undefined when it has none. */
+function stepValue(run, name, rest) {
+	if (run.testCase.propertySteps?.includes(name)) return run.scope.testCase[rest];
+	const step = run.testCase.steps.find((each) => each.name === name);
+	if (!step) return undefined;
+	const cut = rest.indexOf("#");
+	const property = cut < 0 ? rest : rest.slice(0, cut);
+	const value = readStep(run, step, property);
+	if (cut < 0 || value === undefined) return value;
+	try {
+		return xpathValue(value, rest.slice(cut + 1)) ?? undefined;
+	} catch {
+		return undefined;
 	}
 }
 
-/** The document with the first node an XPath finds given a new text; null when nothing matches. */
-export function xpathSet(xml, expression, value) {
-	const { doc, result } = evaluate(xml, expression);
-	if (result.resultType < XPathResult.UNORDERED_NODE_ITERATOR_TYPE) return null;
-	const node = result.iterateNext();
-	if (node === null) return null;
-	node.textContent = value;
-	return new XMLSerializer().serializeToString(doc);
+export function readStep(run, step, property) {
+	switch (property.toLowerCase()) {
+		case "result":
+			return run.results.get(step.id);
+		case "response":
+		case "responseasxml":
+		case "rawresponse":
+			return run.responses.get(step.id)?.body;
+		case "request":
+		case "rawrequest":
+			return run.envelopes.get(step.id) ?? step.envelope;
+		case "endpoint":
+			return run.endpoints.get(step.id) ?? step.endpoint;
+		default:
+			return undefined;
+	}
 }
 
-const fill = (text, values) =>
+export const fill = (text, values) =>
 	Object.entries(values).reduce(
 		(out, [key, value]) => out.replaceAll(`{${key}}`, String(value)),
 		text,
@@ -252,10 +179,15 @@ export function checkAssertion(assertion, response, scope, t = (text) => text) {
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const MAX_RUNS = 2000;
+const MAX_DEPTH = 20;
 const elapsed = (started) => Math.round(performance.now() - started);
 
-async function runStep(step, scope, responses, envelopes, steps, options) {
+async function runStep(step, run, options) {
 	const { call, t = (text) => text, wait = sleep } = options;
+	const { scope, responses, envelopes } = run;
+	const { steps } = run.testCase;
+	if (step.type === "groovy") return runStepScript(step, run, { ...options, t, wait });
 	if (step.type === "delay") {
 		const ms = Math.max(0, Number(expand(String(step.ms ?? 0), scope)) || 0);
 		await wait(ms);
@@ -265,8 +197,9 @@ async function runStep(step, scope, responses, envelopes, steps, options) {
 		const done = [];
 		for (const transfer of step.transfers ?? []) {
 			const source = steps.find((each) => each.id === transfer.source);
-			const response = responses.get(transfer.source);
-			if (!source || !response)
+			const script = source?.type === "groovy";
+			const text = script ? run.results.get(source.id) : responses.get(transfer.source)?.body;
+			if (text === undefined)
 				return {
 					status: "fail",
 					message: fill(t("{step} has no response to transfer from"), {
@@ -276,7 +209,10 @@ async function runStep(step, scope, responses, envelopes, steps, options) {
 				};
 			let value;
 			try {
-				value = xpathValue(response.body, expand(transfer.expression, scope));
+				value =
+					script && !transfer.expression?.trim()
+						? text
+						: xpathValue(text, expand(transfer.expression, scope));
 			} catch (error) {
 				return {
 					status: "fail",
@@ -334,7 +270,7 @@ async function runStep(step, scope, responses, envelopes, steps, options) {
 		headers[expand(key, scope)] = expand(value, scope);
 	const request = {
 		version: step.version === "1.2" ? "1.2" : "1.1",
-		endpoint: expand(step.endpoint, scope),
+		endpoint: expand(run.endpoints.get(step.id) ?? step.endpoint, scope),
 		action: expand(step.action, scope),
 		envelope: expand(envelopes.get(step.id) ?? step.envelope, scope),
 		headers,
@@ -373,33 +309,88 @@ const overall = (items) =>
 			? "pass"
 			: "skip";
 
-async function runCase(testCase, suiteScope, options) {
-	const { only = {}, onProgress = () => {}, stopped = () => false, t = (text) => text } = options;
+/** What the last run set, for a step run alone, unless it was changed by hand since. */
+function recall(values, kept) {
+	for (const [key, value] of Object.entries(kept?.after ?? {}))
+		if (value !== kept.before[key] && values[key] === kept.before[key]) values[key] = value;
+}
+
+async function runCase(testCase, suite, suiteScope, caseValues, options) {
+	const {
+		only = {},
+		onProgress = () => {},
+		stopped = () => false,
+		t = (text) => text,
+		memory = new Map(),
+	} = options;
 	const started = performance.now();
-	const scope = { suite: suiteScope, testCase: valuesOf(testCase.properties), env: options.envValues ?? {} };
-	const responses = new Map();
-	const envelopes = new Map();
+	const before = valuesOf(testCase.properties);
+	const scope = {
+		suite: suiteScope,
+		testCase: caseValues(testCase),
+		env: options.envValues ?? {},
+		context: {},
+		step: (name, rest) => stepValue(run, name, rest),
+	};
+	const kept = only.stepId ? memory.get(testCase.id) : undefined;
+	recall(scope.testCase, kept?.values);
 	const steps = [];
 	let failed = false;
-	for (const step of testCase.steps ?? []) {
-		if (only.stepId && step.id !== only.stepId) continue;
-		const base = { stepId: step.id, name: step.name, type: step.type };
-		let result;
-		if (step.disabled && !only.stepId) result = { status: "skip", message: t("Disabled") };
-		else if (stopped()) result = { status: "skip", message: t("Stopped") };
-		else if (failed && testCase.stopOnFailure !== false)
-			result = { status: "skip", message: t("Skipped after a failure") };
-		else {
-			onProgress({ event: "start", caseId: testCase.id, stepId: step.id });
-			const stepStarted = performance.now();
-			result = await runStep(step, scope, responses, envelopes, testCase.steps, options);
-			result.time = elapsed(stepStarted);
-		}
-		const done = { ...base, ...result };
+	let depth = 0;
+	const run = {
+		suite,
+		testCase: { ...testCase, steps: testCase.steps ?? [] },
+		scope,
+		caseValues,
+		responses: new Map(kept?.responses),
+		results: new Map(kept?.results),
+		envelopes: new Map(),
+		endpoints: new Map(),
+		disabled: new Map(),
+		next: null,
+		cancelled: false,
+		perform,
+	};
+
+	async function perform(step) {
+		onProgress({ event: "start", caseId: testCase.id, stepId: step.id });
+		const stepStarted = performance.now();
+		depth += 1;
+		const result =
+			depth > MAX_DEPTH || steps.length >= MAX_RUNS
+				? { status: "error", message: t("The steps run each other without an end") }
+				: await runStep(step, run, options);
+		depth -= 1;
+		result.time = elapsed(stepStarted);
+		return finish(step, result);
+	}
+	function finish(step, result) {
+		const done = { stepId: step.id, name: step.name, type: step.type, ...result };
 		steps.push(done);
 		onProgress({ event: "step", caseId: testCase.id, step: done });
 		if (result.status === "fail" || result.status === "error") failed = true;
+		return done;
 	}
+
+	const list = run.testCase.steps;
+	for (let index = 0; index < list.length; index++) {
+		const step = list[index];
+		if (only.stepId && step.id !== only.stepId) continue;
+		const skip = (message) => finish(step, { status: "skip", message: t(message) });
+		if ((run.disabled.get(step.id) ?? step.disabled) && !only.stepId) skip("Disabled");
+		else if (stopped() || run.cancelled) skip("Stopped");
+		else if (failed && testCase.stopOnFailure !== false) skip("Skipped after a failure");
+		else {
+			await perform(step);
+			if (run.next !== null && steps.length < MAX_RUNS) index = run.next - 1;
+			run.next = null;
+		}
+	}
+	memory.set(testCase.id, {
+		values: { before, after: { ...scope.testCase } },
+		responses: run.responses,
+		results: run.results,
+	});
 	return {
 		caseId: testCase.id,
 		name: testCase.name,
@@ -412,21 +403,30 @@ async function runCase(testCase, suiteScope, options) {
 
 /**
  * Runs a suite's test cases (or `only.caseId`, or its `only.stepId`) in order.
- * `call(request)` sends one SOAP request and resolves with its response.
+ * `call(request)` sends one SOAP request and resolves with its response; `memory` keeps what a run
+ * left, for a step run alone after it.
  */
 export async function runSuite(suite, options) {
-	const { only = {}, onProgress = () => {}, stopped = () => false } = options;
+	const { only = {}, onProgress = () => {}, stopped = () => false, memory = new Map() } = options;
 	const started = performance.now();
-	const suiteScope = valuesOf(suite.properties);
+	const before = valuesOf(suite.properties);
+	const suiteScope = { ...before };
+	if (only.stepId) recall(suiteScope, memory.get(suite.id)?.values);
+	const values = new Map();
+	const caseValues = (testCase) => {
+		if (!values.has(testCase.id)) values.set(testCase.id, valuesOf(testCase.properties));
+		return values.get(testCase.id);
+	};
 	const cases = [];
 	for (const testCase of suite.cases ?? []) {
 		if (only.caseId && testCase.id !== only.caseId) continue;
 		if (testCase.disabled && !only.caseId) continue;
 		if (stopped()) break;
-		const result = await runCase(testCase, suiteScope, options);
+		const result = await runCase(testCase, suite, suiteScope, caseValues, { ...options, memory });
 		cases.push(result);
 		onProgress({ event: "case", caseId: testCase.id, result });
 	}
+	memory.set(suite.id, { values: { before, after: suiteScope } });
 	return {
 		suiteId: suite.id,
 		name: suite.name,

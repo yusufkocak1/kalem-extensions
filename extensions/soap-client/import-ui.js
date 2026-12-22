@@ -185,7 +185,7 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 			),
 			foldedList(
 				t("Groovy steps"),
-				t("left out: Kalem does not run scripts"),
+				t("imported, but Kalem cannot run these as they are"),
 				project.groovy,
 			),
 			foldedList(t("Other parts"), t("left out: Kalem has no such step or assertion"), project.skipped),
@@ -228,7 +228,7 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 		const { text } = source;
 		const empty = text.trim() === "";
 		found = isSoapUiProject(text)
-			? { format: "soapui", calls: [], project: parseSoapUiProject(text) }
+			? { format: "soapui", calls: [], project: parseSoapUiProject(text, t) }
 			: parseSoapImport(text, { browserHeaders });
 		failure.hidden = true;
 		const whole = found.format === "soapui" || found.format === "wsdl" || text.length > LONG_TEXT;

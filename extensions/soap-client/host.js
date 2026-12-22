@@ -585,6 +585,7 @@ export async function activate(kalem) {
 
 	const t = translator(kalem.language);
 	const runs = new Map();
+	const memory = new Map();
 	async function runTests(suite, only = {}, runId = newId()) {
 		const state = { stopped: false };
 		runs.set(runId, state);
@@ -595,6 +596,7 @@ export async function activate(kalem) {
 				envValues: valuesOfEnvironment(env),
 				only,
 				t,
+				memory,
 				stopped: () => state.stopped,
 				onProgress: (event) => void kalem.ui.post({ type: "test-progress", runId, ...event }),
 			});
@@ -763,7 +765,7 @@ export async function activate(kalem) {
 		{
 			name: "soap_test_suites",
 			description:
-				"Lists the SOAP client's test suites, as in SoapUI: each suite's test cases and their steps (SOAP requests with their assertions, property transfers, delays).",
+				"Lists the SOAP client's test suites, as in SoapUI: each suite's test cases and their steps (SOAP requests with their assertions, property transfers, Groovy scripts, delays).",
 			parameters: { type: "object", properties: {} },
 		},
 		async () => {
