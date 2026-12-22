@@ -203,7 +203,10 @@ function release() {
 
 addEventListener("pointerdown", () => (pressed = true), true);
 // A native list or dialog can take the release for itself: what comes after it tells.
-for (const type of ["pointerup", "pointercancel", "blur", "change", "keydown"]) addEventListener(type, release, true);
+for (const type of ["pointerup", "pointercancel", "keydown"]) addEventListener(type, release, true);
+// Not a field's own blur or change: the press itself brings those, before its click.
+addEventListener("blur", release);
+addEventListener("change", (event) => event.target.matches("select") && release(), true);
 addEventListener("pointermove", (event) => pressed && event.buttons === 0 && release(), true);
 
 /** The field being typed in, and its caret. */

@@ -107,6 +107,15 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	// What is typed stays when the tab is drawn again.
 	await topic.getByRole("tab", { name: "Settings" }).click();
 	await expect(topic.getByLabel("New value")).toHaveValue("3600000");
+	// Drawn again under a pressed mouse that took the focus from a field: the click is not lost.
+	await topic.getByLabel("New value").pressSequentially("0");
+	await topic.getByRole("tab", { name: "Partitions" }).hover();
+	await page.mouse.down();
+	await topic.getByRole("tab", { name: "Settings" }).dispatchEvent("click");
+	await page.mouse.up();
+	await expect(topic.getByRole("tab", { name: "Partitions" })).toHaveAttribute("aria-selected", "true");
+	await topic.getByRole("tab", { name: "Settings" }).click();
+	await topic.getByLabel("New value").fill("3600000");
 	await topic.getByRole("button", { name: "Set", exact: true }).click();
 	await expect(topic.locator("tbody tr", { hasText: "retention.ms" })).toContainText("3600000");
 	await expectFitsSidePanel(topic, "Kafka topic settings");
