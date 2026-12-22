@@ -188,7 +188,7 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 				t("imported, but Kalem cannot run these as they are"),
 				project.groovy,
 			),
-			foldedList(t("Other parts"), t("left out: Kalem has no such step or assertion"), project.skipped),
+			foldedList(t("Other parts"), t("left out, each with its reason"), project.skipped),
 		];
 	}
 

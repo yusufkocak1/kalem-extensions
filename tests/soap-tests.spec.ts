@@ -697,3 +697,43 @@ assert context.expand('\${#TestCase#sum}') == "5"`;
 	expect(soap.seen.at(-1)?.body).toContain("<n>42</n>");
 	expect(errors).toEqual([]);
 });
+
+test("the SOAP client says why it leaves a part of a SoapUI project out", async () => {
+	const { app, page, errors } = await launch();
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	const step = (type: string, name: string, config = "") => `<con:testStep type="${type}" name="${name}"><con:config>${config}</con:config></con:testStep>`;
+	const transfer = (name: string, source: [string, string], target: [string, string]) =>
+		`<con:transfers><con:name>${name}</con:name><con:sourceType>${source[1]}</con:sourceType><con:sourceStep>${source[0]}</con:sourceStep><con:sourcePath/><con:targetType>${target[1]}</con:targetType><con:targetStep>${target[0]}</con:targetStep><con:targetPath/></con:transfers>`;
+	const call = (name: string, assertion = "") => step("request", name, `<con:request><con:endpoint>http://a.example</con:endpoint><con:request>&lt;a/&gt;</con:request>${assertion}</con:request>`);
+	const book: [string, string] = ["Book", "Response"];
+	const cancel: [string, string] = ["Cancel", "Request"];
+	const project = `<con:soapui-project name="Why" xmlns:con="http://eviware.com/soapui/config"><con:testSuite name="S"><con:testCase name="C">${call("Book", '<con:assertion type="JMS Status" name="Jms"/>')}${step("properties", "Props")}${step("transfer", "T", [
+		transfer("fine", book, cancel),
+		transfer("empty", ["", ""], cancel),
+		transfer("case", ["#TestCase#", "id"], cancel),
+		transfer("props", ["Props", "id"], cancel),
+		transfer("gone", ["Old name", "Response"], cancel),
+		transfer("later", ["Cancel", "Response"], cancel),
+		transfer("request", ["Book", "Request"], cancel),
+		transfer("nowhere", book, ["Old name", "Request"]),
+		transfer("endpoint", book, ["Cancel", "Endpoint"]),
+	].join(""))}${call("Cancel")}${step("jdbc", "Query")}</con:testCase></con:testSuite></con:soapui-project>`;
+	await client.getByRole("button", { name: "Tests" }).click();
+	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
+	const dialog = client.locator(".soap-import-dialog");
+	await dialog.getByLabel("Text to import").fill(project);
+	const only = "; Kalem transfers from a response or a Groovy result";
+	await expect(dialog.locator(".soap-import-skipped li")).toHaveText([
+		"S › C › Book › Jms: Kalem has no JMS Status assertion",
+		"S › C › T › empty: its source step is not set",
+		`S › C › T › case: its source is the property #TestCase#id${only}`,
+		`S › C › T › props: its source is “id” of the Properties step “Props”${only}`,
+		"S › C › T › gone: its source step “Old name” is not in the test case",
+		"S › C › T › later: its source step “Cancel” comes after it",
+		`S › C › T › request: its source is “Request” of “Book”${only}`,
+		"S › C › T › endpoint: its target is “Endpoint” of “Cancel”; Kalem transfers only to its Request",
+		"S › C › Query: Kalem has no jdbc step",
+		"S › C › T › nowhere: its target step “Old name” is not in the test case",
+	]);
+	expect(errors).toEqual([]);
+});
