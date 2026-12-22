@@ -1,4 +1,4 @@
-import { button, bytes, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, bytes, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 
 const RESOURCES = ["TOPIC", "GROUP", "CLUSTER", "TRANSACTIONAL_ID", "DELEGATION_TOKEN", "USER"];
 const OPERATIONS = ["ALL", "READ", "WRITE", "CREATE", "DELETE", "ALTER", "DESCRIBE", "CLUSTER_ACTION", "DESCRIBE_CONFIGS", "ALTER_CONFIGS", "IDEMPOTENT_WRITE", "CREATE_TOKENS", "DESCRIBE_TOKENS"];
@@ -288,6 +288,7 @@ export function startCluster(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		mount(
 			app,

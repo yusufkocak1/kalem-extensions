@@ -1,8 +1,9 @@
 import { homedir } from "node:os";
-import { type FrameLocator, type Page, expect, test } from "@playwright/test";
+import { type FrameLocator, type Page, expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
+import { test } from "./test.js";
 
 /** Types into the terminal that has the focus, as a person would. */
 async function type(page: Page, text: string) {
@@ -54,6 +55,8 @@ test("the Terminal extension runs the shell in a real terminal: commands, cd, co
 	await pane.getByRole("button", { name: "New terminal", exact: true }).click();
 	await expect(pane.locator(".tm-tab")).toHaveCount(2);
 	await expect(pane.locator(".tm-tab").last()).toHaveAttribute("aria-selected", "true");
+	await expect(pane.locator(".tm-term:not([hidden]) .xterm-helper-textarea")).toBeFocused();
+	await expect(screen(pane)).toContainText(/[#$] *$/);
 	await type(page, "echo second-tab");
 	await expect(screen(pane)).toContainText("second-tab");
 	await expect(screen(pane)).not.toContainText("after-interrupt");

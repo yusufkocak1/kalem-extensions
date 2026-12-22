@@ -1,9 +1,10 @@
 import { appendFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { installSample } from "./api-fakes.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
+import { test } from "./test.js";
 
 const APP_LOG = [
 	"2026-11-25 10:00:01.123 INFO  [main] o.a.c.Server - Server started in 3.2 s",

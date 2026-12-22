@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 import { cellText, documentCard, documentTable } from "./json.js";
 
 const LIMITS = [20, 50, 100, 500];
@@ -16,7 +16,7 @@ export function startMongo(kalem, t, app) {
 	let loading = false;
 	let error = "";
 	let notice = "";
-	/** The document being edited: { index (or null for a new one), text } */
+	/** The document being edited: { document (null for a new one), text } */
 	let editing = null;
 	let pipeline = STARTER_PIPELINE;
 	let aggregated = null;
@@ -64,12 +64,11 @@ export function startMongo(kalem, t, app) {
 			}
 		}
 		await busy(async () => {
-			if (editing.index === null) {
+			if (editing.document === null) {
 				const inserted = await kalem.call("insert", { ...target(), document: text });
 				notice = t("Inserted {0}.", cellText(JSON.parse(inserted.id)._id));
 			} else {
-				const document = result.documents[editing.index];
-				await kalem.call("replace", { ...target(), documentId: JSON.stringify({ _id: document._id }), document: text });
+				await kalem.call("replace", { ...target(), documentId: JSON.stringify({ _id: editing.document._id }), document: text });
 				notice = t("Saved.");
 			}
 			editing = null;
@@ -77,9 +76,8 @@ export function startMongo(kalem, t, app) {
 		if (!editing) await find(query.skip);
 	}
 
-	async function remove(index) {
+	async function remove(document) {
 		notice = "";
-		const document = result.documents[index];
 		await busy(async () => {
 			await kalem.call("delete", { ...target(), documentId: JSON.stringify({ _id: document._id }) });
 			notice = t("Deleted.");
@@ -120,10 +118,10 @@ export function startMongo(kalem, t, app) {
 		setTimeout(() => area.focus(), 0);
 		return el("section", { class: "ns-editor" }, [
 			el("div", { class: "ns-bar" }, [
-				el("strong", { text: editing.index === null ? t("New document") : t("Edit the document") }),
+				el("strong", { text: editing.document === null ? t("New document") : t("Edit the document") }),
 				el("span", { class: "k-muted k-small", text: t('Extended JSON: { "$oid": "…" }, { "$date": "…" }, or ObjectId("…"), ISODate("…").') }),
 				el("span", { class: "k-spacer" }),
-				button(editing.index === null ? t("Insert") : t("Save"), () => void save(), "primary small", "check"),
+				button(editing.document === null ? t("Insert") : t("Save"), () => void save(), "primary small", "check"),
 				button(t("Cancel"), () => ((editing = null), render()), "ghost small"),
 			]),
 			area,
@@ -142,18 +140,18 @@ export function startMongo(kalem, t, app) {
 				iconButton("back", t("Previous"), () => void find(Math.max(0, query.skip - query.limit)), { disabled: query.skip === 0 }),
 				iconButton("chevron", t("Next"), () => void find(query.skip + query.limit), { disabled: !result?.more }),
 				el("span", { class: "k-spacer" }),
-				readOnly ? null : button(t("Insert a document"), () => ((editing = { index: null, text: "{\n  \n}" }), render()), "small", "plus"),
+				readOnly ? null : button(t("Insert a document"), () => ((editing = { document: null, text: "{\n  \n}" }), render()), "small", "plus"),
 			]),
 			editing ? editor() : null,
 			view === "table"
 				? documentTable(t, documents, { onOpen: (index) => ((view = "documents"), render(), app.querySelectorAll(".ns-doc")[index]?.classList.add("open")) })
-				: el("div", { class: "ns-cards" }, documents.map((document, index) =>
+				: el("div", { class: "ns-cards" }, documents.map((document) =>
 						documentCard(t, {
 							id: document._id,
 							document,
 							open: documents.length <= 3,
-							onEdit: readOnly ? null : () => ((editing = { index, text: JSON.stringify(document, null, 2) }), render()),
-							onDelete: readOnly ? null : () => void remove(index),
+							onEdit: readOnly ? null : () => ((editing = { document, text: JSON.stringify(document, null, 2) }), render()),
+							onDelete: readOnly ? null : () => void remove(document),
 						}),
 					)),
 		]);
@@ -218,6 +216,7 @@ export function startMongo(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!data) return;
 		const scroll = app.querySelector(".ns-content")?.scrollTop ?? 0;
 		mount(

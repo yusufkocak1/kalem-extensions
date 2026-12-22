@@ -1,15 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeS3 } from "./fake-s3.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
+import { cleanup, test } from "./test.js";
 
 async function newConnection(pane: import("@playwright/test").FrameLocator, s3: Awaited<ReturnType<typeof fakeS3>>, { name, secret, readOnly = false }: { name: string; secret: string; readOnly?: boolean }) {
 	await pane.getByRole("button", { name: "New connection" }).last().click();
@@ -91,7 +87,11 @@ test("the S3 extension browses buckets like folders, edits text files, renames, 
 	await bucket.getByLabel("Folder name").press("Enter");
 	await expect(rows.locator(".fb-name")).toHaveText(["drafts", "data.csv", "notes.md", "summary.json"]);
 
-	await bucket.getByRole("button", { name: "Up", exact: true }).click();
+	// The list is drawn again between the press and the release: the click is not lost.
+	await bucket.getByRole("button", { name: "Up", exact: true }).hover();
+	await page.mouse.down();
+	await rows.first().evaluate((row) => row.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+	await page.mouse.up();
 	await bucket.locator('.fb-entry[data-name="10"]').click();
 	await bucket.getByRole("button", { name: "Delete", exact: true }).click();
 	await bucket.getByRole("button", { name: "Delete with their contents?" }).click();

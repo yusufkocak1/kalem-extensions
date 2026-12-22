@@ -1,10 +1,11 @@
-import { type FrameLocator, expect, test } from "@playwright/test";
+import { type FrameLocator, expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { fakeKafkaServices } from "./fake-kafka-services.js";
 import { brokerJars, kafkaBroker } from "./kafka-broker.js";
 import { launch, tempDir } from "./launch.js";
 import { centralJars, fakeMaven } from "./maven.js";
+import { cleanup, test } from "./test.js";
 
 const LIBRARIES = [
 	"org.apache.kafka:kafka-clients:4.4.0",
@@ -14,11 +15,6 @@ const LIBRARIES = [
 	"org.xerial.snappy:snappy-java:1.1.10.7",
 	"com.github.luben:zstd-jni:1.5.7-17",
 ];
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
 
 async function setUp(options: Parameters<typeof launch>[0] = {}, brokerOptions: Parameters<typeof kafkaBroker>[1] = {}) {
 	test.setTimeout(180_000);
@@ -103,6 +99,9 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	await topic.getByRole("tab", { name: "Settings" }).click();
 	await topic.getByLabel("Setting", { exact: true }).fill("retention.ms");
 	await topic.getByLabel("New value").fill("3600000");
+	// What is typed stays when the tab is drawn again.
+	await topic.getByRole("tab", { name: "Settings" }).click();
+	await expect(topic.getByLabel("New value")).toHaveValue("3600000");
 	await topic.getByRole("button", { name: "Set", exact: true }).click();
 	await expect(topic.locator("tbody tr", { hasText: "retention.ms" })).toContainText("3600000");
 

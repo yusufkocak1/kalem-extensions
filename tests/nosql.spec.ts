@@ -1,10 +1,11 @@
-import { type FrameLocator, type Page, expect, test } from "@playwright/test";
+import { type FrameLocator, type Page, expect } from "@playwright/test";
 import { COUCHBASE_PASSWORD, COUCHBASE_USER, fakeCouchbase } from "./fake-couchbase.js";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeMongo, oid } from "./fake-mongo.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
 import { centralJars, fakeMaven } from "./maven.js";
+import { cleanup, test } from "./test.js";
 
 const MONGO_LIBRARIES = [
 	"org.mongodb:mongodb-driver-sync:5.15.0",
@@ -14,11 +15,6 @@ const MONGO_LIBRARIES = [
 	"org.slf4j:slf4j-api:1.7.36",
 	"org.slf4j:slf4j-nop:1.7.36",
 ];
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
 
 function shop() {
 	return {
@@ -133,9 +129,14 @@ test("MongoDB: the driver is fetched, databases and collections are browsed, doc
 
 	await tab.getByLabel("Sort").fill("");
 	await tab.getByLabel("Filter", { exact: true }).fill("");
-	await tab.getByRole("button", { name: "Find" }).click();
 	const first = tab.locator('.ns-doc[data-id="000000000000000000000001"]');
-	await first.getByRole("button", { name: "Edit" }).click();
+	// Edit is pressed before the search answers: what is saved is the document that was opened, wherever the new list has it.
+	await tab.locator("body").evaluate((body) => {
+		([...body.querySelectorAll("button")].find((each) => each.textContent?.trim() === "Find") as HTMLElement).click();
+		(body.querySelector('.ns-doc[data-id="000000000000000000000001"] button[aria-label="Edit"]') as HTMLElement).click();
+	});
+	await expect(first.locator(".ns-json")).toBeVisible();
+	await expect(cards).toHaveCount(4);
 	const editor = tab.getByLabel("Document", { exact: true });
 	await editor.fill((await editor.inputValue()).replace('"NEW"', '"SHIPPED"'));
 	await tab.getByRole("button", { name: "Save" }).click();

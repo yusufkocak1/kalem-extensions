@@ -1,4 +1,4 @@
-import { button, bytes, confirmButton, copyText, el, icon, iconButton, mount, when } from "./dom.js";
+import { button, bytes, confirmButton, copyText, el, held, icon, iconButton, mount, when } from "./dom.js";
 
 const MAX_DROP = 50 * 1024 * 1024;
 
@@ -284,6 +284,7 @@ export function startBrowser(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const focused = document.activeElement?.classList.contains("fb-filter");
 		const list = shown();

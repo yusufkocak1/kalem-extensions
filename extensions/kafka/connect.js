@@ -1,4 +1,4 @@
-import { button, confirmButton, copyText, el, icon, iconButton, mount, prettyJson } from "./dom.js";
+import { button, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson } from "./dom.js";
 
 const stateBadge = (state) => `k-badge ${state === "RUNNING" ? "ok" : state === "FAILED" ? "error" : state === "PAUSED" || state === "STOPPED" ? "warn" : ""}`;
 
@@ -244,6 +244,7 @@ export function startConnect(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const focused = document.activeElement?.classList.contains("kf-connector-filter");
 		mount(

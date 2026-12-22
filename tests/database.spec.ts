@@ -5,10 +5,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import type { ElectronApplication, FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { type Locator, expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { clickMenu, launch, stubOpenDialog, tempDir } from "./launch.js";
 import { EXTENSIONS, PACK } from "./paths.js";
+import { cleanup, test } from "./test.js";
 
 /** The stand-in driver (tests/fake-jdbc) built into a jar, as a JDBC driver is. */
 async function fakeDriverJar(): Promise<string> {
@@ -85,10 +86,11 @@ async function newConnection(pane: FrameLocator, { name, readOnly = false, saveP
 	await pane.getByLabel("Driver from Maven").fill("acme:shop-driver:1.0");
 }
 
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
+/** Replaces the console's text as a person does: selected by the keyboard, then typed over. */
+async function write(sql: Locator, text: string) {
+	await sql.press("ControlOrMeta+a");
+	await sql.fill(text);
+}
 
 test("the Database extension downloads the driver, browses the schema, runs SQL in a console tab, copies the rows and keeps transactions", async () => {
 	const jar = await fakeDriverJar();
@@ -166,7 +168,7 @@ test("the Database extension downloads the driver, browses the schema, runs SQL 
 		STATUS: "PAID",
 	});
 
-	await sql.fill("update orders set status = 'SENT' where id = 2;\nselect * from nope;\nselect * from audit;");
+	await write(sql, "update orders set status = 'SENT' where id = 2;\nselect * from nope;\nselect * from audit;");
 	await console.getByRole("button", { name: "Run all" }).click();
 	await expect(console.locator(".dc-tabs .k-tab")).toHaveCount(2);
 	await expect(console.locator(".dc-tabs .k-tab").first()).toContainText("2 rows affected");
@@ -174,50 +176,56 @@ test("the Database extension downloads the driver, browses the schema, runs SQL 
 
 	await console.getByRole("button", { name: "Manual" }).click();
 	await expect(console.getByRole("button", { name: "Commit", exact: true })).toBeVisible();
-	await sql.fill("delete from orders where id = 3");
+	await write(sql, "delete from orders where id = 3");
 	await sql.press("Control+Enter");
 	await expect(console.locator(".dc-update")).toContainText("1 rows affected");
 	await expect(console.locator(".dc-update")).toContainText("Not committed yet");
 	await console.getByRole("button", { name: "Rollback" }).click();
-	await sql.fill("select * from audit");
+	await write(sql, "select * from audit");
 	await sql.press("Control+Enter");
 	await expect(rows).toHaveCount(1);
 	await expect(rows.first()).toContainText("update orders set status = 'SENT' where id = 2");
 
-	await sql.fill("insert into orders values (4, 'Zeynep', 10, 'NEW')");
+	await write(sql, "insert into orders values (4, 'Zeynep', 10, 'NEW')");
 	await sql.press("Control+Enter");
 	await console.getByRole("button", { name: "Commit", exact: true }).click();
-	await sql.fill("select * from audit");
+	await write(sql, "select * from audit");
 	await sql.press("Control+Enter");
 	await expect(rows).toHaveCount(2);
 	await expect(rows.nth(1)).toContainText("insert into orders values (4, 'Zeynep', 10, 'NEW')");
 
-	await sql.fill("kill sessions");
+	await write(sql, "kill sessions");
 	await sql.press("Control+Enter");
 	await expect(console.locator(".dc-update")).toContainText("Not committed yet");
-	await sql.fill("select * from audit");
+	await write(sql, "select * from audit");
 	await sql.press("Control+Enter");
 	await expect(console.locator(".dc-error")).toContainText("Connection reset");
 	await sql.press("Control+Enter");
 	await expect(rows).toHaveCount(2);
 
 	await console.getByRole("button", { name: "Auto-commit" }).click();
-	await sql.fill("kill sessions");
+	await write(sql, "kill sessions");
 	await sql.press("Control+Enter");
 	await expect(console.locator(".dc-update")).toContainText("0 rows affected");
-	await sql.fill("select * from audit");
+	await write(sql, "select * from audit");
 	await sql.press("Control+Enter");
 	await expect(rows).toHaveCount(2);
 	await expect(console.locator(".dc-error")).toHaveCount(0);
 
-	await sql.fill("select sleep(30)");
+	// Typed right after a run, while its statement is still marked: it is not typed over.
+	await sql.press("Control+Enter");
+	await page.keyboard.type(" -- same");
+	await expect(sql).toHaveValue("select * from audit -- same");
+	await expect(rows).toHaveCount(2);
+
+	await write(sql, "select sleep(30)");
 	await sql.press("Control+Enter");
 	await console.getByRole("button", { name: "Stop" }).click();
 	await expect(console.locator(".dc-error")).toContainText("Query cancelled");
 
 	await console.getByRole("button", { name: "History" }).click();
 	await expect(console.locator(".dc-history-item").first()).toContainText("select sleep(30)");
-	await expect(console.locator(".dc-history-item")).toHaveCount(13);
+	await expect(console.locator(".dc-history-item")).toHaveCount(14);
 	expect(errors).toEqual([]);
 });
 
@@ -254,11 +262,12 @@ test("a read-only connection refuses changes, a password that is not saved is as
 	await expect(connection).toHaveAttribute("data-connected", "true");
 	await expect(pane.locator(".db-table")).toHaveCount(3);
 
+	await connection.hover();
 	await connection.getByRole("button", { name: "Open a console" }).click();
 	const console = page.frameLocator('iframe.ext-pane-frame[title="Prod"]');
 	await expect(console.locator(".dc-conn")).toContainText("Read-only");
 	const sql = console.getByLabel("SQL", { exact: true });
-	await sql.fill("delete from orders where id = 1");
+	await write(sql, "delete from orders where id = 1");
 	await sql.press("Control+Enter");
 	await expect(console.locator(".dc-error")).toContainText("Prod is read-only: only statements that read can run on it.");
 

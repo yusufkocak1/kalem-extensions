@@ -2,9 +2,10 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { installSample } from "./api-fakes.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
+import { test } from "./test.js";
 
 function git(cwd: string, ...args: string[]): string {
 	return execFileSync("git", args, {

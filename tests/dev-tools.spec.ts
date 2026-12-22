@@ -1,8 +1,9 @@
 import { createHmac, createSign, generateKeyPairSync } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { installSample } from "./api-fakes.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, showPane, tempDir } from "./launch.js";
+import { test } from "./test.js";
 
 const b64url = (value: unknown) => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
 

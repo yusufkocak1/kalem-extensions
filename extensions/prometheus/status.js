@@ -1,4 +1,4 @@
-import { el, icon, iconButton, mount, when } from "./dom.js";
+import { el, held, icon, iconButton, mount, when } from "./dom.js";
 import { seriesName } from "./promql.js";
 
 const stateClass = (state) => {
@@ -100,6 +100,7 @@ export function startStatus(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const tabs = [
 			["alerts", t("Alerts")],

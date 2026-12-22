@@ -48,6 +48,16 @@ jobs:
       - name: Test tools
         run: npm ci --no-audit --no-fund
 
+      # Jars the tests need are fetched from Maven Central once, not on every run.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            /tmp/kalem-test-maven
+            /tmp/kalem-test-kafka
+          key: maven-${{ hashFiles('tests/*.ts', 'tests/fake-kafka/pom.xml', 'extensions/**/*.java') }}
+          restore-keys: maven-
+
       - name: Run the tests
         env:
           KALEM_DIR: ${{ github.workspace }}/kalem

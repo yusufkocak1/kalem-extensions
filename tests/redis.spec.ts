@@ -1,13 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeRedis } from "./fake-redis.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
+import { cleanup, test } from "./test.js";
 
 test("the Redis extension browses keys by prefix, changes values of each type and runs commands in a console", async () => {
 	const redis = await fakeRedis({ password: "secret" });

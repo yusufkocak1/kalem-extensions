@@ -4,10 +4,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import type { ElectronApplication, FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { clickMenu, launch, stubOpenDialog, tempDir } from "./launch.js";
 import { EXTENSIONS, PACK } from "./paths.js";
+import { test } from "./test.js";
 
 const SAMPLE = join(EXTENSIONS, "run-configurations");
 /** A Tomcat to run, unpacked; its tests are skipped without one. */

@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 
 export const statusHealth = (status) => (status === "deployed" ? "ok" : status === "failed" ? "error" : /^pending|uninstalling/.test(status ?? "") ? "warn" : "");
 
@@ -31,7 +31,10 @@ export function startPane(kalem, t, app) {
 	let repos = null;
 	let results = [];
 	let charts = null;
+	/** The view was picked here: a state that answers late does not undo it. */
+	let picked = false;
 	let query = "";
+	let asked = 0;
 	let filter = "";
 	let loading = false;
 	let error = "";
@@ -67,7 +70,7 @@ export function startPane(kalem, t, app) {
 		error = state.error;
 		const saved = state.selected ?? {};
 		const chosen = contexts.find((each) => each.name === saved.context) ?? contexts.find((each) => each.current) ?? contexts[0];
-		selected = { context: chosen?.name ?? null, namespace: chosen?.name === saved.context ? saved.namespace : "", view: saved.view || "releases" };
+		selected = { context: chosen?.name ?? null, namespace: chosen?.name === saved.context ? saved.namespace : "", view: picked ? selected.view : saved.view || "releases" };
 		render();
 		if (!error) await openContext(selected.context, selected.namespace);
 	}
@@ -82,12 +85,19 @@ export function startPane(kalem, t, app) {
 		await load();
 	}
 
+	/** Only the latest search is shown: an answer that comes after a newer one is dropped. */
+	async function search() {
+		const mine = ++asked;
+		const found = await kalem.call("search", { query });
+		if (mine === asked) results = found;
+	}
+
 	async function load({ quiet = false } = {}) {
 		void kalem.call("select", selected);
 		if (selected.view === "releases" && cluster) await guarded(async () => (releases = await kalem.call("releases", target())), { quiet });
 		else if (selected.view === "charts") await guarded(async () => {
 			repos = await kalem.call("repos");
-			if (repos.length > 0) results = await kalem.call("search", { query });
+			if (repos.length > 0) await search();
 		}, { quiet });
 		else if (selected.view === "local") await guarded(async () => (charts = await kalem.call("localCharts")), { quiet });
 	}
@@ -215,10 +225,10 @@ export function startPane(kalem, t, app) {
 								placeholder: t("Search charts"),
 								"aria-label": t("Search charts"),
 								value: query,
+								oninput: (event) => (query = event.target.value),
 								onkeydown: async (event) => {
 									if (event.key !== "Enter") return;
-									query = event.target.value;
-									await guarded(async () => (results = await kalem.call("search", { query })));
+									await guarded(search);
 									app.querySelector(".hm-query")?.focus();
 								},
 							}),
@@ -326,6 +336,7 @@ export function startPane(kalem, t, app) {
 					"data-view": id,
 					onclick: () => {
 						selected.view = id;
+						picked = true;
 						error = "";
 						notice = "";
 						void load();
@@ -341,6 +352,7 @@ export function startPane(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		const focused = document.activeElement?.classList?.contains("hm-filter");
 		mount(
 			app,

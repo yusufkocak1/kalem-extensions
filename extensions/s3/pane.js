@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 import { connectionForm } from "./form.js";
 
 export function startPane(kalem, t, app) {
@@ -153,6 +153,7 @@ export function startPane(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		mount(app,
 			el("div", { class: "k-toolbar x-toolbar" }, [el("span", { class: "x-title", text: "S3" }), el("span", { class: "k-spacer" }), iconButton("plus", t("New connection"), () => ((editing = {}), render()))]),
 			notice ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: notice }), iconButton("close", t("Close"), () => ((notice = ""), render()))]) : null,

@@ -1,4 +1,4 @@
-import { button, el, icon, iconButton, mount } from "./dom.js";
+import { button, el, held, icon, iconButton, mount } from "./dom.js";
 import { documentCard, documentTable } from "./json.js";
 
 const quote = (name) => `\`${String(name).replaceAll("`", "``")}\``;
@@ -214,6 +214,7 @@ export function startCouchbase(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!data) return;
 		mount(
 			app,

@@ -1,4 +1,4 @@
-import { button, confirmButton, copyText, el, icon, iconButton, mount, prettyJson } from "./dom.js";
+import { button, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson } from "./dom.js";
 
 const PAGE = 50;
 const TIME_FIELDS = ["@timestamp", "timestamp", "time", "date", "created_at", "createdAt", "updated_at"];
@@ -231,6 +231,7 @@ export function startIndex(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		mount(
 			app,

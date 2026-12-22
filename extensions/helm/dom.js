@@ -192,9 +192,58 @@ export function plainErrors(kalem) {
 		});
 }
 
-/** Replaces a container's children, leaving out the empty ones (`replaceChildren` would write "null"). */
+/** Drawings that wait while the mouse is pressed. */
+let pressed = false;
+const waiting = new Set();
+
+function release() {
+	pressed = false;
+	// After the click that is about to come.
+	setTimeout(() => {
+		if (pressed) return;
+		const late = [...waiting];
+		waiting.clear();
+		for (const draw of late) draw();
+	});
+}
+
+addEventListener("pointerdown", () => (pressed = true), true);
+// A native list or dialog can take the release for itself: what comes after it tells.
+for (const type of ["pointerup", "pointercancel", "blur", "change", "keydown"]) addEventListener(type, release, true);
+addEventListener("pointermove", (event) => pressed && event.buttons === 0 && release(), true);
+
+/** The field being typed in, and its caret. */
+let typing = null;
+
+function noteTyping() {
+	const field = document.activeElement;
+	typing = field?.matches("input, textarea, select") ? { field, start: field.selectionStart, end: field.selectionEnd } : null;
+}
+
+/**
+ * A drawing begins with it. True under a pressed mouse, where a click would be lost with the button
+ * it began on: `draw` then runs after it.
+ */
+export function held(draw) {
+	if (pressed) waiting.add(draw);
+	else noteTyping();
+	return pressed;
+}
+
+const nameOf = (field) => `${field.tagName} ${field.id} ${field.getAttribute("aria-label")} ${field.getAttribute("placeholder")}`;
+
+/** Draws a container anew; the field being typed in keeps the focus and its caret. */
 export function mount(container, ...children) {
+	if (container.contains(document.activeElement)) noteTyping();
+	const before = typing;
+	typing = null;
 	container.replaceChildren(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
+	if (!before || document.activeElement !== document.body) return;
+	const same = [...container.querySelectorAll(before.field.tagName)].filter((field) => nameOf(field) === nameOf(before.field));
+	if (same.length !== 1) return;
+	same[0].focus({ preventScroll: true });
+	// Only text fields have a caret.
+	if (typeof before.start === "number" && same[0].selectionStart !== null) same[0].setSelectionRange(before.start, before.end);
 }
 
 /** A button with words that asks once more in place before it runs. */

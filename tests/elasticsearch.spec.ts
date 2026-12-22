@@ -1,13 +1,9 @@
-import { type FrameLocator, expect, test } from "@playwright/test";
+import { type FrameLocator, expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeElasticsearch } from "./fake-elasticsearch.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
+import { cleanup, test } from "./test.js";
 
 async function newConnection(pane: FrameLocator, url: string, { name, password, kibana = false, readOnly = false, save = false }: { name: string; password: string; kibana?: boolean; readOnly?: boolean; save?: boolean }) {
 	await pane.getByRole("button", { name: "New connection" }).last().click();

@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 import { connectionForm } from "./form.js";
 
 export function startPane(kalem, t, app) {
@@ -138,6 +138,7 @@ export function startPane(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		mount(
 			app,
 			el("div", { class: "k-toolbar x-toolbar" }, [el("span", { class: "x-title", text: "SSH" }), el("span", { class: "k-spacer" }), iconButton("plus", t("New connection"), () => ((editing = {}), render()))]),

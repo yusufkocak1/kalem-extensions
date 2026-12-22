@@ -1,13 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { fakePrometheus } from "./fake-prometheus.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
+import { cleanup, test } from "./test.js";
 
 test("the Prometheus extension charts PromQL over time, shows values now, and lists alerts, rules and targets", async () => {
 	const prom = await fakePrometheus();

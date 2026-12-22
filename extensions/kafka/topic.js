@@ -1,4 +1,4 @@
-import { button, bytes, confirmButton, copyText, el, icon, iconButton, mount, prettyJson, when } from "./dom.js";
+import { button, bytes, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson, when } from "./dom.js";
 
 const shown = (value) => {
 	if (value === null || value === undefined) return null;
@@ -28,6 +28,7 @@ export function startTopic(kalem, t, app) {
 	let subjects = null;
 	let consumers = null;
 	let partitionsWanted = "";
+	const change = { name: "", value: "" };
 	const query = { from: "end", offset: "0", time: "", partition: "", limit: "100", filter: "" };
 	const draft = { key: "", value: "", headers: "", partition: "", serializer: "text", subject: "" };
 
@@ -373,8 +374,6 @@ export function startTopic(kalem, t, app) {
 	function settings() {
 		if (!info) return [];
 		const rows = info.configs.filter((each) => showDefaults || !each.default);
-		let name = "";
-		let value = "";
 		return [
 			el("div", { class: "kf-controls" }, [
 				el("label", { class: "k-check k-small" }, [el("input", { type: "checkbox", checked: showDefaults, onchange: (event) => ((showDefaults = event.target.checked), render()) }), el("span", { text: t("Show the defaults too") })]),
@@ -382,13 +381,15 @@ export function startTopic(kalem, t, app) {
 				readOnly
 					? null
 					: [
-							el("input", { class: "k-input k-mono", list: "kf-config-names", placeholder: t("Setting"), "aria-label": t("Setting"), oninput: (event) => (name = event.target.value) }),
+							el("input", { class: "k-input k-mono", list: "kf-config-names", placeholder: t("Setting"), "aria-label": t("Setting"), value: change.name, oninput: (event) => (change.name = event.target.value) }),
 							el("datalist", { id: "kf-config-names" }, info.configs.map((each) => el("option", { value: each.name }))),
-							el("input", { class: "k-input k-mono", placeholder: t("Value (empty: back to the default)"), "aria-label": t("New value"), oninput: (event) => (value = event.target.value) }),
+							el("input", { class: "k-input k-mono", placeholder: t("Value (empty: back to the default)"), "aria-label": t("New value"), value: change.value, oninput: (event) => (change.value = event.target.value) }),
 							button(t("Set"), async () => {
-								if (!name) return;
+								if (!change.name) return;
 								try {
-									await kalem.call("alterConfig", { id: target.id, topic: target.topic, name, value });
+									await kalem.call("alterConfig", { id: target.id, topic: target.topic, ...change });
+									change.name = "";
+									change.value = "";
 									await describe();
 									flash(t("Saved"));
 								} catch (failure) {
@@ -433,6 +434,7 @@ export function startTopic(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const messagesCount = info ? info.partitions.reduce((sum, row) => sum + row.latest - row.earliest, 0) : total;
 		mount(

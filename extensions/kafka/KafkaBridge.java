@@ -179,6 +179,22 @@ public class KafkaBridge {
         return future.get(30, TimeUnit.SECONDS);
     }
 
+    /** Waits, five seconds at most, until what was changed is what is read. */
+    static void settled(java.util.concurrent.Callable<Boolean> done) throws Exception {
+        for (int tries = 0; tries < 50 && !done.call(); tries++) Thread.sleep(100);
+    }
+
+    static void configSettled(Cluster cluster, ConfigResource resource, AlterConfigOp change) throws Exception {
+        String name = change.configEntry().name();
+        boolean set = change.opType() == AlterConfigOp.OpType.SET;
+        ConfigEntry.ConfigSource own = resource.type() == ConfigResource.Type.TOPIC ? ConfigEntry.ConfigSource.DYNAMIC_TOPIC_CONFIG : ConfigEntry.ConfigSource.DYNAMIC_BROKER_CONFIG;
+        settled(() -> {
+            ConfigEntry now = await(cluster.admin.describeConfigs(List.of(resource)).all()).get(resource).get(name);
+            boolean changed = now != null && now.source() == own;
+            return set ? changed && (now.isSensitive() || change.configEntry().value().equals(now.value())) : !changed;
+        });
+    }
+
     static Cluster cluster(Map<String, Object> command) {
         Cluster cluster = CLUSTERS.get(Json.string(command.get("cid")));
         if (cluster == null) throw new IllegalStateException("Not connected.");
@@ -234,6 +250,7 @@ public class KafkaBridge {
                 ConfigEntry entry = new ConfigEntry(Json.string(command.get("name")), Json.string(command.get("value")));
                 AlterConfigOp change = new AlterConfigOp(entry, Json.string(command.get("value")).isEmpty() ? AlterConfigOp.OpType.DELETE : AlterConfigOp.OpType.SET);
                 await(cluster(command).admin.incrementalAlterConfigs(Map.of(resource, List.of(change))).all());
+                configSettled(cluster(command), resource, change);
                 return true;
             }
             case "resetOffsets":
@@ -250,11 +267,14 @@ public class KafkaBridge {
                 String value = Json.string(command.get("value"));
                 AlterConfigOp change = new AlterConfigOp(new ConfigEntry(Json.string(command.get("name")), value), value.isEmpty() ? AlterConfigOp.OpType.DELETE : AlterConfigOp.OpType.SET);
                 await(cluster(command).admin.incrementalAlterConfigs(Map.of(resource, List.of(change))).all());
+                configSettled(cluster(command), resource, change);
                 return true;
             }
             case "addPartitions": {
                 int total = (int) Json.number(command.get("partitions"));
                 await(cluster(command).admin.createPartitions(Map.of(topic, org.apache.kafka.clients.admin.NewPartitions.increaseTo(total))).all());
+                // The brokers learn of a change a moment after the controller answers.
+                settled(() -> await(cluster(command).admin.describeTopics(List.of(topic)).allTopicNames()).get(topic).partitions().size() >= total);
                 return true;
             }
             case "topicConsumers":

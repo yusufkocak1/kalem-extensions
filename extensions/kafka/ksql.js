@@ -1,4 +1,4 @@
-import { button, copyText, el, icon, iconButton, mount } from "./dom.js";
+import { button, copyText, el, held, icon, iconButton, mount } from "./dom.js";
 
 const cell = (value) => (value === null || value === undefined ? "null" : typeof value === "string" ? value : JSON.stringify(value));
 
@@ -135,6 +135,7 @@ export function startKsql(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const input = el("textarea", {
 			class: "k-textarea k-mono kf-ksql-input",

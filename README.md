@@ -62,6 +62,11 @@ broker'ı `mvn` ile toplayıp yerelde çalıştırır (erişilemezlerse atlanır
 Database testi `tests/fake-jdbc` altındaki sahte sürücüyü derleyip yerel bir
 sahte Maven deposundan indirtir, internete çıkmaz.
 
+Testler `test`'i `tests/test.ts`'ten alır: test bitince açtığı Kalem'i, sonra
+`cleanup`'a eklenen sahte sunucuları kapatır. Süre beklemek yerine ekranda
+görüleni bekleyin (`expect(...)`): bir tıklama listeyi yeniliyorsa sıradaki
+adımdan önce yeni listeyi bekleyin.
+
 Eklenti API'si (`window.kalem`, izinler, panel kiti) Kalem'in belgelerinde:
 `kalem` reposunda `apps/desktop/extension-samples/README.md`. En küçük
 örnek oradaki `hello-api`.
