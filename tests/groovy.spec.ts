@@ -1,8 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 // @ts-expect-error: the extension is plain JavaScript
 import { checkScript, runScript } from "../extensions/soap-client/groovy.js";
 // @ts-expect-error: the extension is plain JavaScript
 import { Obj, toText } from "../extensions/soap-client/groovy-values.js";
+import { test } from "./test.js";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

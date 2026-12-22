@@ -1,4 +1,4 @@
-import { button, confirmButton, copyText, el, icon, iconButton, mount, prettyJson, when } from "./dom.js";
+import { button, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson, when } from "./dom.js";
 
 /** A queue's tab: the messages waiting in it, sending one, and deleting, moving or purging them. */
 export function startQueue(kalem, t, app) {
@@ -16,6 +16,7 @@ export function startQueue(kalem, t, app) {
 	let loading = false;
 	let sending = false;
 	let moving = false;
+	let to = "";
 	const draft = { body: "", headers: "" };
 
 	kalem.onEditorData(async (data) => {
@@ -95,8 +96,7 @@ export function startQueue(kalem, t, app) {
 	}
 
 	function mover() {
-		let to = "";
-		const field = el("input", { class: "k-input k-mono", "aria-label": t("Move to the queue"), placeholder: t("Move to the queue"), oninput: (event) => (to = event.target.value.trim()) });
+		const field = el("input", { class: "k-input k-mono", "aria-label": t("Move to the queue"), placeholder: t("Move to the queue"), value: to, oninput: (event) => (to = event.target.value.trim()) });
 		const move = (ids) =>
 			act(async () => {
 				if (!to) throw new Error(t("Name the queue to move them to."));
@@ -136,6 +136,7 @@ export function startQueue(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const needle = filter.trim().toLocaleLowerCase(kalem.language);
 		const shown = needle === "" ? messages : messages.filter((each) => `${each.body}\n${JSON.stringify(each.headers)}`.toLocaleLowerCase(kalem.language).includes(needle));

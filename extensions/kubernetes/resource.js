@@ -1,4 +1,4 @@
-import { button, copyText, el, icon, iconButton, mount, when } from "./dom.js";
+import { button, copyText, el, held, icon, iconButton, mount, when } from "./dom.js";
 import { age, health, kindOf, podStatus } from "./resources.js";
 
 /** YAML with its keys, strings, numbers and comments coloured, as DOM nodes. */
@@ -236,6 +236,7 @@ export function startResource(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!data) return;
 		const definition = kind();
 		const state = item ? health(data.kind, item) : "";

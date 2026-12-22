@@ -1,4 +1,4 @@
-import { button, copyText, el, icon, mount } from "./dom.js";
+import { button, copyText, el, held, icon, mount } from "./dom.js";
 
 const css = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
@@ -111,6 +111,7 @@ export function startShell(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		mount(
 			bar,
 			el("span", { class: "kb-dot", "data-health": alive ? "ok" : "error" }),

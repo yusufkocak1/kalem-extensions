@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 import { connectionForm } from "./form.js";
 
 export const TYPES = ["string", "hash", "list", "set", "zset", "stream"];
@@ -339,6 +339,7 @@ export function startPane(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		const focused = document.activeElement;
 		const focusKey = focused?.classList?.contains("rd-filter") ? focused.closest("[data-for]")?.dataset.for : null;
 		const body = editing

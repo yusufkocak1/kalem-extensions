@@ -1,4 +1,4 @@
-import { el, icon } from "./dom.js";
+import { el, held, icon, mount } from "./dom.js";
 import { quoteName } from "./sql.js";
 
 const SYSTEM_SCHEMAS = /^(?:information_schema|pg_catalog|pg_toast|sys|mysql|performance_schema|INFORMATION_SCHEMA|SYS|SYSTEM|XDB|CTXSYS|MDSYS|OLAPSYS|ORDSYS|OUTLN|WMSYS|APPQOSSYS|DBSNMP|GSMADMIN_INTERNAL|LBACSYS|OJVMSYS|AUDSYS|DVSYS|DBSFWUSER|REMOTE_SCHEDULER_AGENT|GGSYS|ANONYMOUS|ORDDATA|ORDPLUGINS|SI_INFORMTN_SCHEMA|MDDATA|DVF|GSMCATUSER|GSMUSER|SYSBACKUP|SYSDG|SYSKM|SYSRAC|XS\$NULL|DIP|ORACLE_OCM|SYSIBM|SYSCAT|SYSSTAT|SYSFUN|SYSIBMADM|SYSPROC|SYSTOOLS|NULLID|SQLJ|db_owner|db_accessadmin|db_securityadmin|db_ddladmin|db_backupoperator|db_datareader|db_datawriter|db_denydatareader|db_denydatawriter|guest)$/;
@@ -599,6 +599,7 @@ export function startPane(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		const scroll = app.querySelector(".db-tree")?.scrollTop ?? 0;
 		const parts = [
 			el("div", { class: "k-toolbar db-toolbar" }, [
@@ -638,7 +639,7 @@ export function startPane(kalem, t, app) {
 						])
 					: el("div", { class: "db-tree k-scroll k-grow", role: "tree" }, [...favoriteRows(), ...state.connections.flatMap(connectionRows)]),
 		];
-		app.replaceChildren(...parts.filter(Boolean));
+		mount(app, ...parts);
 		const tree = app.querySelector(".db-tree");
 		if (tree) tree.scrollTop = scroll;
 	}

@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 
 /** A consumer group's tab: its members, the offsets it committed and its lag; moving its offsets. */
 export function startGroup(kalem, t, app) {
@@ -69,6 +69,7 @@ export function startGroup(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const lag = info ? info.offsets.reduce((sum, row) => sum + (row.lag ?? 0), 0) : 0;
 		mount(

@@ -29,6 +29,27 @@ export async function tempDir(prefix: string): Promise<string> {
 	return mkdtemp(join(tmpdir(), `kalem-${prefix}-`));
 }
 
+const launched = new Set<ElectronApplication>();
+
+/** Closes what `launch` started and is still open, with the programs its extensions run; nothing is asked about unsaved tabs. */
+export async function closeLaunched(): Promise<void> {
+	await Promise.all(
+		[...launched].map(async (app) => {
+			const { pid } = app.process();
+			const closed = app.waitForEvent("close", { timeout: 10_000 }).catch(() => {});
+			await app.evaluate(({ app: electronApp }) => setImmediate(() => electronApp.exit(0))).catch(() => {});
+			await closed;
+			launched.delete(app);
+			if (pid === undefined || process.platform === "win32") return;
+			try {
+				process.kill(-pid, "SIGKILL");
+			} catch {
+				// Nothing of it is left.
+			}
+		}),
+	);
+}
+
 export async function launch(options: LaunchOptions = {}): Promise<Launched> {
 	const userData = options.userData ?? (await tempDir("profile"));
 	if (options.userData === undefined) {
@@ -72,6 +93,8 @@ export async function launch(options: LaunchOptions = {}): Promise<Launched> {
 		// Playwright forces a light colour scheme by default, which would hide the app's own theme.
 		colorScheme: null,
 	});
+	launched.add(app);
+	app.on("close", () => launched.delete(app));
 	const page = await app.firstWindow();
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));

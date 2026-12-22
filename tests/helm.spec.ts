@@ -1,10 +1,11 @@
 import { chmod, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ElectronApplication, FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { installSample } from "./api-fakes.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, tempDir } from "./launch.js";
+import { test } from "./test.js";
 
 const TEMPLATE = [
 	"apiVersion: apps/v1",
@@ -189,7 +190,12 @@ test("charts from a repository are searched and installed after a dry run, and t
 
 	await pane.getByRole("button", { name: "Charts" }).click();
 	await expect(pane.locator(".hm-chart")).toHaveCount(2);
-	await pane.getByLabel("Search charts").fill("pay");
+	await pane.getByLabel("Search charts").press("p");
+	// The pane is drawn again while typing: what is typed, the focus and the caret stay.
+	await pane.getByRole("button", { name: "Add a repository" }).evaluate((button: HTMLElement) => button.click());
+	await page.keyboard.type("ay");
+	await expect(pane.getByLabel("Search charts")).toHaveValue("pay");
+	await pane.getByRole("button", { name: "Cancel" }).click();
 	await pane.getByLabel("Search charts").press("Enter");
 	await expect(pane.locator(".hm-chart")).toHaveCount(1);
 	await pane.locator('.hm-chart[data-chart="acme/payments"]').getByRole("button", { name: "Install…" }).click();

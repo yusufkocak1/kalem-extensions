@@ -1,4 +1,4 @@
-import { copyText, el, icon } from "./dom.js";
+import { copyText, el, held, icon, mount } from "./dom.js";
 import { quoteName, splitStatements, sqlLiteral, statementAt } from "./sql.js";
 
 const ROW_LIMITS = [100, 500, 1000, 5000];
@@ -35,7 +35,9 @@ export function startConsole(kalem, t, app) {
 		"aria-label": t("SQL"),
 		placeholder: t("SELECT * FROM …   (Ctrl+Enter runs the statement at the cursor, Ctrl+Shift+Enter all of them)"),
 		oninput: () => scheduleSave(),
+		onpointerdown: () => unmark(),
 		onkeydown: (event) => {
+			unmark();
 			const mod = event.ctrlKey || event.metaKey;
 			if (mod && event.key === "Enter") {
 				event.preventDefault();
@@ -95,11 +97,21 @@ export function startConsole(kalem, t, app) {
 		render();
 	}
 
+	/** The statement that was run is selected for a moment; what is typed meanwhile does not replace it. */
+	let marked = null;
+	const unmark = () => {
+		if (!marked) return;
+		clearTimeout(marked.timer);
+		editor.setSelectionRange(marked.end, marked.end);
+		marked = null;
+	};
+
 	const runCurrent = () => {
+		unmark();
 		const statement = statementAt(editor.value, editor.selectionStart, editor.selectionEnd);
 		if (statement && editor.selectionEnd === editor.selectionStart) {
 			editor.setSelectionRange(statement.start, statement.end);
-			setTimeout(() => editor.setSelectionRange(statement.end, statement.end), 400);
+			marked = { end: statement.end, timer: setTimeout(unmark, 400) };
 		}
 		return execute(statement ? [statement] : []);
 	};
@@ -285,6 +297,7 @@ export function startConsole(kalem, t, app) {
 	}
 
 	function renderResults() {
+		if (held(renderResults)) return;
 		const target = app.querySelector(".dc-results");
 		if (!target) return;
 		const result = results[active];
@@ -310,7 +323,7 @@ export function startConsole(kalem, t, app) {
 			resultHead(result),
 			resultBody(result),
 		];
-		target.replaceChildren(...parts.filter(Boolean));
+		mount(target, ...parts);
 	}
 
 	function historyPanel() {
@@ -349,11 +362,12 @@ export function startConsole(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		const current = connection();
 		const live = session();
 		const scrollTop = editor.scrollTop;
 		if (!current) {
-			app.replaceChildren(el("div", { class: "k-empty" }, [el("span", { text: t("This connection is not there any more.") })]));
+			mount(app, el("div", { class: "k-empty" }, [el("span", { text: t("This connection is not there any more.") })]));
 			return;
 		}
 		const manual = live ? live.autoCommit === false : current.autoCommit === false;
@@ -428,7 +442,7 @@ export function startConsole(kalem, t, app) {
 				handle.addEventListener("pointerup", () => handle.removeEventListener("pointermove", move), { once: true });
 			},
 		});
-		app.replaceChildren(
+		mount(app,
 			...[
 				toolbar,
 				password,

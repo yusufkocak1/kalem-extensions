@@ -3,10 +3,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { clickMenu, launch, stubOpenDialog, tempDir } from "./launch.js";
 import { EXTENSIONS, PACK } from "./paths.js";
+import { cleanup, test } from "./test.js";
 
 const SAMPLE = join(EXTENSIONS, "graylog");
 const TOKEN = "gl-token-123";
@@ -232,11 +233,6 @@ async function installGraylog(
 	await card.getByRole("button", { name: "Save", exact: true }).click();
 	await expect(card.locator('input[type="password"]')).toHaveAttribute("placeholder", "Saved");
 }
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
 
 test("the Graylog extension's pane searches Graylog with the token, docked as Kalem's panes are", async () => {
 	const graylog = await fakeGraylog();

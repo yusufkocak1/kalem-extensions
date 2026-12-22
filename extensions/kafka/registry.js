@@ -1,4 +1,4 @@
-import { button, confirmButton, copyText, el, icon, iconButton, mount, prettyJson } from "./dom.js";
+import { button, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson } from "./dom.js";
 
 const LEVELS = ["BACKWARD", "BACKWARD_TRANSITIVE", "FORWARD", "FORWARD_TRANSITIVE", "FULL", "FULL_TRANSITIVE", "NONE"];
 const TYPES = ["AVRO", "JSON", "PROTOBUF"];
@@ -245,6 +245,7 @@ export function startRegistry(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const focused = document.activeElement?.classList.contains("kf-subject-filter");
 		mount(

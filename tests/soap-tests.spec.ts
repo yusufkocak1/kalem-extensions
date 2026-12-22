@@ -3,11 +3,10 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { fakeSoap, installSample } from "./api-fakes.js";
 import { clickMenu, launch } from "./launch.js";
-
-const cleanup: (() => Promise<void>)[] = [];
+import { cleanup, test } from "./test.js";
 
 /** What the extension has on the disk, its packed values as their pieces. */
 const keptText = async (userData: string): Promise<string> => {
@@ -26,7 +25,6 @@ const keeps = async (userData: string, texts: readonly string[]): Promise<boolea
 };
 const reopen = async (userData: string) => {
 	const again = await launch({ userData });
-	cleanup.push(() => again.app.close());
 	await again.page.setViewportSize({ width: 1500, height: 950 });
 	await clickMenu(again.app, "Extensions", "SOAP Client", "Open SOAP Client");
 	await again.page.evaluate(() => {
@@ -34,10 +32,6 @@ const reopen = async (userData: string) => {
 	});
 	return { ...again, client: again.page.frameLocator('iframe.ext-pane-frame[title="SOAP"]') };
 };
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
-
 test("the SOAP client's test suites run their steps with properties, transfers and assertions", async () => {
 	const soap = await fakeSoap();
 	cleanup.push(soap.close);
@@ -403,7 +397,6 @@ test("the SOAP client asks for a protected WSDL's credentials, in the one window
 	await new Promise<void>((resolve) => guard.listen(0, "127.0.0.1", resolve));
 	cleanup.push(async () => void guard.close());
 	const { app, page } = await launch();
-	cleanup.push(() => app.close());
 	await page.setViewportSize({ width: 1400, height: 900 });
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 	await expect(client.locator('input[type="password"]')).toHaveCount(0);
@@ -505,7 +498,6 @@ test("the SOAP client fits a side dock: nothing runs past its edge", async () =>
 	const soap = await fakeSoap();
 	cleanup.push(soap.close);
 	const { app, page } = await launch();
-	cleanup.push(() => app.close());
 	await page.setViewportSize({ width: 1500, height: 1000 });
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
@@ -591,7 +583,6 @@ test("the SOAP client runs a SoapUI project's Groovy steps, and passes on what t
 	const soap = await fakeSoap();
 	cleanup.push(soap.close);
 	const { app, page, errors } = await launch();
-	cleanup.push(() => app.close());
 	await page.setViewportSize({ width: 1500, height: 950 });
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 	await client.getByRole("button", { name: "Tests" }).click();
@@ -641,7 +632,6 @@ test("the SOAP client runs script assertions and ${=…} expressions, in test st
 	const soap = await fakeSoap();
 	cleanup.push(soap.close);
 	const { app, page, errors } = await launch();
-	cleanup.push(() => app.close());
 	await page.setViewportSize({ width: 1500, height: 950 });
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 	const endpoint = soap.wsdl.replace("?wsdl", "");

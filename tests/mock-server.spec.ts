@@ -2,10 +2,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import type { FrameLocator } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { fakeApi, installSample } from "./api-fakes.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
+import { test } from "./test.js";
 
 function freePort(): Promise<number> {
 	return new Promise((resolve) => {

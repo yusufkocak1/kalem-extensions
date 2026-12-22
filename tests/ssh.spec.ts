@@ -1,11 +1,12 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type FrameLocator, expect, test } from "@playwright/test";
+import { type FrameLocator, expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
 import { centralJars, fakeMaven } from "./maven.js";
+import { cleanup, test } from "./test.js";
 
 const SERVER = ["org.apache.sshd:sshd-core:2.20.1", "org.apache.sshd:sshd-common:2.20.1", "org.apache.sshd:sshd-sftp:2.20.1", "org.slf4j:slf4j-api:2.0.20"];
 const JSCH = "com.github.mwiede:jsch:2.28.8";
@@ -32,11 +33,6 @@ async function sshServer(jars: Map<string, string>) {
 	});
 	return { root, port, close: async () => void server.kill() };
 }
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
 
 async function setUp(options: Parameters<typeof launch>[0] = {}) {
 	const jars = await centralJars([...SERVER, JSCH]);

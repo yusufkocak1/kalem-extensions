@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { installSample } from "./api-fakes.js";
 import { launch, tempDir } from "./launch.js";
+import { test } from "./test.js";
 
 function git(cwd: string, ...args: string[]): string {
 	return execFileSync("git", args, {
@@ -187,7 +188,8 @@ test("the Git extension: local changes with a diff in the documents' place, comm
 		"Second commit, reworded",
 		"First commit",
 	]);
-	expect(await readFile(join(folder, "a.txt"), "utf8")).toBe("stashed\n");
+	// The rebase puts the change that was not committed back after its commits.
+	await expect.poll(() => readFile(join(folder, "a.txt"), "utf8")).toBe("stashed\n");
 
 	// Branches from the header: check out the feature branch.
 	await pane.locator(".gp-branch").click();

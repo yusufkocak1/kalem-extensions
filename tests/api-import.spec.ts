@@ -1,13 +1,9 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { calculatorWsdl, fakeApi, fakeSoap, installSample } from "./api-fakes.js";
 import { launch, tempDir } from "./launch.js";
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
+import { cleanup, test } from "./test.js";
 
 const pasteInto = async (
 	frame: import("@playwright/test").FrameLocator,

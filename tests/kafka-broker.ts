@@ -78,8 +78,10 @@ export async function kafkaBroker(jars: string, { acls = false } = {}) {
 		commit: (group: string, topic: string, partition: number, offset: number) =>
 			execFileSync("java", ["-cp", classpath, join(import.meta.dirname, "fake-kafka", "CommitGroup.java"), `127.0.0.1:${port}`, group, topic, String(partition), String(offset)], { stdio: "pipe" }),
 		close: async () => {
+			if (broker.exitCode !== null || broker.signalCode !== null) return;
+			const ended = new Promise((resolve) => broker.once("exit", resolve));
 			broker.kill();
-			await new Promise((resolve) => broker.once("exit", resolve));
+			await ended;
 		},
 	};
 }

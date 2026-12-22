@@ -1,4 +1,4 @@
-import { button, confirmButton, confirmTextButton, copyText, el, icon, iconButton, mount, when } from "./dom.js";
+import { button, confirmButton, confirmTextButton, copyText, el, held, icon, iconButton, mount, when } from "./dom.js";
 import { changeCount, diffLines, hunks } from "./diff.js";
 import { since, statusHealth } from "./pane.js";
 import { highlightYaml } from "./yaml.js";
@@ -72,6 +72,17 @@ export function startRelease(kalem, t, app) {
 
 	async function startUpgrade() {
 		const chartName = `${info?.chart?.metadata?.name ?? ""}`;
+		// Read now: those on the screen may be from before a rollback.
+		loading = true;
+		error = "";
+		render();
+		try {
+			userValues = await kalem.call("values", target());
+		} catch (failure) {
+			error = failure.message;
+		}
+		loading = false;
+		if (error) return render();
 		upgrade = { values: userValues.trim() === "null" ? "" : userValues, chart: "", version: "", sources: [], preview: null, busy: "" };
 		render();
 		try {
@@ -243,6 +254,7 @@ export function startRelease(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!data) return;
 		mount(
 			app,

@@ -1,4 +1,4 @@
-import { button, confirmTextButton, el, icon, mount } from "./dom.js";
+import { button, confirmTextButton, el, held, icon, mount } from "./dom.js";
 import { highlightYaml } from "./yaml.js";
 
 const yamlBlock = (text) => {
@@ -54,6 +54,7 @@ export function startInstall(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!data) return;
 		const scroll = app.querySelector(".hm-content")?.scrollTop ?? 0;
 		mount(
@@ -154,6 +155,7 @@ export function startTemplate(kalem, t, app) {
 	}
 
 	function draw() {
+		if (held(draw)) return;
 		if (!data) return;
 		const pre = output?.ok ? el("pre", { class: "k-code hm-yaml hm-rendered" }) : null;
 		if (pre) pre.append(highlightYaml(output.text));

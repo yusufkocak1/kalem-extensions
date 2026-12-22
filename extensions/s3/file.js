@@ -1,4 +1,4 @@
-import { button, bytes, copyText, el, icon, mount, prettyJson } from "./dom.js";
+import { button, bytes, copyText, el, held, icon, mount, prettyJson } from "./dom.js";
 
 /** A remote text file in a tab: read, changed and saved back. */
 export function startFile(kalem, t, app) {
@@ -60,6 +60,7 @@ export function startFile(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const locked = !file || readOnly || file.binary || file.clipped;
 		area.readOnly = locked;

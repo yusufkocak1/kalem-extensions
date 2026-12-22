@@ -1,4 +1,4 @@
-import { button, el, mount } from "./dom.js";
+import { button, el, held, mount } from "./dom.js";
 
 let nextField = 0;
 
@@ -86,6 +86,7 @@ export function connectionForm({ t, title, fields, values: initial, onSave, onTe
 	}
 
 	function draw() {
+		if (held(draw)) return;
 		const focused = document.activeElement?.id;
 		mount(root,
 			el("div", { class: "x-form-title", text: title }),

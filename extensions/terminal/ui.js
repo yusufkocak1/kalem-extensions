@@ -1,4 +1,4 @@
-import { copyText, el, icon, iconButton, mount, plainErrors } from "./dom.js";
+import { copyText, el, held, icon, iconButton, mount, plainErrors } from "./dom.js";
 import { translator } from "./i18n.js";
 
 const kalem = window.kalem;
@@ -224,6 +224,7 @@ async function chooser() {
 }
 
 async function render() {
+	if (held(render)) return;
 	const tabs = [...views.values()].map((view) =>
 		el("div", { class: "tm-tab", role: "tab", "aria-selected": String(view.info.id === active), "data-ended": String(!view.info.alive), title: `${view.info.cwd} · ${view.info.mode}` }, [
 			el("button", { class: "tm-tab-name", type: "button", onclick: () => select(view.info.id) }, [icon("terminal"), el("span", { text: view.info.title })]),

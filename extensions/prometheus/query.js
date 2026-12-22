@@ -1,5 +1,5 @@
 import { lineChart } from "./chart.js";
-import { button, copyText, el, icon, iconButton, mount } from "./dom.js";
+import { button, copyText, el, held, icon, iconButton, mount } from "./dom.js";
 import { formatValue, seriesName } from "./promql.js";
 
 const RANGES = [
@@ -79,6 +79,7 @@ export function startQuery(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const input = el("input", {
 			class: "k-input k-mono pm-expr",

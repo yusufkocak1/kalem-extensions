@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 import { cellText, documentCard, documentTable } from "./json.js";
 
 const LIMITS = [20, 50, 100, 500];
@@ -216,6 +216,7 @@ export function startMongo(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!data) return;
 		const scroll = app.querySelector(".ns-content")?.scrollTop ?? 0;
 		mount(

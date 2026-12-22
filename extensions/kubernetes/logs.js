@@ -1,4 +1,4 @@
-import { button, copyText, el, icon, iconButton, mount } from "./dom.js";
+import { button, copyText, el, held, icon, iconButton, mount } from "./dom.js";
 
 const MAX_LINES = 20_000;
 const LEVEL = /\b(FATAL|ERROR|ERR|SEVERE|PANIC|WARN(?:ING)?|INFO|DEBUG|TRACE)\b/i;
@@ -109,6 +109,7 @@ export function startLogs(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!data) return;
 		const scroll = list.scrollTop;
 		mount(

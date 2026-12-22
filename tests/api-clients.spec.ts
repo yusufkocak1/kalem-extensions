@@ -1,11 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { fakeApi, fakeSoap, installSample } from "./api-fakes.js";
 import { launch } from "./launch.js";
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
+import { cleanup, test } from "./test.js";
 
 test("the REST client sends requests with an environment's variables and auth, shows the response, and keeps them", async () => {
 	const api = await fakeApi();

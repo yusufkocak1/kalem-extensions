@@ -1,4 +1,4 @@
-import { button, confirmButton, el, icon, iconButton, mount } from "./dom.js";
+import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 import { health, KINDS, kindOf, portsOf } from "./resources.js";
 
 const GROUPS = ["Workloads", "Network", "Configuration", "Storage", "Cluster"];
@@ -361,6 +361,7 @@ export function startPane(kalem, t, app) {
 	}
 
 	function renderTable() {
+		if (held(renderTable)) return;
 		const target = app.querySelector(".kb-body");
 		if (!target) return render();
 		const scroll = target.querySelector(".kb-wrap")?.scrollTop ?? 0;
@@ -371,6 +372,7 @@ export function startPane(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!started && !error) {
 			mount(app, el("div", { class: "k-empty" }, [el("span", { class: "k-spinner" })]));
 			return;

@@ -1,11 +1,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { installSample } from "./api-fakes.js";
 import { fakeClaude } from "./fake-claude.js";
 import { PROJECT, SONAR_TOKEN, fakeSonar } from "./fake-sonar.js";
 import { launch, tempDir } from "./launch.js";
+import { cleanup, test } from "./test.js";
 
 const ORDER_SERVICE = [
 	"package com.acme;",
@@ -58,11 +59,6 @@ async function installSonar(app: ElectronApplication, page: Page, url: string) {
 		await expect(card.locator('input[type="password"]')).toHaveAttribute("placeholder", "Saved");
 	});
 }
-
-const cleanup: (() => Promise<void>)[] = [];
-test.afterEach(async () => {
-	for (const close of cleanup.splice(0)) await close();
-});
 
 test("the SonarQube extension finds the project in pom.xml, shows the gate in the status bar, the measures, the issues by file and an issue's code and rule in a tab", async () => {
 	const sonar = await fakeSonar();

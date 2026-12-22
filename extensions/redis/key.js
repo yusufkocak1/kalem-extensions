@@ -1,4 +1,4 @@
-import { button, bytes, confirmButton, copyText, el, icon, iconButton, mount, prettyJson } from "./dom.js";
+import { button, bytes, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson } from "./dom.js";
 import { textOf } from "./redis.js";
 import { ttlText, typeBadge } from "./pane.js";
 
@@ -244,6 +244,7 @@ export function startKey(kalem, t, app) {
 	}
 
 	function render() {
+		if (held(render)) return;
 		if (!target) return;
 		const renameInput = el("input", { class: "k-input k-mono", value: target.key, "aria-label": t("New name") });
 		mount(app,
