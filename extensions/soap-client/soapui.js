@@ -2,7 +2,7 @@
 
 import { normalizeAuth } from "./auth.js";
 import { inlineProblems, scriptProblems } from "./script-step.js";
-import { defaultAssertion, fill, newId } from "./testing.js";
+import { defaultAssertion, fill, newId, withoutWrittenReturns } from "./testing.js";
 
 export const isSoapUiProject = (text) =>
 	/^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<(?:[\w.-]+:)?soapui-project\b/.test(text);
@@ -10,7 +10,7 @@ export const isSoapUiProject = (text) =>
 const kids = (node, name) =>
 	node ? [...node.children].filter((each) => each.localName === name) : [];
 const child = (node, name) => kids(node, name)[0] ?? null;
-const text = (node, name) => child(node, name)?.textContent ?? "";
+const text = (node, name) => withoutWrittenReturns(child(node, name)?.textContent ?? "");
 
 function propertiesOf(node) {
 	return kids(child(node, "properties"), "property").map((each) => ({

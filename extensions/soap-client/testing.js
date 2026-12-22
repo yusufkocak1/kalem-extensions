@@ -5,6 +5,17 @@ import { fillAuth, fillIn, guard, scriptedValues } from "./inline.js";
 import { InlineError, runAssertionScript, runInline, runStepScript } from "./script-step.js";
 import { xpathSet, xpathValue } from "./xpath.js";
 
+/** SoapUI writes a line's carriage return as the two characters `\r` before the line break. */
+export function withoutWrittenReturns(value) {
+	if (typeof value === "string") {
+		const out = value.replace(/(?<!\\)\\r(?=\r?\n)/g, "");
+		return out === value ? value : out.replace(/(?<!\\)\\r$/, "");
+	}
+	if (Array.isArray(value)) return value.map(withoutWrittenReturns);
+	if (value === null || typeof value !== "object") return value;
+	return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, withoutWrittenReturns(each)]));
+}
+
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 export const ASSERTION_TYPES = [
