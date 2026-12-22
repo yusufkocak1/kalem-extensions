@@ -7,14 +7,19 @@
  *   pending <index.json>  the extensions whose version is not in that catalog yet, as JSON
  *   all                   every extension, as JSON
  *   test [name…]          runs the tests of the extensions named, or of those changed
+ *   share                 copies shared/ into the extensions that use it
  *   published <name> <index.json> <package>
  *                         fails when the version is in the catalog with other contents
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+const DATA = ["elasticsearch", "kafka", "mq", "nosql", "prometheus", "redis", "s3", "ssh", "terminal"];
+/** The files of shared/ and the extensions with a copy, as each is packed and published on its own. */
+export const SHARED = { "dom.js": DATA, "common.css": [...DATA, "helm", "kubernetes"] };
 
 /** The repository as the functions below read it: its extensions and the text of what is in tests/. */
 export function readRepository(root) {
@@ -55,6 +60,7 @@ export function affected(repository, files) {
 	const found = new Set();
 	for (const file of files) {
 		const [folder, name] = file.split("/");
+		if (folder === "shared") continue;
 		if (/^[^/]+\.md$|^blocked\.json$|^\.gitignore$/.test(file)) continue;
 		if (folder === "extensions") {
 			if (repository.extensions.includes(name)) found.add(name);
@@ -99,7 +105,9 @@ function main([command, ...args]) {
 		process.stdout.write(`Testing ${names.join(", ")}\n`);
 		const specs = names.flatMap((name) => specsOf(repository, name)).map((file) => `tests/${file.replaceAll(".", "\\.")}$`);
 		process.exitCode = spawnSync("npx", ["playwright", "test", ...specs], { cwd: root, stdio: "inherit" }).status ?? 1;
-	} else throw new Error("Usage: extensions.mjs changed [base] | pending <index.json> | all | test [name…] | published <name> <index.json> <package>");
+	} else if (command === "share") {
+		for (const [file, users] of Object.entries(SHARED)) for (const name of users) copyFileSync(join(root, "shared", file), join(root, "extensions", name, file));
+	} else throw new Error("Usage: extensions.mjs changed [base] | pending <index.json> | all | test [name…] | share | published <name> <index.json> <package>");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))

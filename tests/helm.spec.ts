@@ -5,6 +5,7 @@ import { expect } from "@playwright/test";
 import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, tempDir } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { test } from "./test.js";
 
 const TEMPLATE = [
@@ -119,11 +120,13 @@ test("the Helm pane lists releases; a release's tab shows notes, values and hist
 	await expect(row(pane, "orders").locator('[data-column="revision"]')).toHaveText("3");
 	await expect(row(pane, "cache")).toHaveAttribute("data-health", "error");
 	await expect(pane.locator(".hm-toolbar")).toContainText("helm 3.16.2");
+	await expectFitsSidePanel(pane, "Helm releases");
 
 	await row(pane, "orders").locator(".hm-name").click();
 	const release = page.frameLocator('iframe.ext-pane-frame[title="orders"]');
 	await expect(release.locator(".hm-kv")).toContainText("orders 1.4.2");
 	await expect(release.locator(".hm-notes")).toHaveText("Orders is at http://orders.shop.svc");
+	await expectFitsSidePanel(release, "Helm release");
 
 	await release.locator('[data-tab="values"]').click();
 	await expect(release.locator(".hm-yaml")).toContainText("tag: 1.4.2");
@@ -137,6 +140,7 @@ test("the Helm pane lists releases; a release's tab shows notes, values and hist
 	await expect(release.locator(".hm-compare")).toContainText("Revision 1 → current (3)");
 	await expect(release.locator(".hm-line.remove")).toContainText("image: acme/orders:1.3.0");
 	await expect(release.locator(".hm-line.add")).toContainText("image: acme/orders:1.4.2");
+	await expectFitsSidePanel(release, "Helm history");
 	await release.locator('.hm-revision[data-revision="2"]').getByRole("button", { name: "Roll back to revision 2" }).click();
 	await release.locator('.hm-revision[data-revision="2"]').getByRole("button", { name: "Roll back?" }).click();
 	await expect(release.locator(".hm-notice")).toHaveText("Rollback was a success! Happy Helming!");
@@ -150,6 +154,7 @@ test("the Helm pane lists releases; a release's tab shows notes, values and hist
 	await pane.getByLabel("Address").fill("https://charts.acme.example.com");
 	await pane.getByRole("button", { name: "Add", exact: true }).click();
 	await expect(pane.locator('.hm-repo[data-repo="acme"]')).toBeVisible();
+	await expectFitsSidePanel(pane, "Helm charts");
 
 	await release.locator('[data-tab="values"]').click();
 	await release.getByRole("button", { name: "Set at install" }).click();
@@ -162,6 +167,7 @@ test("the Helm pane lists releases; a release's tab shows notes, values and hist
 	await release.getByRole("button", { name: "Preview changes" }).click();
 	await expect(release.locator(".hm-line.add")).toContainText(["  replicas: 3", "image: acme/orders:1.6.1"]);
 	await expect(release.locator(".hm-line.remove")).toContainText(["  replicas: 2", "image: acme/orders:1.4.0"]);
+	await expectFitsSidePanel(release, "Helm upgrade");
 	expect((await setup.state()).releases["dev-cluster"].shop.orders.revisions).toHaveLength(4);
 	await release.getByRole("button", { name: "Upgrade", exact: true }).click();
 	await release.getByRole("button", { name: "Upgrade?" }).click();
@@ -203,6 +209,7 @@ test("charts from a repository are searched and installed after a dry run, and t
 	await expect(installer.getByLabel("Release name")).toHaveValue("payments");
 	await expect(installer.getByLabel("Values", { exact: true })).toHaveValue(/repository: acme\/payments/);
 	await expect(installer.locator(".hm-readme summary")).toHaveText("README");
+	await expectFitsSidePanel(installer, "Helm install");
 	await installer.getByRole("button", { name: "Preview" }).click();
 	await expect(installer.locator(".hm-yaml")).toContainText("image: acme/payments:2.0.0");
 	expect((await setup.state()).releases["dev-cluster"].shop.payments).toBeUndefined();
@@ -223,6 +230,7 @@ test("charts from a repository are searched and installed after a dry run, and t
 	await expect(broken.locator(".hm-check.error")).toContainText("nil pointer evaluating interface {}.tag");
 	await orders.getByRole("button", { name: "Update dependencies" }).click();
 	await expect(orders.locator(".hm-check.ok")).toContainText("Saving 1 charts");
+	await expectFitsSidePanel(pane, "Helm local charts");
 
 	await orders.getByRole("button", { name: "Template" }).click();
 	const template = page.frameLocator('iframe.ext-pane-frame[title="Template: orders"]');

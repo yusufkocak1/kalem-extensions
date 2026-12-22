@@ -5,6 +5,7 @@ import { expect } from "@playwright/test";
 import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, tempDir } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { test } from "./test.js";
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -119,6 +120,7 @@ test("the Kubernetes pane lists what the context holds, marks what fails, scales
 	await expect(row(pane, "orders-crash").locator('[data-column="Restarts"]')).toHaveText("7");
 	await expect(row(pane, "orders-7c9")).toHaveAttribute("data-health", "ok");
 	await expect(pane.locator(".kb-status")).toContainText("1 failing");
+	await expectFitsSidePanel(pane, "Kubernetes pods");
 	await pane.getByText("Problems", { exact: true }).click();
 	await expect(pane.locator(".kb-row")).toHaveCount(1);
 	await pane.getByText("Problems", { exact: true }).click();
@@ -145,6 +147,7 @@ test("the Kubernetes pane lists what the context holds, marks what fails, scales
 	const resource = page.frameLocator('iframe.ext-pane-frame[title="orders"]');
 	await expect(resource.locator(".kb-kv")).toContainText("3 wanted, 3 ready, 2 up to date, 1 available");
 	await expect(resource.locator(".kb-pod")).toHaveCount(2);
+	await expectFitsSidePanel(resource, "Kubernetes deployment");
 	await expect(resource.locator('.kb-pod[data-name="orders-crash"]')).toHaveAttribute("data-health", "error");
 	await resource.locator('[data-tab="describe"]').click();
 	await expect(resource.locator(".kb-describe")).toContainText("Name:         orders");
@@ -153,6 +156,7 @@ test("the Kubernetes pane lists what the context holds, marks what fails, scales
 	await expect(resource.locator(".kb-yaml")).not.toContainText("managedFields");
 	await resource.getByRole("button", { name: "Edit" }).click();
 	const area = resource.getByLabel("YAML");
+	await expectFitsSidePanel(resource, "Kubernetes YAML");
 	await area.fill((await area.inputValue()).replace('"acme/orders:1.4.2"', '"acme/orders:1.5.0"'));
 	await resource.getByRole("button", { name: "Apply" }).click();
 	await expect(resource.locator(".kb-notice")).toHaveText("deployment.apps/orders replaced");
@@ -188,6 +192,7 @@ test("logs are followed and searched, a shell opens in a pod, and a port is forw
 	await expect(logs.locator(".kb-line", { hasText: "WARN slow" })).toHaveAttribute("data-level", "warn");
 	await expect(logs.locator(".kb-line", { hasText: "INFO tick 2" })).toHaveCount(1);
 	await expect(logs.locator(".kb-live")).toContainText("Following orders-7c9 in shop");
+	await expectFitsSidePanel(logs, "Kubernetes logs");
 	await logs.getByLabel("Search the logs").fill("7731");
 	await expect(logs.locator(".kb-line")).toHaveCount(1);
 	await expect(logs.locator(".kb-line mark")).toHaveText("7731");

@@ -3,6 +3,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { fakeRedis } from "./fake-redis.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
+import { expectReadable } from "./readable.js";
 import { cleanup, test } from "./test.js";
 
 test("the Redis extension browses keys by prefix, changes values of each type and runs commands in a console", async () => {
@@ -34,6 +35,9 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 	await expect(pane.locator(".rd-db")).toContainText("db3 (1)");
 	await pane.locator(".rd-folder", { hasText: "user" }).click();
 	await expect(pane.locator('.rd-key[data-key="user:1"] .rd-type')).toHaveText("hash");
+	for (const folder of await pane.locator(".rd-folder").filter({ hasNotText: "user" }).all()) await folder.click();
+	await expectReadable(app, pane, ".rd-type");
+	for (const folder of await pane.locator(".rd-folder").filter({ hasNotText: "user" }).all()) await folder.click();
 
 	await pane.getByLabel("Filter keys", { exact: true }).fill("session:*");
 	await pane.getByLabel("Filter keys", { exact: true }).press("Enter");

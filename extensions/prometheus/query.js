@@ -27,6 +27,7 @@ export function startQuery(kalem, t, app) {
 	let metrics = [];
 	let history = [];
 	let refreshing = null;
+	let every = 0;
 
 	kalem.onEditorData(async (data) => {
 		target = data;
@@ -113,10 +114,11 @@ export function startQuery(kalem, t, app) {
 						"aria-label": t("Refresh every"),
 						onchange: (event) => {
 							if (refreshing) clearInterval(refreshing);
-							refreshing = Number(event.target.value) > 0 ? setInterval(run, Number(event.target.value) * 1000) : null;
+							every = Number(event.target.value);
+							refreshing = every > 0 ? setInterval(run, every * 1000) : null;
 						},
 					},
-					[el("option", { value: "0", text: t("No auto refresh") }), ...[10, 30, 60].map((seconds) => el("option", { value: String(seconds), text: t("Every {0}s", seconds) }))],
+					[el("option", { value: "0", text: t("No auto refresh") }), ...[10, 30, 60].map((seconds) => el("option", { value: String(seconds), text: t("Every {0}s", seconds), selected: every === seconds }))],
 				),
 			]),
 			error ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: error })]) : null,

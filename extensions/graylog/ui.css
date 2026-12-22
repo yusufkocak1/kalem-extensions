@@ -29,8 +29,9 @@ form.graylog-bar {
 .graylog-summary {
 	display: flex;
 	flex: none;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 10px;
+	gap: 4px 10px;
 	min-height: 36px;
 	padding: 4px 12px;
 	border-bottom: 1px solid var(--k-soft-line);
@@ -92,6 +93,7 @@ form.graylog-bar {
 
 .graylog-table td.message {
 	width: 100%;
+	min-width: 240px;
 	max-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;

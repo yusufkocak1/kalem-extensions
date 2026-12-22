@@ -5,6 +5,7 @@
   "scripts": {
     "test": "playwright test",
     "test:changed": "node scripts/extensions.mjs test",
+    "share": "node scripts/extensions.mjs share",
     "test:scripts": "node --test scripts/extensions.test.mjs"
   },
   "devDependencies": {

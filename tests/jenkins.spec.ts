@@ -4,6 +4,7 @@ import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeJenkins, JENKINS_TOKEN, JENKINS_USER, quickPipelineConfig } from "./fake-jenkins.js";
 import { launch, tempDir } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 async function installJenkins(
@@ -88,11 +89,13 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 	);
 
 	await node(pane, "Test Ortamı").click({ button: "right" });
+	await expectFitsSidePanel(pane, "Jenkins menu");
 	await pane.locator(".jk-menu").getByRole("menuitem", { name: "Restart (3)" }).click();
 	const preview = pane.locator(".jk-dialog");
 	await expect(preview.locator(".jk-dialog-head h2")).toHaveText("Restart — 3 targets");
 	await expect(preview.locator(".jk-preview-item")).toHaveCount(3);
 	await expect(preview.locator(".jk-preview-item").first()).toContainText("t3://10.80.13.21:12000");
+	await expectFitsSidePanel(pane, "Jenkins preview");
 	await preview.getByRole("button", { name: "Run (3)" }).click();
 
 	const runs = pane.locator(".jk-runs .jk-run");
@@ -102,6 +105,7 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 	);
 	await expect(runs.locator(".k-badge.info").first()).toBeVisible();
 	await expect(runs.locator(".k-badge.ok")).toHaveCount(3, { timeout: 20_000 });
+	await expectFitsSidePanel(pane, "Jenkins group and runs");
 	const byTarget = Object.fromEntries(
 		jenkins.triggered.map((each) => [each.params.application_name, each.params]),
 	);
@@ -135,6 +139,7 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 	await expect(consoleBox).toContainText("ERROR: crm-api could not be found on the server");
 	await expect(pane.locator(".jk-dialog .jk-stage")).toHaveCount(2);
 	await expect(pane.locator('.jk-dialog .jk-stage[data-status="FAILED"]')).toContainText("Fail");
+	await expectFitsSidePanel(pane, "Jenkins console");
 	await pane.locator(".jk-dialog").getByRole("button", { name: "Close" }).last().click();
 
 	await pane.getByRole("tab", { name: "Jobs" }).click();
@@ -143,6 +148,7 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 	await pane.locator(".jk-side .k-list-item", { hasText: "datasource" }).click();
 	await expect(pane.locator(".jk-builds tbody tr")).toHaveCount(1);
 	await expect(pane.locator(".jk-builds tbody tr").first()).toContainText("#7");
+	await expectFitsSidePanel(pane, "Jenkins job");
 	await pane.locator(".jk-detail-head").getByRole("button", { name: "Run" }).click();
 	await expect(runs.first()).toContainText("WL / datasource");
 	await expect(runs.first().locator(".k-badge")).toHaveText("SUCCESS", { timeout: 20_000 });

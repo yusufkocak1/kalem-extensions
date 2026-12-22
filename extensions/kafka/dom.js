@@ -174,30 +174,6 @@ export function confirmButton(iconName, title, question, run, { small = true } =
 	return element;
 }
 
-/** A button with a text that asks once more in its place before it runs; `question()` gives what it asks. */
-export function askButton(text, question, run) {
-	let armed = null;
-	const label = el("span", { text });
-	const element = el("button", {
-		class: "k-button small x-confirm",
-		type: "button",
-		onclick: () => {
-			const asked = armed !== null;
-			clearTimeout(armed);
-			armed = null;
-			element.classList.toggle("armed", !asked);
-			label.textContent = asked ? text : question();
-			if (asked) return void run();
-			armed = setTimeout(() => {
-				armed = null;
-				element.classList.remove("armed");
-				label.textContent = text;
-			}, 4000);
-		},
-	}, [label]);
-	return element;
-}
-
 /** Errors from the host code come as "Error: …"; the panes show only what went wrong. */
 export function plainErrors(kalem) {
 	const call = kalem.call.bind(kalem);
@@ -224,7 +200,10 @@ function release() {
 
 addEventListener("pointerdown", () => (pressed = true), true);
 // A native list or dialog can take the release for itself: what comes after it tells.
-for (const type of ["pointerup", "pointercancel", "blur", "change", "keydown"]) addEventListener(type, release, true);
+for (const type of ["pointerup", "pointercancel", "keydown"]) addEventListener(type, release, true);
+// Not a field's own blur or change: the press itself brings those, before its click.
+addEventListener("blur", release);
+addEventListener("change", (event) => event.target.matches("select") && release(), true);
 addEventListener("pointermove", (event) => pressed && event.buttons === 0 && release(), true);
 
 /** The field being typed in, and its caret. */

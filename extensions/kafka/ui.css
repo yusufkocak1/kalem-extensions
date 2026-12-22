@@ -23,6 +23,7 @@
 }
 
 .kf-number {
+	flex: none;
 	width: 80px !important;
 }
 
@@ -313,4 +314,36 @@
 .kf-ksql-main .k-select {
 	width: auto;
 	max-width: 360px;
+}
+
+.kf-chosen {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+	.x-toolbar,
+	.kf-danger {
+		flex-wrap: wrap;
+	}
+
+	.kf-global {
+		flex: 1 1 220px;
+	}
+
+	.kf-global .k-select {
+		flex: 1 1 100px;
+	}
+
+	.kf-ksql {
+		flex-direction: column;
+	}
+
+	.kf-ksql-side {
+		width: auto;
+		max-height: 30%;
+		border-right: 0;
+		border-bottom: 1px solid var(--k-line);
+	}
 }

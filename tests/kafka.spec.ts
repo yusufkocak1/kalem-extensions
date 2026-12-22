@@ -5,6 +5,7 @@ import { fakeKafkaServices } from "./fake-kafka-services.js";
 import { brokerJars, kafkaBroker } from "./kafka-broker.js";
 import { launch, tempDir } from "./launch.js";
 import { centralJars, fakeMaven } from "./maven.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 const LIBRARIES = [
@@ -78,12 +79,14 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	await topic.getByRole("button", { name: "Send", exact: true }).click();
 	await expect(topic.locator(".k-badge.ok")).toHaveText("Sent to partition 0 at offset 1");
 	await expect(pane.locator(".kf-topic")).toHaveText(["orders2p · 2"]);
+	await expectFitsSidePanel(pane, "Kafka topics");
 	await topic.getByRole("button", { name: "Read", exact: true }).click();
 	const rows = topic.locator(".kf-record");
 	await expect(rows).toHaveCount(2);
 	await rows.filter({ hasText: "o-1" }).click();
 	await expect(topic.locator(".kf-value")).toHaveText('{\n  "id": 1,\n  "total": 42\n}');
 	await expect(topic.locator(".kf-detail")).toContainText("source");
+	await expectFitsSidePanel(topic, "Kafka messages");
 	await topic.getByLabel("Filter by key, value or header").fill("sipariş");
 	await expect(rows).toHaveCount(1);
 	await expect(rows).toContainText("o-2");
@@ -97,14 +100,25 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 
 	await topic.getByRole("tab", { name: "Partitions" }).click();
 	await expect(topic.locator("tbody tr")).toHaveText(["0111022", "1111000"]);
+	await expectFitsSidePanel(topic, "Kafka partitions");
 	await topic.getByRole("tab", { name: "Settings" }).click();
 	await topic.getByLabel("Setting", { exact: true }).fill("retention.ms");
 	await topic.getByLabel("New value").fill("3600000");
 	// What is typed stays when the tab is drawn again.
 	await topic.getByRole("tab", { name: "Settings" }).click();
 	await expect(topic.getByLabel("New value")).toHaveValue("3600000");
+	// Drawn again under a pressed mouse that took the focus from a field: the click is not lost.
+	await topic.getByLabel("New value").pressSequentially("0");
+	await topic.getByRole("tab", { name: "Partitions" }).hover();
+	await page.mouse.down();
+	await topic.getByRole("tab", { name: "Settings" }).dispatchEvent("click");
+	await page.mouse.up();
+	await expect(topic.getByRole("tab", { name: "Partitions" })).toHaveAttribute("aria-selected", "true");
+	await topic.getByRole("tab", { name: "Settings" }).click();
+	await topic.getByLabel("New value").fill("3600000");
 	await topic.getByRole("button", { name: "Set", exact: true }).click();
 	await expect(topic.locator("tbody tr", { hasText: "retention.ms" })).toContainText("3600000");
+	await expectFitsSidePanel(topic, "Kafka topic settings");
 
 	broker.commit("billing", "orders", 0, 1);
 	await connection.getByRole("button", { name: "Refresh" }).click();
@@ -115,6 +129,7 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	const group = editorFrame(page, "billing");
 	await expect(group.locator(".kf-offsets tbody tr")).toHaveText(["orders0121"]);
 	await expect(group.locator(".x-empty-small")).toHaveText("No consumer is running in this group.");
+	await expectFitsSidePanel(group, "Kafka group");
 	await group.getByLabel("To", { exact: true }).selectOption("latest");
 	await group.getByRole("button", { name: "Move", exact: true }).click();
 	await expect(group.locator(".x-toolbar")).toContainText("Total lag 1");
@@ -240,6 +255,7 @@ test("the Kafka extension shows the cluster, its brokers and ACLs, reads and wri
 	await cluster.getByRole("button", { name: "Set", exact: true }).click();
 	await cluster.getByLabel("Filter settings").fill("message.max.bytes");
 	await expect(cluster.locator(".kf-broker-configs tbody tr")).toHaveText(["message.max.bytes2000000dynamic broker config"]);
+	await expectFitsSidePanel(cluster, "Kafka brokers");
 
 	await pane.locator('.kf-view[data-view="acls"]').click();
 	await expect(cluster.getByRole("tab", { name: "ACLs" })).toHaveAttribute("aria-selected", "true");
@@ -248,6 +264,7 @@ test("the Kafka extension shows the cluster, its brokers and ACLs, reads and wri
 	await cluster.getByLabel("Resource name (* for all)").fill("payments");
 	await cluster.getByRole("button", { name: "Add", exact: true }).click();
 	await expect(cluster.locator(".kf-acls tbody tr")).toHaveText(["User:billingallowREADTOPICpaymentsliteral*"]);
+	await expectFitsSidePanel(cluster, "Kafka ACLs");
 	await cluster.getByRole("button", { name: "Delete the ACL" }).click();
 	await cluster.getByRole("button", { name: "Delete?" }).click();
 	await expect(cluster.locator(".x-empty-small")).toHaveText("No ACL yet.");
@@ -257,6 +274,7 @@ test("the Kafka extension shows the cluster, its brokers and ACLs, reads and wri
 	await expect(registry.locator(".kf-subject")).toHaveText(["payments-value1AVRO1BACKWARD"]);
 	await registry.locator(".kf-subject").click();
 	await expect(registry.locator(".kf-schema-text")).toContainText('"name": "Payment"');
+	await expectFitsSidePanel(registry, "Kafka Schema Registry");
 	await registry.getByRole("button", { name: "New version" }).click();
 	const withCurrency = (extra: string) => JSON.stringify({ type: "record", name: "Payment", namespace: "com.example.billing", fields: [{ name: "id", type: "string" }, { name: "amount", type: "double" }, { name: "note", type: ["null", "string"], default: null }, { name: "currency", type: "string", ...(extra ? { default: extra } : {}) }] }, null, 2);
 	await registry.getByLabel("Schema", { exact: true }).fill(withCurrency(""));
@@ -265,6 +283,7 @@ test("the Kafka extension shows the cluster, its brokers and ACLs, reads and wri
 	await registry.getByLabel("Schema", { exact: true }).fill(withCurrency("TRY"));
 	await registry.getByRole("button", { name: "Check compatibility" }).click();
 	await expect(registry.locator(".kf-writer .x-test-result.ok")).toHaveText("Compatible with the latest version.");
+	await expectFitsSidePanel(registry, "Kafka new schema");
 	await registry.getByRole("button", { name: "Register" }).click();
 	await expect(registry.locator(".k-badge.ok")).toHaveText("Registered as schema 2");
 	await expect(registry.locator(".kf-subject")).toHaveText(["payments-value2AVRO2BACKWARD"]);
@@ -306,6 +325,7 @@ test("the Kafka extension shows the cluster, its brokers and ACLs, reads and wri
 	await expect(connect.locator(".kf-connector")).toHaveText(["orders-sinksinkrunning1/2 runningJdbcSinkConnectorconnect-1:8083"]);
 	await connect.locator(".kf-connector").click();
 	await expect(connect.locator(".kf-trace")).toContainText("The database is not there");
+	await expectFitsSidePanel(connect, "Kafka Connect");
 	await connect.getByRole("button", { name: "Restart task 1" }).click();
 	await expect(connect.locator(".kf-connector")).toContainText("2/2 running");
 	await connect.getByRole("button", { name: "Pause" }).click();
@@ -333,6 +353,7 @@ test("the Kafka extension shows the cluster, its brokers and ACLs, reads and wri
 	await expect(ksql.locator(".kf-ksql-result thead th")).toHaveText(["PAGE", "USERID", "VIEWS"]);
 	await expect(ksql.locator(".kf-ksql-result tbody tr")).toHaveText(["/homeada3", "/cartlinus1"]);
 	await expect(ksql.locator(".kf-ksql-rows")).toContainText("LIMIT 100 was added");
+	await expectFitsSidePanel(ksql, "Kafka ksqlDB");
 	await ksql.getByLabel("Statement").fill("CREATE STREAM orders (id STRING) WITH (kafka_topic='orders', value_format='JSON');");
 	await ksql.getByRole("button", { name: "Run" }).click();
 	await expect(ksql.locator(".kf-ksql-entities")).toHaveText("Stream created");

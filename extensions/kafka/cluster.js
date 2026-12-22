@@ -108,7 +108,7 @@ export function startCluster(kalem, t, app) {
 				el("div", { class: "x-section", text: info.unwell.length > 0 ? t("Partitions that are not well ({0})", info.unwell.length) : t("Every partition has its leader and all its replicas in sync.") }),
 				info.unwell.length > 0
 					? el("table", { class: "x-table kf-unwell" }, [
-							el("thead", {}, [el("tr", {}, [t("Topic"), t("Partition"), t("Leader"), t("Replicas"), t("In sync")].map((name) => el("th", { text: name })))]),
+							el("thead", {}, [el("tr", {}, [t("Topic"), t("Partition"), t("Leader"), t("Replicas"), t("In sync")].map((name, index) => el("th", { class: [1].includes(index) ? "num" : "", text: name })))]),
 							el(
 								"tbody",
 								{},
@@ -185,7 +185,7 @@ export function startCluster(kalem, t, app) {
 		return [
 			el("div", { class: "x-table-wrap kf-brokers" }, [
 				el("table", { class: "x-table" }, [
-					el("thead", {}, [el("tr", {}, [t("Id"), t("Host"), t("Port"), t("Rack"), t("Leader of"), t("Replicas"), t("Size on disk")].map((name) => el("th", { text: name })))]),
+					el("thead", {}, [el("tr", {}, [t("Id"), t("Host"), t("Port"), t("Rack"), t("Leader of"), t("Replicas"), t("Size on disk")].map((name, index) => el("th", { class: [0, 2, 4, 5, 6].includes(index) ? "num" : "", text: name })))]),
 					el(
 						"tbody",
 						{},

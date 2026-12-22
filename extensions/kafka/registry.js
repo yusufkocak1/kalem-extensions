@@ -159,7 +159,7 @@ export function startRegistry(kalem, t, app) {
 		const rows = (subjects ?? []).filter((each) => each.subject.toLowerCase().includes(needle));
 		return el("div", { class: "x-table-wrap kf-subjects" }, [
 			el("table", { class: "x-table" }, [
-				el("thead", {}, [el("tr", {}, [t("Subject"), t("Schema id"), t("Type"), t("Latest version"), t("Compatibility")].map((name) => el("th", { text: name })))]),
+				el("thead", {}, [el("tr", {}, [t("Subject"), t("Schema id"), t("Type"), t("Latest version"), t("Compatibility")].map((name, index) => el("th", { class: [1, 3].includes(index) ? "num" : "", text: name })))]),
 				el(
 					"tbody",
 					{},
@@ -260,7 +260,7 @@ export function startRegistry(kalem, t, app) {
 			el("div", { class: "k-toolbar x-toolbar" }, [
 				icon("file"),
 				el("span", { class: "x-title", text: t("Schema Registry") }),
-				selected ? el("span", { class: "k-small k-muted", text: `— ${selected}` }) : null,
+				selected ? el("span", { class: "k-small k-muted kf-chosen", text: `— ${selected}` }) : null,
 				readOnly ? el("span", { class: "k-badge warn", text: t("read-only") }) : null,
 				el("span", { class: "k-spacer" }),
 				status ? el("span", { class: "k-badge ok", role: "status", text: status }) : null,

@@ -4,6 +4,7 @@ import { expect } from "@playwright/test";
 import { installSample } from "./install.js";
 import { fakeClaude } from "./fake-claude.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { test } from "./test.js";
 
 const APP_LOG = [
@@ -45,6 +46,7 @@ test("the Log Viewer follows a log as it grows, colours and counts levels, keeps
 	await expect(logs.locator('.lv-level-chip[data-level="info"] .lv-count')).toHaveText("2");
 	await expect(logs.locator('.lv-level-chip[data-level="error"] .lv-count')).toHaveText("1");
 	await expect(logs.locator(".lv-status")).toContainText("5 entries");
+	await expectFitsSidePanel(logs, "Logs entries");
 
 	await appendFile(
 		appLog,

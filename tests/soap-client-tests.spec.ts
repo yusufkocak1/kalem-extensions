@@ -7,6 +7,8 @@ import { expect } from "@playwright/test";
 import { fakeSoap } from "./api-fakes.js";
 import { installSample } from "./install.js";
 import { clickMenu, launch } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
+import { expectReadable } from "./readable.js";
 import { cleanup, test } from "./test.js";
 
 /** What the extension has on the disk, its packed values as their pieces. */
@@ -372,6 +374,7 @@ test("the SOAP client sends through environments, keeps a history, compares, che
 
 	await client.getByRole("button", { name: "Send", exact: true }).click();
 	await expect(client.locator(".soap-status")).toBeVisible();
+	await expectFitsSidePanel(client, "SOAP response");
 	await client.getByRole("button", { name: "Compare", exact: true }).click();
 	await client.getByRole("menuitem", { name: "With the previous response" }).click();
 	await expect(client.locator(".soap-compare-dialog")).toContainText("Same");
@@ -398,6 +401,9 @@ test("the SOAP client sends through environments, keeps a history, compares, che
 	await expect(load.locator(".soap-load-plot svg")).toBeVisible();
 	const ends = await load.locator(".soap-load-axis").allTextContents();
 	expect(ends.at(-1)).not.toBe(ends.at(-2));
+	await load.getByRole("button", { name: "Close", exact: true }).click();
+	await expectReadable(app, client, ".soap-op-icon");
+	await expectFitsSidePanel(client, "SOAP load test");
 	expect(errors).toEqual([]);
 });
 

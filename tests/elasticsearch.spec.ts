@@ -3,6 +3,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { fakeElasticsearch } from "./fake-elasticsearch.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 async function newConnection(pane: FrameLocator, url: string, { name, password, kibana = false, readOnly = false, save = false }: { name: string; password: string; kibana?: boolean; readOnly?: boolean; save?: boolean }) {
@@ -44,6 +45,7 @@ test("the Elasticsearch extension browses indices, searches documents, edits and
 	await pane.getByLabel("Filter indices").fill("");
 	await pane.getByText("hidden", { exact: true }).click();
 	await expect(pane.locator('.es-index[data-index=".kibana_1"]')).toHaveCount(1);
+	await expectFitsSidePanel(pane, "Elasticsearch indices");
 
 	await pane.locator('.es-index[data-index="logs-2026.11"]').click();
 	const logs = editorFrame(page, "logs-2026.11");
@@ -64,6 +66,7 @@ test("the Elasticsearch extension browses indices, searches documents, edits and
 	await expect(logs.locator(".es-hit")).toContainText("disk full");
 	await logs.locator(".es-hit").click();
 	await expect(logs.locator(".es-detail .es-json")).toContainText('"message": "disk full"');
+	await expectFitsSidePanel(logs, "Elasticsearch documents");
 	await logs.getByRole("button", { name: "Edit", exact: true }).click();
 	await logs.getByLabel("Document", { exact: true }).fill('{"@timestamp":"2026-11-20T10:05:00Z","level":"ERROR","service":"api","message":"disk full, cleaned"}');
 	await logs.getByRole("button", { name: "Save", exact: true }).click();
@@ -81,6 +84,7 @@ test("the Elasticsearch extension browses indices, searches documents, edits and
 
 	await logs.getByRole("tab", { name: "Mapping" }).click();
 	await expect(logs.locator(".es-fields tbody tr")).toHaveText(["@timestampdate", "levelkeyword", "servicekeyword", "messagetext"]);
+	await expectFitsSidePanel(logs, "Elasticsearch mapping");
 
 	await connection.getByRole("button", { name: "Open the console" }).click();
 	const console = editorFrame(page, "Logs — Console");
@@ -88,6 +92,7 @@ test("the Elasticsearch extension browses indices, searches documents, edits and
 	await console.getByLabel("Requests").press("Control+Enter");
 	await expect(console.locator(".es-console-status")).toContainText("GET /orders/_doc/1 → 200");
 	await expect(console.locator(".es-console-output")).toContainText('"customer": "Ada"');
+	await expectFitsSidePanel(console, "Elasticsearch console");
 	expect(errors).toEqual([]);
 });
 

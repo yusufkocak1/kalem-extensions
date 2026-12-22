@@ -143,7 +143,7 @@ export function startPane(kalem, t, app) {
 				el("span", { class: "k-muted k-small", text: t("Context") }),
 				el("select", {
 					class: "k-select kb-context",
-					"aria-label": t("Context"),
+					title: t("Context"), "aria-label": t("Context"),
 					onchange: (event) => void openContext(event.target.value),
 				}, contexts.map((each) => el("option", { value: each.name, selected: each.name === selected.context, text: `${each.name}${each.current ? " ●" : ""}` }))),
 			]),
@@ -162,7 +162,7 @@ export function startPane(kalem, t, app) {
 				el("span", { class: "k-muted k-small", text: cluster?.openshift ? t("Project") : t("Namespace") }),
 				el("select", {
 					class: "k-select kb-namespace",
-					"aria-label": t("Namespace"),
+					title: t("Namespace"), "aria-label": t("Namespace"),
 					disabled: !cluster || definition().cluster,
 					onchange: (event) => {
 						selected.namespace = event.target.value;
@@ -177,7 +177,7 @@ export function startPane(kalem, t, app) {
 				el("span", { class: "k-muted k-small", text: t("Kind") }),
 				el("select", {
 					class: "k-select kb-kind",
-					"aria-label": t("Kind"),
+					title: t("Kind"), "aria-label": t("Kind"),
 					onchange: (event) => {
 						if (event.target.value === "__other") {
 							customKind = customKind || "";

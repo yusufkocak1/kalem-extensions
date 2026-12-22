@@ -88,3 +88,13 @@
 	font-size: 12px;
 	white-space: nowrap;
 }
+
+@media (max-width: 480px) {
+	.mq-controls {
+		flex-wrap: wrap;
+	}
+
+	.mq-search {
+		flex: 1 1 100%;
+	}
+}

@@ -2,6 +2,8 @@ import { expect } from "@playwright/test";
 import { fakeApi } from "./api-fakes.js";
 import { installSample } from "./install.js";
 import { launch } from "./launch.js";
+import { expectFitsSidePanel } from "./narrow.js";
+import { expectReadable } from "./readable.js";
 import { cleanup, test } from "./test.js";
 
 test("the REST client sends requests with an environment's variables and auth, shows the response, and keeps them", async () => {
@@ -30,6 +32,7 @@ test("the REST client sends requests with an environment's variables and auth, s
 	await rest.getByRole("button", { name: "Send" }).click();
 
 	await expect(rest.locator(".rest-status")).toHaveText("200 OK");
+	await expectReadable(app, rest, ".rest-method");
 	await expect(rest.locator(".rest-response")).toContainText('"name": "Ayşe Yılmaz"');
 	await expect(rest.locator(".rest-response .tok-key").first()).toHaveText('"page"');
 	await expect(rest.locator(".rest-response .tok-literal").first()).toHaveText("true");
@@ -40,10 +43,12 @@ test("the REST client sends requests with an environment's variables and auth, s
 		.last()
 		.click();
 	await expect(rest.locator(".rest-headers")).toContainText("x-request-id");
+	await expectFitsSidePanel(rest, "REST headers");
 
 	await rest.locator(".rest-name").fill("Kullanıcılar");
 	await rest.getByRole("button", { name: "Save" }).click();
 	await expect(rest.locator('.rest-list [data-request="Kullanıcılar"]')).toBeVisible();
+	await expectFitsSidePanel(rest, "REST saved");
 
 	await rest.getByRole("button", { name: "New request" }).click();
 	await rest.getByLabel("Method").selectOption("POST");
@@ -54,11 +59,13 @@ test("the REST client sends requests with an environment's variables and auth, s
 	await rest.getByRole("button", { name: "Send" }).click();
 	await expect(rest.locator(".rest-status")).toHaveText("201 Created");
 	await expect(rest.locator(".rest-response")).toContainText('"id": 42');
+	await expectFitsSidePanel(rest, "REST body");
 	expect(api.seen.at(-1)?.headers["content-type"]).toBe("application/json");
 	expect(JSON.parse(api.seen.at(-1)?.body ?? "{}")).toEqual({ name: "Zeynep", role: "admin" });
 
 	await rest.getByRole("button", { name: "History" }).click();
 	await expect(rest.locator(".rest-history")).toHaveCount(2);
+	await expectFitsSidePanel(rest, "REST history");
 	await rest.getByRole("button", { name: "Collection" }).click();
 	const saved = rest.locator('.rest-list [data-request="Kullanıcılar"]');
 	await saved.click();
