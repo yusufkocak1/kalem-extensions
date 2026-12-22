@@ -26,6 +26,7 @@ export function startConsole(kalem, t, app) {
 	const output = el("pre", { class: "x-pre es-console-output", "aria-label": t("Response"), role: "region" });
 	const status = el("span", { class: "k-small" });
 
+	let latest = 0;
 	async function send() {
 		const line = area.value.slice(0, area.selectionStart).split("\n").length - 1;
 		const lines = area.value.split("\n");
@@ -35,14 +36,17 @@ export function startConsole(kalem, t, app) {
 			return;
 		}
 		const text = lines.slice(picked.start, picked.end + 1).join("\n");
+		const mine = ++latest;
 		status.replaceChildren(el("span", { class: "k-spinner" }));
 		output.textContent = "";
 		try {
 			const result = await kalem.call("console", { id: target.id, text });
+			if (mine !== latest) return;
 			status.textContent = `${result.request} → ${result.status} · ${result.ms} ms`;
 			status.className = `k-small ${result.status >= 400 ? "es-bad" : "es-good"}`;
 			output.textContent = result.json === null ? (result.text ?? "") : JSON.stringify(result.json, null, 2);
 		} catch (error) {
+			if (mine !== latest) return;
 			status.textContent = error.message;
 			status.className = "k-small es-bad";
 		}

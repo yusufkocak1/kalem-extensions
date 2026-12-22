@@ -75,7 +75,9 @@ export function startConnect(kalem, t, app) {
 			render();
 		}
 		await attempt(async () => {
-			detail = await call("connector", name);
+			const found = await call("connector", name);
+			if (selected !== name) return;
+			detail = found;
 			config = JSON.stringify(detail.config, null, 2);
 			render();
 		});

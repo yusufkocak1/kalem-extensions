@@ -396,6 +396,8 @@ test("the SOAP client sends through environments, keeps a history, compares, che
 	await expect(load.locator(".soap-load-status")).toContainText("Done: 12 calls.");
 	expect(soap.seen.length - before).toBe(12);
 	await expect(load.locator(".soap-load-plot svg")).toBeVisible();
+	const ends = await load.locator(".soap-load-axis").allTextContents();
+	expect(ends.at(-1)).not.toBe(ends.at(-2));
 	expect(errors).toEqual([]);
 });
 

@@ -31,12 +31,15 @@ export function startKey(kalem, t, app) {
 		if (message.type === "state" && target) readOnly = message.connections.find((each) => each.id === target.id)?.readOnly === true;
 	});
 
+	let latest = 0;
 	async function load(page) {
+		const mine = ++latest;
 		loading = true;
 		error = "";
 		render();
 		try {
 			const next = await kalem.call("key", { id: target.id, db, key: target.key, page });
+			if (mine !== latest) return;
 			info = next;
 			items = page ? [...items, ...(next.items ?? [])] : (next.items ?? []);
 			if (next.type === "hash" || next.type === "set") more = next.cursor !== "0" ? { cursor: next.cursor } : null;
@@ -44,6 +47,7 @@ export function startKey(kalem, t, app) {
 			else if (next.type === "stream") more = items.length < next.length && next.items.length > 0 ? { before: next.items.at(-1).id } : null;
 			else more = null;
 		} catch (failure) {
+			if (mine !== latest) return;
 			error = failure.message;
 		}
 		loading = false;
@@ -53,7 +57,8 @@ export function startKey(kalem, t, app) {
 	async function write(commands, message) {
 		error = "";
 		try {
-			await kalem.call("write", { id: target.id, db, commands });
+			const replies = await kalem.call("write", { id: target.id, db, commands });
+			if (commands[0][0] === "RENAMENX" && Number(replies[0]) === 0) throw new Error(t("There is already a key named {0}.", commands[0][2]));
 			status = message ?? t("Saved");
 			setTimeout(() => {
 				status = "";
@@ -262,7 +267,7 @@ export function startKey(kalem, t, app) {
 								await write([["RENAMENX", target.key, next]], t("Renamed"));
 								if (!error) {
 									renaming = false;
-									await kalem.call("openKey", { id: target.id, db, key: next });
+									await kalem.call("renamed", { id: target.id, db, from: target.key, to: next });
 								}
 							}, "primary small"),
 							button(t("Cancel"), () => ((renaming = false), render()), "ghost small"),

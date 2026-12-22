@@ -235,6 +235,7 @@ export function startCouchbase(kalem, t, app) {
 					"aria-selected": String(tab === id),
 					onclick: async () => {
 						tab = id;
+						notice = "";
 						if (id === "indexes") await busy(async () => (indexes = await kalem.call("cbIndexes", target())));
 						else render();
 					},

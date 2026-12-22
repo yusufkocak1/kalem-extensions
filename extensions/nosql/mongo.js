@@ -239,6 +239,7 @@ export function startMongo(kalem, t, app) {
 					"aria-selected": String(tab === id),
 					onclick: async () => {
 						tab = id;
+						notice = "";
 						if (id === "indexes") await busy(async () => (indexes = await kalem.call("indexes", target())));
 						else render();
 					},

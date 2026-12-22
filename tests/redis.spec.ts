@@ -88,11 +88,17 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 	await expect(visits.locator("tbody tr")).toHaveText(["home3"]);
 
 	await visits.getByRole("button", { name: "Rename" }).click();
+	await visits.getByLabel("New name").fill("user:1");
+	await visits.getByRole("button", { name: "Rename", exact: true }).click();
+	await expect(visits.locator(".k-notice.error")).toHaveText("There is already a key named user:1.");
 	await visits.getByLabel("New name").fill("page:visits");
 	await visits.getByRole("button", { name: "Rename", exact: true }).click();
 	const renamed = editorFrame(page, "page:visits");
 	await expect(renamed.locator("tbody tr")).toHaveText(["home3"]);
 	expect(redis.value("visits")).toBeUndefined();
+	await expect(pane.locator('.rd-key[data-key="visits"]')).toHaveCount(0);
+	await expect(pane.locator(".rd-folder", { hasText: "page" })).toHaveCount(1);
+	await expect(page.locator(".doc-tab", { hasText: /^visits/ })).toHaveCount(0);
 
 	await connection.getByRole("button", { name: "Open a console" }).click();
 	const console = editorFrame(page, "Cache — Redis");
@@ -100,6 +106,12 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 	await input.fill("INCR counter");
 	await input.press("Enter");
 	await expect(console.locator(".rd-reply").last()).toHaveText("(integer) 42");
+	await input.fill("SET fromconsole 1");
+	await input.press("Enter");
+	await expect(pane.locator('.rd-key[data-key="fromconsole"]')).toHaveCount(1);
+	await input.fill("DEL fromconsole");
+	await input.press("Enter");
+	await expect(pane.locator('.rd-key[data-key="fromconsole"]')).toHaveCount(0);
 	await input.fill('HGETALL "user:1"');
 	await input.press("Enter");
 	await expect(console.locator(".rd-reply").last()).toHaveText('1) "name"\n2) "Ada Lovelace"\n3) "city"\n4) "Paris"');

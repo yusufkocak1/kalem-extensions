@@ -50,7 +50,8 @@ const COMPONENTS = [
 
 export async function fakeSonar() {
 	const seen: { url: string; authorization: string | undefined }[] = [];
-	const server = createServer((request, response) => {
+	let held: { text: string; until: Promise<void> } | null = null;
+	const server = createServer(async (request, response) => {
 		const url = new URL(request.url ?? "/", "http://sonar");
 		seen.push({ url: `${url.pathname}${url.search}`, authorization: request.headers.authorization });
 		const json = (status: number, value: unknown): void => {
@@ -60,6 +61,11 @@ export async function fakeSonar() {
 		const expected = `Basic ${Buffer.from(`${SONAR_TOKEN}:`).toString("base64")}`;
 		if (request.headers.authorization !== expected) return json(401, { errors: [{ msg: "Unauthorized" }] });
 		const q = url.searchParams;
+		if (held && url.search.includes(held.text)) {
+			const { until } = held;
+			held = null;
+			await until;
+		}
 		switch (url.pathname) {
 			case "/api/server/version":
 				response.end("10.7.0");
@@ -168,6 +174,12 @@ export async function fakeSonar() {
 	return {
 		url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
 		seen,
+		/** Keeps the answer to the next request that has `text` in it back, until the function returned is called. */
+		hold: (text: string) => {
+			let release = () => {};
+			held = { text, until: new Promise<void>((resolve) => (release = resolve)) };
+			return release;
+		},
 		close: () => new Promise<void>((resolve) => server.close(() => resolve())),
 	};
 }

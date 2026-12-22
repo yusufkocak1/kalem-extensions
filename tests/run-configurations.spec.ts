@@ -153,7 +153,7 @@ server.listen(0, () => console.log("\\n  \\u001b[32m➜\\u001b[39m  Local:   htt
 	expect(await (await fetch(url)).text()).toBe("ok");
 
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
-	await expect(output).toContainText("Process finished with exit code");
+	await expect(output).toContainText("Stopped");
 	await expect(statusItem(page)).toHaveText("▶ Web");
 	await expect(fetch(url)).rejects.toThrow();
 
@@ -255,7 +255,7 @@ test("Tomcat runs a web application on its own port, with a base of its own, and
 	expect(await readFile(join(folder, ".kalem", "run", ".gitignore"), "utf8")).toBe("*\n");
 
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
-	await expect(output).toContainText("Process finished with exit code");
+	await expect(output).toContainText("Stopped");
 	await expect
 		.poll(() =>
 			fetch(url).then(
@@ -421,7 +421,7 @@ test("Tomcat deploys each artifact of its list at its own context, and is named 
 	);
 	expect(await (await fetch(`http://localhost:${port}/admin/`)).text()).toBe("<h1>admin</h1>");
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
-	await expect(output).toContainText("Process finished with exit code");
+	await expect(output).toContainText("Stopped");
 });
 
 test("a Tomcat configuration finds the artifacts of its working directory, IntelliJ's own and those built, and says where it looked", async () => {
@@ -548,7 +548,7 @@ test("Tomcat builds its Maven artifact before launch, with Maven's output shown 
 	await expect(output).toContainText("Server startup in", { timeout: 60_000 });
 	expect(await (await fetch(`http://localhost:${port}/orion/`)).text()).toBe("<h1>built</h1>");
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
-	await expect(output).toContainText("Process finished with exit code");
+	await expect(output).toContainText("Stopped");
 });
 
 test("the tools at the side act on the open tab, not on the configuration chosen above", async () => {
@@ -665,7 +665,7 @@ test("hot swap reloads a changed class in the running application, without a res
 	await expect(output).not.toContainText("Process finished");
 
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
-	await expect(output).toContainText("Process finished with exit code");
+	await expect(output).toContainText("Stopped");
 	expect(errors).toEqual([]);
 });
 
@@ -744,6 +744,6 @@ public class Hello extends jakarta.servlet.http.HttpServlet {
 	await expect(output).not.toContainText("Process finished");
 
 	await pane.getByRole("button", { name: "Stop", exact: true }).click();
-	await expect(output).toContainText("Process finished with exit code");
+	await expect(output).toContainText("Stopped");
 	expect(errors).toEqual([]);
 });

@@ -52,16 +52,22 @@ export function startIndex(kalem, t, app) {
 		}, 2500);
 	}
 
+	/** Only the latest search is shown: an answer that comes after a newer question is dropped. */
+	let latest = 0;
 	async function search(page = 0) {
+		const mine = ++latest;
 		loading = true;
 		error = "";
 		from = page;
 		render();
 		try {
-			result = await kalem.call("search", { id: target.id, index: target.index, query, size: PAGE, from, sort });
+			const found = await kalem.call("search", { id: target.id, index: target.index, query, size: PAGE, from, sort });
+			if (mine !== latest) return;
+			result = found;
 			if (columns.length === 0) columns = chooseColumns();
 			if (!result.hits.some((hit) => `${hit.index}/${hit.id}` === selected)) selected = null;
 		} catch (failure) {
+			if (mine !== latest) return;
 			error = failure.message;
 		}
 		loading = false;

@@ -140,6 +140,19 @@ export async function activate(kalem) {
 		return reply;
 	}
 
+	const tell = (message) => void kalem.ui.post(message).catch(() => {});
+
+	/** The keys a typed command changed, as they are now, for the pane's tree. */
+	async function tellTouched(connection, args) {
+		const name = args[0].toUpperCase();
+		const db = sessions.get(connection.id)?.db;
+		if (/^(FLUSHDB|FLUSHALL|SWAPDB|EVAL|EVALSHA|FCALL|RESTORE|EXEC)$/.test(name)) return tell({ type: "changed", id: connection.id });
+		const keys = /^(DEL|UNLINK|RENAME|RENAMENX)$/.test(name) ? args.slice(1) : name === "MSET" || name === "MSETNX" ? args.slice(1).filter((_, index) => index % 2 === 0) : args.slice(1, 2);
+		if (keys.length === 0) return;
+		const found = await run(connection, keys.flatMap((key) => [["TYPE", key], ["PTTL", key]]), db).catch(() => null);
+		if (found) tell({ type: "keys", id: connection.id, db, keys: keys.map((key, index) => ({ key, type: String(found[index * 2]?.value ?? "none"), ttl: Number(found[index * 2 + 1]?.value ?? -1) })) });
+	}
+
 	async function scan(connection, { pattern = "*", cursor = "0", type = "", target = SCAN_TARGET, db }) {
 		const keys = [];
 		let next = String(cursor);
@@ -265,7 +278,15 @@ export async function activate(kalem) {
 		result.total = await one(connection, ["DBSIZE"], db).catch(() => null);
 		return result;
 	});
-	ui("key", async ({ id, key, page, db }) => keyInfo(store.get(id), key, page, db));
+	ui("key", async ({ id, key, page, db }) => {
+		const info = await keyInfo(store.get(id), key, page, db);
+		tell({ type: "keys", id, db: db ?? sessions.get(id)?.db, keys: [{ key, type: info.type, ttl: info.ttl }] });
+		return info;
+	});
+	ui("renamed", async ({ id, db, from, to }) => {
+		await openKey(store.get(id), to, db);
+		await kalem.ui.closeEditor(`${id}\n${db}\n${from}`);
+	});
 	ui("write", async ({ id, commands, db }) => {
 		const connection = store.get(id);
 		for (const args of commands) await check(connection, args, { allowWrite: true });
@@ -278,14 +299,17 @@ export async function activate(kalem) {
 		const connection = store.get(id);
 		const args = splitCommand(line);
 		if (args.length === 0) return null;
-		await check(connection, args, { allowWrite: true });
-		return typed(connection, args);
+		const writes = await check(connection, args, { allowWrite: true });
+		const reply = await typed(connection, args);
+		if (writes && reply.error === undefined) await tellTouched(connection, args);
+		return reply;
 	});
-	ui("openKey", async ({ id, key, db }) => {
-		const connection = store.get(id);
-		const at = db ?? sessions.get(id)?.db ?? connection.db;
-		await kalem.ui.openEditor("key", { key: `${id}\n${at}\n${key}`, title: key, tooltip: `${connection.name} › db${at} › ${key}`, data: { id, key, db: at } });
-	});
+	ui("openKey", async ({ id, key, db }) => openKey(store.get(id), key, db));
+
+	async function openKey(connection, key, db) {
+		const at = db ?? sessions.get(connection.id)?.db ?? connection.db;
+		await kalem.ui.openEditor("key", { key: `${connection.id}\n${at}\n${key}`, title: key, tooltip: `${connection.name} › db${at} › ${key}`, data: { id: connection.id, key, db: at } });
+	}
 	ui("openConsole", async ({ id }) => openConsole(id));
 
 	async function openConsole(id) {
@@ -399,6 +423,7 @@ export async function activate(kalem) {
 			if (args.length === 0) throw new Error("Give a command.");
 			await check(connection, args, { allowWrite: true });
 			const reply = await typed(connection, args);
+			if (reply.error === undefined) await tellTouched(connection, args);
 			return reply.error !== undefined ? `(error) ${reply.error}` : formatReply(reply.value);
 		},
 	);

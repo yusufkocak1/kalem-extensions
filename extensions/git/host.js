@@ -64,8 +64,16 @@ function checkRef(ref) {
 	return text;
 }
 
+/** As a terminal would leave it: no escape sequences, and a line rewritten in place only once. */
+const plainOutput = (text) =>
+	text
+		.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
+		.split("\n")
+		.map((line) => line.replace(/\r$/, "").replace(/^.*\r/, ""))
+		.join("\n");
+
 const firstLines = (stderr, stdout = "") =>
-	`${stderr}\n${stdout}`
+	plainOutput(`${stderr}\n${stdout}`)
 		.split(/\r?\n/)
 		.map((line) => line.replace(/^(fatal|error|hint|remote): ?/i, "").trim())
 		.filter(Boolean)
@@ -174,7 +182,7 @@ export async function activate(kalem) {
 			command: `git ${command}`.slice(0, 2000),
 			code,
 			ms,
-			output: `${stdout}${stderr ? (stdout ? "\n" : "") + stderr : ""}`.slice(0, MAX_OUTPUT),
+			output: plainOutput(`${stdout}${stderr ? (stdout ? "\n" : "") + stderr : ""}`).slice(0, MAX_OUTPUT),
 		};
 		consoleEntries.push(entry);
 		if (consoleEntries.length > MAX_CONSOLE) consoleEntries.splice(0, consoleEntries.length - MAX_CONSOLE);

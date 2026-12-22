@@ -39,9 +39,14 @@ export function startTopic(kalem, t, app) {
 		await Promise.all([describe(), read()]);
 	});
 
+	const same = (asked) => asked === target;
+
 	async function loadConsumers() {
+		const asked = target;
 		try {
-			consumers = await kalem.call("topicConsumers", { id: target.id, topic: target.topic });
+			const found = await kalem.call("topicConsumers", { id: target.id, topic: target.topic });
+			if (!same(asked)) return;
+			consumers = found;
 		} catch (failure) {
 			error = failure.message;
 		}
@@ -71,16 +76,24 @@ export function startTopic(kalem, t, app) {
 		}, 2500);
 	}
 
+	let described = 0;
 	async function describe() {
+		const mine = ++described;
 		try {
-			info = await kalem.call("topic", { id: target.id, topic: target.topic });
+			const found = await kalem.call("topic", { id: target.id, topic: target.topic });
+			if (mine !== described) return;
+			info = found;
 		} catch (failure) {
+			if (mine !== described) return;
 			error = failure.message;
 		}
 		render();
 	}
 
+	/** Only the latest read is shown; one that follows gives way to one that was asked for. */
+	let reads = 0;
 	async function read({ quiet = false } = {}) {
+		const mine = quiet ? reads : ++reads;
 		if (!quiet) {
 			loading = true;
 			error = "";
@@ -96,20 +109,25 @@ export function startTopic(kalem, t, app) {
 				partition: query.partition,
 				limit: Number(query.limit) || 100,
 			});
+			if (mine !== reads) return;
 			total = result.total;
 			if (quiet) {
 				const seen = new Set(records.map((record) => `${record.partition}:${record.offset}`));
 				const fresh = result.records.filter((record) => !seen.has(`${record.partition}:${record.offset}`));
-				if (fresh.length > 0) records = [...records, ...fresh].slice(-2000);
+				if (fresh.length > 0) {
+					records = [...records, ...fresh].slice(-2000);
+					if (following !== null) void describe();
+				}
 			} else {
 				records = result.records;
 				if (!records.some((record) => `${record.partition}:${record.offset}` === selected)) selected = null;
 			}
 		} catch (failure) {
+			if (mine !== reads) return;
 			error = failure.message;
 			stopFollowing();
 		}
-		loading = false;
+		if (!quiet) loading = false;
 		render();
 		if (quiet || query.from === "end") {
 			const wrap = app.querySelector(".kf-records");

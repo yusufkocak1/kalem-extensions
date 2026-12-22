@@ -153,7 +153,7 @@ export function createLoadTest({ kalem, t, request, confirm, title }) {
 			label.textContent = `${Math.round(value)} ms`;
 			root.append(label);
 		}
-		const seconds = (at) => `${(at / 1000).toFixed(slot < 1000 ? 1 : 0)} s`;
+		const seconds = (at) => (span < 1000 ? `${Math.round(at).toLocaleString(kalem.language)} ms` : `${(at / 1000).toFixed(slot < 1000 ? 1 : 0)} s`);
 		for (const at of [0, span]) {
 			const label = svg("text", {
 				class: "soap-load-axis",

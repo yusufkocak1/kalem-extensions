@@ -47,6 +47,8 @@ const TR = {
 	"Created": "Oluşturuldu",
 	"Default compatibility": "Varsayılan uyumluluk",
 	"Delete all messages": "Bütün mesajları sil",
+	"Move the offsets?": "Offset'ler taşınsın mı?",
+	"Skip the unread messages?": "Okunmamış mesajlar atlansın mı?",
 	"Delete all messages?": "Bütün mesajlar silinsin mi?",
 	"Delete the ACL": "ACL'i sil",
 	"Delete the connector": "Connector'ı sil",

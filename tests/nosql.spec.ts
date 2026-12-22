@@ -220,6 +220,7 @@ test("Couchbase: buckets, scopes and collections; a primary index when listing n
 	expect(couchbase.buckets["travel-sample"].inventory.airline.airline_999).toBeUndefined();
 
 	await tab.locator('[data-tab="query"]').click();
+	await expect(tab.locator(".ns-notice")).toHaveCount(0);
 	await expect(tab.getByLabel("Statement")).toHaveValue("SELECT META(d).id, d.*\nFROM `travel-sample`.`inventory`.`airline` AS d\nLIMIT 20;");
 	await tab.getByRole("button", { name: "Run" }).click();
 	await expect(tab.locator(".ns-table tbody tr")).toHaveCount(3);

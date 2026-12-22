@@ -90,7 +90,16 @@ test("the SonarQube extension finds the project in pom.xml, shows the gate in th
 	await pane.locator('.sq-chip[data-severity="BLOCKER"]').click();
 	await expect(pane.locator(".sq-issue")).toHaveCount(1);
 	expect(sonar.seen.at(-1)?.url).toContain("severities=BLOCKER");
+	// An answer for filters left since is not shown.
+	const release = sonar.hold("severities=BLOCKER%2CMAJOR");
+	await pane.locator('.sq-chip[data-severity="MAJOR"]').click();
+	await expect.poll(() => sonar.seen.some((each) => each.url.includes("severities=BLOCKER%2CMAJOR"))).toBe(true);
+	await pane.locator('.sq-chip[data-severity="MAJOR"]').click();
+	await expect.poll(() => sonar.seen.at(-1)?.url).toMatch(/severities=BLOCKER(&|$)/);
 	await pane.locator('.sq-chip[data-severity="BLOCKER"]').click();
+	await expect(pane.locator(".sq-issue")).toHaveCount(3);
+	release();
+	await page.waitForTimeout(500);
 	await expect(pane.locator(".sq-issue")).toHaveCount(3);
 	await pane.getByLabel("Filter the issues").fill("password");
 	await expect(pane.locator(".sq-issue")).toHaveCount(1);

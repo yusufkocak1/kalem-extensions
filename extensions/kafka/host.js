@@ -140,6 +140,9 @@ export async function activate(kalem) {
 
 	const snapshot = () => ({ type: "state", connections: store.view(), sessions: Object.fromEntries(sessions) });
 	const push = () => kalem.ui.post(snapshot());
+	/** Tells the pane what was just read or that something was changed, so that its tree does not stay old. */
+	const tell = (message) => void kalem.ui.post(message).catch(() => {});
+	const changed = (connection) => tell({ type: "changed", id: connection.id });
 
 	async function connect(id, given) {
 		const connection = store.get(id);
@@ -205,8 +208,16 @@ export async function activate(kalem) {
 	});
 	ui("topics", async ({ id, internal }) => kafka(store.get(id), "topics", { internal: internal === true }));
 	ui("groups", async ({ id }) => kafka(store.get(id), "groups"));
-	ui("topic", async ({ id, topic }) => kafka(store.get(id), "topic", { topic }));
-	ui("group", async ({ id, group }) => kafka(store.get(id), "group", { group }));
+	ui("topic", async ({ id, topic }) => {
+		const info = await kafka(store.get(id), "topic", { topic });
+		tell({ type: "topic", id, name: topic, partitions: info.partitions.length, messages: info.partitions.reduce((sum, row) => sum + row.latest - row.earliest, 0) });
+		return info;
+	});
+	ui("group", async ({ id, group }) => {
+		const info = await kafka(store.get(id), "group", { group });
+		tell({ type: "group", id, group, state: info.state, lag: info.offsets.reduce((sum, row) => sum + (row.lag ?? 0), 0) });
+		return info;
+	});
 	ui("consume", async ({ id, ...input }) => {
 		const connection = store.get(id);
 		const result = await kafka(connection, "consume", input);
@@ -218,7 +229,9 @@ export async function activate(kalem) {
 		writable(connection);
 		if (subject) input = { ...input, valueBase64: await serialized(connection, subject, input.value) };
 		if (keySubject && input.key !== null) input = { ...input, keyBase64: await serialized(connection, keySubject, input.key) };
-		return kafka(connection, "produce", input);
+		const sent = await kafka(connection, "produce", input);
+		changed(connection);
+		return sent;
 	});
 	ui("overview", async ({ id }) => kafka(store.get(id), "overview"));
 	ui("brokerConfigs", async ({ id, broker }) => kafka(store.get(id), "brokerConfigs", { broker: String(broker) }));
@@ -230,7 +243,9 @@ export async function activate(kalem) {
 	ui("addPartitions", async ({ id, ...input }) => {
 		const connection = store.get(id);
 		writable(connection);
-		return kafka(connection, "addPartitions", input);
+		const done = await kafka(connection, "addPartitions", input);
+		changed(connection);
+		return done;
 	});
 	ui("topicConsumers", async ({ id, topic }) => kafka(store.get(id), "topicConsumers", { topic }));
 	ui("acls", async ({ id }) => kafka(store.get(id), "acls"));
@@ -279,12 +294,15 @@ export async function activate(kalem) {
 		const connection = store.get(id);
 		writable(connection);
 		await kafka(connection, "deleteTopic", { topic });
+		changed(connection);
 		await kalem.ui.closeEditor(`topic:${id}:${topic}`);
 	});
 	ui("deleteRecords", async ({ id, topic }) => {
 		const connection = store.get(id);
 		writable(connection);
-		return kafka(connection, "deleteRecords", { topic });
+		const done = await kafka(connection, "deleteRecords", { topic });
+		changed(connection);
+		return done;
 	});
 	ui("alterConfig", async ({ id, ...input }) => {
 		const connection = store.get(id);
@@ -294,12 +312,15 @@ export async function activate(kalem) {
 	ui("resetOffsets", async ({ id, ...input }) => {
 		const connection = store.get(id);
 		writable(connection);
-		return kafka(connection, "resetOffsets", input);
+		const done = await kafka(connection, "resetOffsets", input);
+		changed(connection);
+		return done;
 	});
 	ui("deleteGroup", async ({ id, group }) => {
 		const connection = store.get(id);
 		writable(connection);
 		await kafka(connection, "deleteGroup", { group });
+		changed(connection);
 		await kalem.ui.closeEditor(`group:${id}:${group}`);
 	});
 	ui("readOnly", async ({ id }) => store.get(id).readOnly);
@@ -411,6 +432,7 @@ export async function activate(kalem) {
 			const connection = store.find(input?.connection);
 			writable(connection);
 			const sent = await kafka(connection, "produce", { topic: input.topic, key: input.key ?? null, value: input.value, headers: input.headers ?? {}, partition: input.partition ?? "" });
+			changed(connection);
 			return `Sent to ${input.topic} partition ${sent.partition} at offset ${sent.offset}.`;
 		},
 	);

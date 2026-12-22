@@ -24,19 +24,35 @@ export function startPane(kalem, t, app) {
 		} else if (message.type === "progress") {
 			progress = message.text;
 			render();
+		} else if (message.type === "changed") {
+			const v = views.get(message.id);
+			const connection = state.connections.find((each) => each.id === message.id);
+			if (v?.expanded && connection) void load(connection, { quiet: true });
+		} else if (message.type === "topic" || message.type === "group") {
+			const v = views.get(message.id);
+			const row = message.type === "topic" ? v?.topics?.find((each) => each.name === message.name) : v?.groups?.find((each) => each.id === message.group);
+			if (!row) return;
+			if (message.type === "topic") Object.assign(row, { partitions: message.partitions, messages: message.messages });
+			else Object.assign(row, { state: message.state, lag: message.lag });
+			render();
 		}
 	});
 
-	async function load(connection) {
+	async function load(connection, { quiet = false } = {}) {
 		const v = view(connection.id);
-		v.loading = true;
-		v.error = "";
-		render();
+		const mine = (v.latest = (v.latest ?? 0) + 1);
+		if (!quiet) {
+			v.loading = true;
+			v.error = "";
+			render();
+		}
 		try {
 			const [topics, groups] = await Promise.all([kalem.call("topics", { id: connection.id, internal: v.internal }), kalem.call("groups", { id: connection.id })]);
+			if (mine !== v.latest) return;
 			v.topics = topics;
 			v.groups = groups;
 		} catch (error) {
+			if (mine !== v.latest) return;
 			v.error = error.message;
 		}
 		v.loading = false;

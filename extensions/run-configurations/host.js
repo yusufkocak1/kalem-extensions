@@ -385,7 +385,7 @@ export async function activate(kalem) {
 		session.process = null;
 		for (const helper of session.helpers) void kalem.process.kill(helper).catch(() => {});
 		session.helpers.clear();
-		append(session, "system", `\n${t("Process finished with exit code {0}", code)}\n`);
+		append(session, "system", `\n${session.stopped ? t("Stopped") : t("Process finished with exit code {0}", code)}\n`);
 		publish(session);
 		void refreshStatus();
 	}

@@ -156,6 +156,12 @@ const TR = {
 	Clear: "Temizle",
 	"Clear Stashes": "Stash'leri Temizle",
 	"Drop all {0} stashes? They cannot be brought back.": "{0} stash'in hepsi silinsin mi? Geri getirilemez.",
+	"{0} stopped: {1} files conflict.": "{0} durdu: {1} dosyada çakışma var.",
+	"and {0} more": "ve {0} dosya daha",
+	"Fix each one under Merge Conflicts (or right-click to take yours or theirs), mark it as resolved, then press Continue. Abort takes everything back.":
+		"Her birini Birleştirme Çakışmaları altında düzeltin (ya da sağ tıklayıp sizinkini veya onlarınkini alın), çözüldü olarak işaretleyin, sonra Devam Et'e basın. İptal Et her şeyi geri alır.",
+	"Fix each one under Merge Conflicts (or right-click to take yours or theirs), then mark it as resolved.":
+		"Her birini Birleştirme Çakışmaları altında düzeltin (ya da sağ tıklayıp sizinkini veya onlarınkini alın), sonra çözüldü olarak işaretleyin.",
 	"No stashes.": "Stash yok.",
 	"Text or hash": "Metin ya da hash",
 	"Search the log": "Geçmişte ara",
