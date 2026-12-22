@@ -1,6 +1,7 @@
 /** Environments (Dev, Test, Prod…): a server address, `${properties}` and credentials of their own. */
 
-import { mapAuth, normalizeAuth } from "./auth.js";
+import { normalizeAuth } from "./auth.js";
+import { fillAuth } from "./inline.js";
 
 export const newEnvId = () => `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -53,20 +54,17 @@ export function rebase(endpoint, baseUrl) {
 	}
 }
 
-/** A request as it goes in the environment: properties filled, server and credentials its own. */
-export function inEnvironment(request, env) {
-	if (!env) return request;
-	const values = valuesOfEnvironment(env);
-	const fill = (text) => expandEnvironment(text, values);
-	const auth = env.auth.type !== "none" ? env.auth : normalizeAuth(request.auth, request);
+/** A request as it goes in the environment: its texts filled by `fill`, server and credentials its own. */
+export async function inEnvironment(request, env, fill) {
+	const auth = env && env.auth.type !== "none" ? env.auth : normalizeAuth(request.auth, request);
+	const headers = {};
+	for (const [key, value] of Object.entries(request.headers ?? {})) headers[await fill(key)] = await fill(value);
 	return {
 		...request,
-		endpoint: rebase(fill(request.endpoint), env.baseUrl),
-		action: fill(request.action),
-		envelope: fill(request.envelope),
-		headers: Object.fromEntries(
-			Object.entries(request.headers ?? {}).map(([key, value]) => [fill(key), fill(value)]),
-		),
-		auth: mapAuth(auth, fill),
+		endpoint: rebase(await fill(request.endpoint), env?.baseUrl),
+		action: await fill(request.action),
+		envelope: await fill(request.envelope),
+		headers,
+		auth: await fillAuth(auth, fill),
 	};
 }

@@ -4,21 +4,46 @@ import { inEnvironment, normalizeEnvironments, valuesOfEnvironment } from "./env
 import { translator } from "./i18n.js";
 import { normalizePlan, runLoad } from "./loadtest.js";
 import { mockRoute, upsertRoute } from "./mock.js";
-import { newId, report, runSuite } from "./testing.js";
+import { createStore } from "./store.js";
+import { fillIn } from "./inline.js";
+import { newId, report, requestScope, runSuite } from "./testing.js";
 import { faultOf, readWsdl } from "./wsdl.js";
 
-const MAX_RECENT = 12;
+const MAX_RECENT = 100;
 const IMPORTED = "kalem:imported";
+const PROJECT = `${IMPORTED}/`;
+const WSDL = "wsdl:";
+const SUITE = "suite:";
 const TEXT = "text:";
 const MAX_TOOL_BODY = 30_000;
 const HISTORY_ENTRIES = 200;
 const HISTORY_TEXT = 32_000;
-const HISTORY_BYTES = 1_500_000;
-const SNAPSHOTS_BYTES = 1_000_000;
+const HISTORY_BYTES = 3_000_000;
 
 export async function activate(kalem) {
-	const read = async (key, fallback) => (await kalem.storage.get(key)) ?? fallback;
+	const store = createStore(kalem.storage, makeRoom);
+	const { read, update } = store;
 	const loaded = new Map();
+
+	/** Drops what can be got again (WSDLs kept to open at once, what they were compared with), then old calls. */
+	async function makeRoom(wanted) {
+		const spare = (await store.keys()).find(
+			(key) => key !== wanted && (key.startsWith(WSDL) || key === "snapshots"),
+		);
+		if (spare !== undefined) {
+			await kalem.storage.set(spare, null);
+			store.drop(spare);
+			return true;
+		}
+		const history = await read("history", []);
+		if (wanted === "history" || history.length === 0) return false;
+		await store.set("history", history.slice(0, Math.floor(history.length / 2)));
+		return true;
+	}
+	const isImported = (url) => url === IMPORTED || String(url).startsWith(PROJECT);
+	const projectOf = (url) => (url === IMPORTED ? "" : url.slice(PROJECT.length));
+	const without = (map, drop) =>
+		Object.fromEntries(Object.entries(map).filter(([key]) => !drop(key)));
 
 	/** Auth and extra headers kept per WSDL (or per imported request), between sessions. */
 	const settingsOf = async (scope) => {
@@ -46,14 +71,16 @@ export async function activate(kalem) {
 	}
 
 	/** Calls imported from cURL and the like, as a WSDL-shaped list grouped by endpoint. */
-	async function importedWorkspace() {
+	async function importedWorkspace(url = IMPORTED) {
+		const project = projectOf(url);
 		const ports = new Map();
 		for (const item of await read("imported", [])) {
-			const group = `${item.version} ${item.endpoint}`;
+			if ((item.project ?? "") !== project) continue;
+			const group = `${item.group ?? ""} ${item.version} ${item.endpoint}`;
 			if (!ports.has(group)) {
-				let name = item.endpoint;
+				let name = item.group || item.endpoint;
 				try {
-					name = new URL(item.endpoint).host;
+					if (!item.group) name = new URL(item.endpoint).host;
 				} catch {
 					name = item.endpoint || "—";
 				}
@@ -75,11 +102,11 @@ export async function activate(kalem) {
 			});
 		}
 		return {
-			url: IMPORTED,
-			name: "Imported requests",
+			url,
+			name: project || "Imported requests",
 			imported: true,
 			targetNamespace: "",
-			services: ports.size === 0 ? [] : [{ name: "Imported", ports: [...ports.values()] }],
+			services: ports.size === 0 ? [] : [{ name: project || "Imported", ports: [...ports.values()] }],
 		};
 	}
 
@@ -87,48 +114,39 @@ export async function activate(kalem) {
 	async function withoutCredentials(address) {
 		const split = splitCredentials(address);
 		if (split === null) return address;
-		const settings = await read("settings", {});
-		const kept = settings[split.url] ?? {};
-		settings[split.url] = {
-			auth: normalizeAuth({ type: "basic", username: split.username, password: split.password }),
-			headers: Array.isArray(kept.headers) ? kept.headers : [],
-		};
-		await kalem.storage.set("settings", settings);
+		await update("settings", {}, (settings) => ({
+			...settings,
+			[split.url]: {
+				auth: normalizeAuth({ type: "basic", username: split.username, password: split.password }),
+				headers: Array.isArray(settings[split.url]?.headers) ? settings[split.url].headers : [],
+			},
+		}));
 		loaded.delete(split.url);
 		return split.url;
 	}
 
-	/** Keeps a WSDL's snapshot, dropping the oldest others past the budget; a WSDL loads even if it cannot be kept. */
-	async function keepSnapshot(snapshots, address, snapshot) {
-		snapshots[address] = snapshot;
-		const sizes = Object.fromEntries(
-			Object.entries(snapshots).map(([url, each]) => [url, JSON.stringify(each).length]),
-		);
-		let total = Object.values(sizes).reduce((sum, size) => sum + size, 0);
-		const oldestFirst = Object.keys(snapshots)
-			.filter((url) => url !== address)
-			.sort((a, b) => (snapshots[a].at ?? 0) - (snapshots[b].at ?? 0));
-		for (const url of oldestFirst) {
-			if (total <= SNAPSHOTS_BYTES) break;
-			total -= sizes[url];
-			delete snapshots[url];
-		}
-		try {
-			await kalem.storage.set("snapshots", snapshots);
-		} catch {
-			try {
-				await kalem.storage.set("snapshots", { [address]: snapshot });
-			} catch {}
-		}
+	/** A WSDL loads even when it cannot be kept: it is then read from its address the next time. */
+	async function keepLoaded(address, plain) {
+		loaded.set(address, plain);
+		await store.set(`${WSDL}${address}`, plain).catch(() => {});
 	}
+
+	const keepSnapshot = (address, snapshot) =>
+		update("snapshots", {}, (snapshots) => ({ ...snapshots, [address]: snapshot })).catch(() => {});
 
 	/** A WSDL's services and operations, each with its sample request (as plain data). */
 	async function load(url, force = false) {
 		let address = String(url ?? "").trim();
 		if (address === "") throw new Error("Give the WSDL's address (…?wsdl).");
 		address = await withoutCredentials(address);
-		if (address === IMPORTED) return importedWorkspace();
-		if (!force && loaded.has(address)) return loaded.get(address);
+		if (isImported(address)) return importedWorkspace(address);
+		if (!force) {
+			const known = loaded.get(address) ?? (await read(`${WSDL}${address}`, null));
+			if (known !== null) {
+				loaded.set(address, known);
+				return known;
+			}
+		}
 		const isText = address.startsWith(TEXT);
 		const kept = await settingsOf(address);
 		const access = { ...enabledHeaders(kept.headers), ...authHeaders(kept.auth) };
@@ -149,6 +167,7 @@ export async function activate(kalem) {
 		);
 		const plain = {
 			url: address,
+			loadedAt: Date.now(),
 			name: wsdl.name,
 			targetNamespace: wsdl.targetNamespace,
 			services: wsdl.services.map((service) => ({
@@ -168,20 +187,19 @@ export async function activate(kalem) {
 				})),
 			})),
 		};
-		const recent = (await read("recent", [])).filter((each) => each.url !== address);
-		recent.unshift({ url: address, name: plain.name });
-		try {
-			await kalem.storage.set("recent", recent.slice(0, MAX_RECENT));
-		} catch {}
-		const snapshots = await read("snapshots", {});
+		const known = await read("recent", []);
+		await update("recent", [], (recent) =>
+			recent.some((each) => each.url === address)
+				? recent.map((each) => (each.url === address ? { url: address, name: plain.name } : each))
+				: [{ url: address, name: plain.name }, ...recent].slice(0, MAX_RECENT),
+		).catch(() => {});
+		const stillListed = new Set((await read("recent", [])).map((each) => each.url));
+		for (const each of known) if (!stillListed.has(each.url)) await store.remove(`${WSDL}${each.url}`);
+		const before = (await read("snapshots", {}))[address];
 		const snapshot = snapshotOf(plain);
-		plain.changes = snapshots[address] ? diffSnapshots(snapshots[address], snapshot) : null;
-		if (plain.changes === null) {
-			const kept = new Set(recent.slice(0, MAX_RECENT).map((each) => each.url));
-			for (const url of Object.keys(snapshots)) if (!kept.has(url)) delete snapshots[url];
-			await keepSnapshot(snapshots, address, snapshot);
-		}
-		loaded.set(address, plain);
+		plain.changes = before ? diffSnapshots(before, snapshot) : null;
+		if (plain.changes === null) await keepSnapshot(address, snapshot);
+		await keepLoaded(address, plain);
 		return plain;
 	}
 
@@ -196,7 +214,10 @@ export async function activate(kalem) {
 	/** The request as it would go: environment, SOAP headers and auth applied. */
 	async function prepare(input) {
 		const env = await environmentOf(input?.environment);
-		const request = inEnvironment(
+		const values = valuesOfEnvironment(env);
+		// A test step's request comes filled in; a `${=…}` left there is a text of its own.
+		const scope = input?.filled ? { env: values } : requestScope(values, { t });
+		const request = await inEnvironment(
 			{
 				endpoint: String(input?.endpoint ?? "").trim(),
 				action: String(input?.action ?? ""),
@@ -205,6 +226,7 @@ export async function activate(kalem) {
 				auth: normalizeAuth(input?.auth, input ?? {}),
 			},
 			env,
+			(text) => fillIn(text, scope),
 		);
 		const split = splitCredentials(request.endpoint);
 		if (split !== null) {
@@ -257,10 +279,13 @@ export async function activate(kalem) {
 			body: body.text,
 			cut: envelope.cut || body.cut,
 		};
-		const history = [entry, ...(await read("history", []))].slice(0, HISTORY_ENTRIES);
-		let bytes = JSON.stringify(history).length;
-		while (bytes > HISTORY_BYTES && history.length > 1) bytes -= JSON.stringify(history.pop()).length;
-		await kalem.storage.set("history", history);
+		await update("history", [], (kept) => {
+			const history = [entry, ...kept].slice(0, HISTORY_ENTRIES);
+			let bytes = JSON.stringify(history).length;
+			while (bytes > HISTORY_BYTES && history.length > 1)
+				bytes -= JSON.stringify(history.pop()).length;
+			return history;
+		}).catch(() => {});
 		return entry.id;
 	}
 
@@ -298,74 +323,149 @@ export async function activate(kalem) {
 		return result;
 	}
 
-	const recentList = async () => [
-		...((await read("imported", [])).length > 0
-			? [{ url: IMPORTED, name: "Imported requests" }]
-			: []),
-		...(await read("recent", [])),
-	];
+	const recentList = async () => {
+		const projects = [...new Set((await read("imported", [])).map((each) => each.project ?? ""))];
+		return [
+			...projects.map((name) => ({
+				url: name === "" ? IMPORTED : `${PROJECT}${name}`,
+				name: name || "Imported requests",
+			})),
+			...(await read("recent", [])),
+		];
+	};
 	await kalem.ui.handle("recent", recentList);
 	await kalem.ui.handle("loadText", async (input) => {
 		const text = String(input?.text ?? "");
 		const name = String(input?.name ?? "").trim() || /name="([^"]+)"/.exec(text)?.[1] || "WSDL";
 		const url = `${TEXT}${name}`;
-		const texts = await read("wsdlTexts", {});
-		texts[url] = text;
-		await kalem.storage.set("wsdlTexts", texts);
+		await update("wsdlTexts", {}, (texts) => ({ ...texts, [url]: text }));
 		return load(url, true);
 	});
+	const importedCall = (call, project = "") => ({
+		id: newId(),
+		...(project === "" ? {} : { project, group: String(call.group ?? "") }),
+		name: String(call.name || "Request"),
+		version: call.version === "1.2" ? "1.2" : "1.1",
+		endpoint: String(call.endpoint ?? ""),
+		action: String(call.action ?? ""),
+		envelope: String(call.envelope ?? ""),
+		headers: call.headers && typeof call.headers === "object" ? call.headers : {},
+		auth: normalizeAuth(call.auth, {
+			username: String(call.username ?? ""),
+			password: String(call.password ?? ""),
+		}),
+	});
 	await kalem.ui.handle("importCalls", async (input) => {
-		const imported = await read("imported", []);
-		const ids = [];
-		for (const call of Array.isArray(input?.calls) ? input.calls : []) {
-			const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-			ids.push(id);
-			imported.push({
-				id,
-				name: String(call.name || "Request"),
-				version: call.version === "1.2" ? "1.2" : "1.1",
-				endpoint: String(call.endpoint ?? ""),
-				action: String(call.action ?? ""),
-				envelope: String(call.envelope ?? ""),
-				headers: call.headers && typeof call.headers === "object" ? call.headers : {},
-				auth: normalizeAuth(call.auth, {
-					username: String(call.username ?? ""),
-					password: String(call.password ?? ""),
-				}),
-			});
+		const added = (Array.isArray(input?.calls) ? input.calls : []).map((call) => importedCall(call));
+		await update("imported", [], (imported) => [...imported, ...added]);
+		return { workspace: await importedWorkspace(), ids: added.map((each) => each.id) };
+	});
+
+	/** What was typed into requests, and their auth and headers, for requests that are gone. */
+	async function forgetRequests(url, scopes) {
+		const ids = new Set(scopes);
+		await update("settings", {}, (settings) => without(settings, (scope) => ids.has(scope)));
+		const ofThem = (key) =>
+			key.startsWith(`${url}#`) &&
+			(ids.has(url) || ids.has(`${IMPORTED}#${key.slice(key.lastIndexOf("#") + 1)}`));
+		await update("envelopes", {}, (envelopes) => without(envelopes, ofThem));
+		await update("targets", {}, (targets) => without(targets, ofThem));
+	}
+
+	/** Suites are kept one by one, so a change writes only its own. */
+	async function readSuites() {
+		const index = await read("suites", []);
+		if (index.some((each) => typeof each !== "string")) {
+			// Packed in place first, so that a storage nearly full has room for the split.
+			await store.set("suites", index);
+			for (const suite of index) await store.set(`${SUITE}${suite.id}`, suite);
+			await store.set(
+				"suites",
+				index.map((each) => each.id),
+			);
+			return index;
 		}
-		await kalem.storage.set("imported", imported);
-		return { workspace: await importedWorkspace(), ids };
+		const suites = await Promise.all(index.map((id) => read(`${SUITE}${id}`, null)));
+		return suites.filter((each) => each !== null);
+	}
+	/** `order`: every suite's id; `changed`: those to write. */
+	async function saveSuites({ order, changed }) {
+		const before = await readSuites();
+		const added = [];
+		try {
+			for (const suite of changed) {
+				if (!before.some((each) => each.id === suite.id)) added.push(suite.id);
+				await store.set(`${SUITE}${suite.id}`, suite);
+			}
+			await store.set("suites", order);
+		} catch (error) {
+			for (const id of added) await store.remove(`${SUITE}${id}`);
+			throw error;
+		}
+		for (const suite of before)
+			if (!order.includes(suite.id)) await store.remove(`${SUITE}${suite.id}`);
+	}
+
+	/** A SoapUI project's suites and requests; one imported before under the same name is replaced. */
+	await kalem.ui.handle("importProject", async (input) => {
+		const name = String(input?.name || "SoapUI");
+		const url = `${PROJECT}${name}`;
+		const suites = await readSuites();
+		const others = suites.filter((each) => each.project !== name);
+		const taken = new Set(others.map((each) => each.name));
+		const changed = input.suites.map((suite) => {
+			let unique = suite.name;
+			for (let n = 2; taken.has(unique); n++) unique = `${suite.name} ${n}`;
+			taken.add(unique);
+			return { ...suite, name: unique, project: name };
+		});
+		const before = await read("imported", []);
+		const old = before.filter((each) => each.project === name);
+		await store.set("imported", [
+			...before.filter((each) => each.project !== name),
+			...input.calls.map((call) => importedCall(call, name)),
+		]);
+		try {
+			await saveSuites({ order: [...others, ...changed].map((each) => each.id), changed });
+		} catch (error) {
+			await store.set("imported", before);
+			throw error;
+		}
+		await forgetRequests(
+			url,
+			old.map((each) => `${IMPORTED}#${each.id}`),
+		);
+		return {
+			workspace: input.calls.length > 0 ? await importedWorkspace(url) : null,
+			suites: await readSuites(),
+			first: changed[0]?.id ?? null,
+		};
 	});
 	await kalem.ui.handle("forgetImported", async (id) => {
-		const settings = await read("settings", {});
-		delete settings[`${IMPORTED}#${id}`];
-		await kalem.storage.set("settings", settings);
-		await kalem.storage.set(
-			"imported",
-			(await read("imported", [])).filter((each) => each.id !== id),
-		);
-		return importedWorkspace();
+		const gone = (await read("imported", [])).find((each) => each.id === id);
+		const url = gone?.project ? `${PROJECT}${gone.project}` : IMPORTED;
+		await update("imported", [], (imported) => imported.filter((each) => each.id !== id));
+		await forgetRequests(url, [`${IMPORTED}#${id}`]);
+		return importedWorkspace(url);
 	});
 	await kalem.ui.handle("forget", async (url) => {
-		const settings = await read("settings", {});
-		for (const scope of Object.keys(settings))
-			if (scope === url || (url === IMPORTED && scope.startsWith(`${IMPORTED}#`)))
-				delete settings[scope];
-		await kalem.storage.set("settings", settings);
-		if (url === IMPORTED) {
-			await kalem.storage.set("imported", []);
+		if (isImported(url)) {
+			const project = projectOf(url);
+			const ofIt = (each) => (each.project ?? "") === project;
+			const gone = (await read("imported", [])).filter(ofIt);
+			await update("imported", [], (imported) => imported.filter((each) => !ofIt(each)));
+			await forgetRequests(
+				url,
+				gone.map((each) => `${IMPORTED}#${each.id}`),
+			);
 			return recentList();
 		}
-		if (String(url).startsWith(TEXT)) {
-			const texts = await read("wsdlTexts", {});
-			delete texts[url];
-			await kalem.storage.set("wsdlTexts", texts);
-		}
-		await kalem.storage.set(
-			"recent",
-			(await read("recent", [])).filter((each) => each.url !== url),
-		);
+		await update("recent", [], (recent) => recent.filter((each) => each.url !== url));
+		await forgetRequests(url, [url]);
+		await update("snapshots", {}, (snapshots) => without(snapshots, (key) => key === url));
+		if (String(url).startsWith(TEXT))
+			await update("wsdlTexts", {}, (texts) => without(texts, (key) => key === url));
+		await store.remove(`${WSDL}${url}`);
 		loaded.delete(url);
 		return recentList();
 	});
@@ -430,20 +530,22 @@ export async function activate(kalem) {
 	await kalem.ui.handle("acceptChanges", async (url) => {
 		const plain = loaded.get(url);
 		if (!plain) return null;
-		await keepSnapshot(await read("snapshots", {}), url, snapshotOf(plain));
-		plain.changes = null;
-		return plain;
+		await keepSnapshot(url, snapshotOf(plain));
+		const accepted = { ...plain, changes: null };
+		await keepLoaded(url, accepted);
+		return accepted;
 	});
 	await kalem.ui.handle("settings", () => read("settings", {}));
 	await kalem.ui.handle("keepSettings", async (input) => {
 		const scope = String(input?.scope ?? "");
 		if (scope === "") return null;
-		const settings = await read("settings", {});
 		const headers = Array.isArray(input?.headers) ? input.headers : [];
 		const auth = normalizeAuth(input?.auth);
-		if (auth.type === "none" && headers.length === 0) delete settings[scope];
-		else settings[scope] = { auth, headers };
-		await kalem.storage.set("settings", settings);
+		await update("settings", {}, (settings) =>
+			auth.type === "none" && headers.length === 0
+				? without(settings, (key) => key === scope)
+				: { ...settings, [scope]: { auth, headers } },
+		);
 		return null;
 	});
 	await kalem.ui.handle("call", call);
@@ -453,9 +555,9 @@ export async function activate(kalem) {
 	});
 	await kalem.ui.handle("environments", environments);
 	await kalem.ui.handle("saveEnvironments", async (input) => {
-		const store = normalizeEnvironments(input);
-		await kalem.storage.set("environments", store);
-		return store;
+		const next = normalizeEnvironments(input);
+		await store.set("environments", next);
+		return next;
 	});
 	await kalem.ui.handle("history", async () =>
 		(await read("history", [])).map(({ body, envelope, responseHeaders, headers, ...rest }) => rest),
@@ -464,30 +566,42 @@ export async function activate(kalem) {
 		(await read("history", [])).find((each) => each.id === id) ?? null,
 	);
 	await kalem.ui.handle("forgetHistory", async (id) => {
-		await kalem.storage.set("history", id ? (await read("history", [])).filter((each) => each.id !== id) : []);
+		await update("history", [], (history) => (id ? history.filter((each) => each.id !== id) : []));
 		return null;
 	});
 	await kalem.ui.handle("envelopes", () => read("envelopes", {}));
-	await kalem.ui.handle("keepEnvelope", async (input) => {
-		const envelopes = await read("envelopes", {});
-		if (input?.text) envelopes[input.key] = input.text;
-		else delete envelopes[input?.key];
-		await kalem.storage.set("envelopes", envelopes);
+	const keepIn = (name) => async (input) => {
+		const key = String(input?.key ?? "");
+		await update(name, {}, (kept) =>
+			input?.value ? { ...kept, [key]: input.value } : without(kept, (each) => each === key),
+		);
+		return null;
+	};
+	await kalem.ui.handle("keepEnvelope", keepIn("envelopes"));
+	/** The endpoint and SOAP version set for a request in place of the WSDL's. */
+	await kalem.ui.handle("targets", () => read("targets", {}));
+	await kalem.ui.handle("keepTarget", keepIn("targets"));
+	/** Where the pane was left, to open there again. */
+	await kalem.ui.handle("session", () => read("session", {}));
+	await kalem.ui.handle("keepSession", async (session) => {
+		await store.set("session", session ?? {});
 		return null;
 	});
 
 	const t = translator(kalem.language);
 	const runs = new Map();
+	const memory = new Map();
 	async function runTests(suite, only = {}, runId = newId()) {
 		const state = { stopped: false };
 		runs.set(runId, state);
 		try {
 			const env = await environmentOf(undefined);
 			return await runSuite(suite, {
-				call,
+				call: (request) => call({ ...request, filled: true }),
 				envValues: valuesOfEnvironment(env),
 				only,
 				t,
+				memory,
 				stopped: () => state.stopped,
 				onProgress: (event) => void kalem.ui.post({ type: "test-progress", runId, ...event }),
 			});
@@ -495,9 +609,9 @@ export async function activate(kalem) {
 			runs.delete(runId);
 		}
 	}
-	await kalem.ui.handle("suites", () => read("suites", []));
-	await kalem.ui.handle("saveSuites", async (suites) => {
-		await kalem.storage.set("suites", Array.isArray(suites) ? suites : []);
+	await kalem.ui.handle("suites", readSuites);
+	await kalem.ui.handle("saveSuites", async (input) => {
+		await saveSuites({ order: input?.order ?? [], changed: input?.changed ?? [] });
 		return null;
 	});
 	await kalem.ui.handle("runTests", (input) =>
@@ -513,9 +627,15 @@ export async function activate(kalem) {
 		const state = { stopped: false };
 		loads.set(runId, state);
 		const plan = normalizePlan(input?.plan);
+		const changes = JSON.stringify([input?.request, prepared.env]).includes("${=");
 		const send = async () => {
-			const sent = await applyAuth(request.auth, { headers, envelope: request.envelope });
-			const response = await kalem.http.fetch(request.endpoint, {
+			const { endpoint, sent } = changes
+				? await prepare(input?.request).then((each) => ({ endpoint: each.request.endpoint, sent: each.sent }))
+				: {
+						endpoint: request.endpoint,
+						sent: await applyAuth(request.auth, { headers, envelope: request.envelope }),
+					};
+			const response = await kalem.http.fetch(endpoint, {
 				method: "POST",
 				headers: sent.headers,
 				body: sent.envelope,
@@ -656,11 +776,11 @@ export async function activate(kalem) {
 		{
 			name: "soap_test_suites",
 			description:
-				"Lists the SOAP client's test suites, as in SoapUI: each suite's test cases and their steps (SOAP requests with their assertions, property transfers, delays).",
+				"Lists the SOAP client's test suites, as in SoapUI: each suite's test cases and their steps (SOAP requests with their assertions, property transfers, Groovy scripts, delays).",
 			parameters: { type: "object", properties: {} },
 		},
 		async () => {
-			const suites = await read("suites", []);
+			const suites = await readSuites();
 			if (suites.length === 0) return "There are no test suites yet.";
 			return suites
 				.map(
@@ -698,7 +818,7 @@ export async function activate(kalem) {
 			writes: true,
 		},
 		async (input) => {
-			const suite = (await read("suites", [])).find((each) => each.name === input?.suite);
+			const suite = (await readSuites()).find((each) => each.name === input?.suite);
 			if (!suite) return `There is no test suite named ${input?.suite}.`;
 			const only = {};
 			if (input?.testCase) {

@@ -125,6 +125,8 @@ export function createCompare(t) {
 		box.style.top = `${rect.bottom + 4}px`;
 		box.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
 		document.body.append(box);
+		const over = rect.bottom + 4 + box.offsetHeight + 8 - window.innerHeight;
+		if (over > 0) box.style.top = `${Math.max(8, rect.bottom + 4 - over)}px`;
 		const close = (event) => {
 			if (!box.contains(event.target) && event.target !== anchor) {
 				box.remove();

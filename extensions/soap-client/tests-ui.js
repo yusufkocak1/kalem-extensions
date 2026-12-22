@@ -1,14 +1,18 @@
 import { normalizeAuth } from "./auth.js";
-import { authForm } from "./auth-form.js";
-import { el, formatSize, highlightXml, icon, renderBody } from "./highlight.js";
+import { el, formatSize, highlightGroovy, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
 import { xmlTree } from "./xml-tree.js";
-import { ASSERTION_TYPES, declarations, defaultAssertion, newId } from "./testing.js";
+import { scriptProblems } from "./script-step.js";
+import { ASSERTION_TYPES, defaultAssertion, newId } from "./testing.js";
+import { declarations } from "./xpath.js";
 
 const STEP_LABELS = {
 	request: "SOAP request",
 	transfer: "Property transfer",
+	groovy: "Groovy script",
 	delay: "Delay",
 };
+
+const FOLD_FROM = 40;
 
 const ASSERTION_LABELS = {
 	notFault: "Not SOAP fault",
@@ -18,6 +22,7 @@ const ASSERTION_LABELS = {
 	xpath: "XPath match",
 	status: "HTTP status",
 	sla: "Response SLA",
+	script: "Script assertion",
 };
 
 const dotKind = (status) =>
@@ -27,7 +32,18 @@ const dotKind = (status) =>
  * The Tests side of the SOAP client: test suites of test cases, each a list of steps,
  * edited, kept and run as SoapUI does.
  */
-export function createTests({ kalem, t, operations, reveal, openImport, confirmRun = async () => true }) {
+export function createTests({
+	kalem,
+	t,
+	operations,
+	reveal,
+	openImport,
+	credentials,
+	envs,
+	onSelect = () => {},
+	onError = () => {},
+	confirmRun = async () => true,
+}) {
 	let suites = [];
 	let selected = null;
 	const results = new Map();
@@ -51,19 +67,57 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 	};
 
 	let saveTimer = 0;
-	const flush = async () => {
+	let saving = Promise.resolve();
+	const unsaved = new Set();
+	let orderChanged = false;
+	/** Writes the suites changed since the last time; those that could not be kept are tried again with the next change. */
+	const flush = () => {
 		clearTimeout(saveTimer);
 		saveTimer = 0;
-		await kalem.call("saveSuites", suites);
+		saving = saving.then(async () => {
+			if (unsaved.size === 0 && !orderChanged) return;
+			const changed = suites.filter((each) => unsaved.has(each));
+			unsaved.clear();
+			orderChanged = false;
+			try {
+				await kalem.call("saveSuites", { order: suites.map((each) => each.id), changed });
+			} catch (error) {
+				for (const suite of changed) unsaved.add(suite);
+				orderChanged = true;
+				onError(error);
+			}
+		});
+		return saving;
 	};
-	const save = () => {
+	const save = (suite = find().suite) => {
+		if (suite) unsaved.add(suite);
+		else orderChanged = true;
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(() => void flush(), 400);
 	};
+	const saveOrder = () => save(null);
 
 	const select = (next) => {
 		selected = next;
+		if (next?.caseId) collapsed.delete(next.suiteId);
+		if (next?.stepId) collapsed.delete(next.caseId);
+		onSelect(selected);
 		draw();
+	};
+
+	/** A long list starts folded; what is selected stays in sight. */
+	const fold = () => {
+		collapsed.clear();
+		const rows = suites.reduce(
+			(n, suite) => n + 1 + suite.cases.reduce((m, each) => m + 1 + each.steps.length, 0),
+			0,
+		);
+		if (rows <= FOLD_FROM) return;
+		for (const suite of suites) {
+			if (suite.id !== selected?.suiteId) collapsed.add(suite.id);
+			for (const testCase of suite.cases)
+				if (testCase.id !== selected?.caseId) collapsed.add(testCase.id);
+		}
 	};
 
 	const uniqueName = (base, taken) => {
@@ -90,6 +144,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 	const blankStep = (type, testCase) => {
 		const name = uniqueName(t(STEP_LABELS[type]), testCase.steps);
 		if (type === "delay") return { id: newId(), type, name, ms: 1000 };
+		if (type === "groovy") return { id: newId(), type, name, script: "return UUID.randomUUID().toString()\n" };
 		if (type === "transfer")
 			return {
 				id: newId(),
@@ -132,7 +187,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 	const stepGlyph = (type) =>
 		el("span", {
 			class: `soap-op-icon soap-step-${type}`,
-			text: type === "transfer" ? "⇄" : type === "delay" ? "⏱" : "ƒ",
+			text: { transfer: "⇄", delay: "⏱", groovy: "{}" }[type] ?? "ƒ",
 		});
 
 	const button = (label, onclick, { kind = "ghost small", iconName, title } = {}) =>
@@ -233,8 +288,8 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 		return box;
 	}
 
-	/** An XML text area over its own colours. */
-	function xmlEditor(value, onInput, label) {
+	/** A text area over its own colours. */
+	function codeEditor(value, onInput, label, highlight = highlightXml) {
 		const input = el("textarea", {
 			class: "soap-editor-input",
 			spellcheck: "false",
@@ -243,7 +298,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 		const shade = el("pre", { class: "k-code soap-editor-shade", "aria-hidden": "true" });
 		input.value = value ?? "";
 		const paint = () => {
-			shade.replaceChildren(highlightXml(`${input.value}\n`));
+			shade.replaceChildren(highlight(`${input.value}\n`));
 			shade.scrollTop = input.scrollTop;
 			shade.scrollLeft = input.scrollLeft;
 		};
@@ -314,7 +369,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 					onclick: () => {
 						const suite = newSuite();
 						suites.push(suite);
-						save();
+						save(suite);
 						select({ suiteId: suite.id });
 					},
 				},
@@ -394,7 +449,14 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 					);
 			}
 		}
-		side.replaceChildren(head, el("ul", { class: "k-list soap-test-tree" }, items));
+		keepScroll(side, ".soap-tests-list", () =>
+			side.replaceChildren(
+				head,
+				el("div", { class: "k-scroll k-grow soap-tests-list" }, [
+					el("ul", { class: "k-list soap-test-tree" }, items),
+				]),
+			),
+		);
 	}
 
 	// --- Running ---------------------------------------------------------------------------
@@ -498,7 +560,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 	function drawSuite(suite) {
 		const remove = iconButton("trash", t("Delete"), () => {
 			suites = suites.filter((each) => each !== suite);
-			save();
+			saveOrder();
 			select(null);
 		});
 		const cases = el(
@@ -659,6 +721,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 			el("optgroup", { label: t("Steps") }, [
 				el("option", { value: "request", text: t("Empty SOAP request") }),
 				el("option", { value: "transfer", text: t("Property transfer") }),
+				el("option", { value: "groovy", text: t("Groovy script") }),
 				el("option", { value: "delay", text: t("Delay") }),
 			]),
 		]);
@@ -715,7 +778,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 					el("p", {
 						class: "k-muted k-small",
 						text: t(
-							"Used in its steps as ${#TestCase#name}, or ${name}; property transfers set them.",
+							"Used in its steps as ${#TestCase#name}, or ${name}; property transfers and Groovy scripts set them.",
 						),
 					}),
 					kvEditor(testCase.properties, "name"),
@@ -741,6 +804,30 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 				select({ suiteId: suite.id, caseId: testCase.id });
 			}),
 		]);
+	}
+
+	/** A script's editor, and a notice of what in it Kalem cannot run. */
+	function scriptEditor(holder, label) {
+		const problems = el("div", { class: "k-notice warn soap-script-problems" });
+		const check = () => {
+			const found = scriptProblems(holder.script ?? "", t);
+			problems.hidden = found.length === 0;
+			problems.replaceChildren(icon("alert"), el("span", { text: found.join(" · ") }));
+		};
+		let timer;
+		const editor = codeEditor(
+			holder.script,
+			(value) => {
+				holder.script = value;
+				save();
+				clearTimeout(timer);
+				timer = setTimeout(check, 400);
+			},
+			label,
+			highlightGroovy,
+		);
+		check();
+		return { editor, problems };
 	}
 
 	function assertionCard(step, assertion, render) {
@@ -821,6 +908,16 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 					textInput(String(assertion.ms ?? ""), set("ms"), { "aria-label": t("At most (ms)") }),
 				),
 			);
+		} else if (assertion.type === "script") {
+			const { editor, problems } = scriptEditor(assertion, t("Script assertion"));
+			fields.push(
+				el("p", {
+					class: "k-muted k-small",
+					text: t("It fails when an assert fails. log, context and messageExchange are here as in SoapUI."),
+				}),
+				el("div", { class: "soap-assert-script" }, [editor]),
+				problems,
+			);
 		}
 		const result = results.get(step.id)?.assertions?.find((each) => each.id === assertion.id);
 		return el("div", { class: "soap-assert-card", "data-assertion": assertion.type }, [
@@ -883,6 +980,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 	}
 
 	let drawStepTabs = () => {};
+	let redrawKey = () => {};
 
 	/** A response node's actions in a step's result: assert its value, or pass it on as a property. */
 	function treeActions(step, node) {
@@ -930,8 +1028,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 							testCase.steps.splice(at + 1, 0, added);
 						}
 						save();
-						selected = { suiteId: selected.suiteId, caseId: testCase.id, stepId: testCase.steps[at + 1].id };
-						draw();
+						select({ suiteId: selected.suiteId, caseId: testCase.id, stepId: testCase.steps[at + 1].id });
 					},
 				},
 			);
@@ -1001,11 +1098,11 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 					text: `${response.status} ${response.statusText}`.trim(),
 				}),
 				el("span", { class: "soap-metric" }, [
-					el("span", { class: "k-muted", text: "Time " }),
+					el("span", { class: "k-muted", text: `${t("Time")} ` }),
 					el("strong", { text: `${response.time} ms` }),
 				]),
 				el("span", { class: "soap-metric" }, [
-					el("span", { class: "k-muted", text: "Size " }),
+					el("span", { class: "k-muted", text: `${t("Size")} ` }),
 					el("strong", { text: formatSize(response.size) }),
 				]),
 			);
@@ -1047,6 +1144,9 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 										el("span", { class: `k-dot ${dotKind(each.status)}` }),
 										el("strong", { text: t(ASSERTION_LABELS[each.type] ?? each.type) }),
 										el("span", { class: "k-name k-muted", text: each.message }),
+										each.log?.length > 0
+											? el("pre", { class: "k-code wrap soap-assert-log", text: each.log.map((one) => one.text).join("\n") })
+											: null,
 									]),
 								),
 					),
@@ -1133,7 +1233,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 		const body = el("div", { class: "soap-pane-body" });
 		const drawBody = () => {
 			if (stepTab === "envelope")
-				body.replaceChildren(xmlEditor(step.envelope, set("envelope"), t("Envelope")));
+				body.replaceChildren(codeEditor(step.envelope, set("envelope"), t("Envelope")));
 			else if (stepTab === "headers")
 				body.replaceChildren(
 					el("div", { class: "soap-pad k-scroll" }, [
@@ -1141,24 +1241,6 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 						kvEditor(step.headers, "X-Correlation-Id"),
 					]),
 				);
-			else if (stepTab === "auth") {
-				step.auth = normalizeAuth(step.auth, step);
-				delete step.username;
-				delete step.password;
-				body.replaceChildren(
-					el("div", { class: "k-scroll soap-fill" }, [
-						authForm(
-							step.auth,
-							() => {
-								save();
-								drawStepTabs();
-							},
-							t,
-							{ hint: t("${properties} work here too, e.g. ${#TestSuite#token}.") },
-						),
-					]),
-				);
-			}
 			else
 				body.replaceChildren(el("div", { class: "k-scroll soap-fill" }, [assertionsEditor(step)]));
 		};
@@ -1167,7 +1249,6 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 				...[
 					["envelope", t("Envelope")],
 					["headers", t("Headers")],
-					["auth", t("Auth")],
 					["assertions", t("Assertions")],
 				].map(([id, label]) =>
 					el(
@@ -1195,18 +1276,50 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 		};
 		drawStepTabs();
 		drawBody();
+		step.auth = normalizeAuth(step.auth, step);
+		delete step.username;
+		delete step.password;
+		const key = credentials.button(() =>
+			credentials.open({
+				detail: step.name,
+				targets: [
+					{
+						id: "own",
+						label: t("This step"),
+						auth: step.auth,
+						hint: t("${properties} work here too, e.g. ${#TestSuite#token}."),
+						save: (next) => {
+							step.auth = next;
+							save(suite);
+							showKey();
+						},
+					},
+					...envs.credentialTargets(),
+				],
+				selected: envs.credentialTarget() ?? "own",
+			}),
+		);
+		const showKey = () => {
+			const target = envs.credentialTargets().find((each) => each.id === envs.credentialTarget());
+			key.show(target?.auth ?? step.auth, target?.label ?? "");
+		};
+		showKey();
+		redrawKey = showKey;
 		return [
 			stepToolbar(suite, testCase, step, [
 				runButton(t("Run step"), () => void start(suite, { caseId: testCase.id, stepId: step.id })),
 			]),
 			el("div", { class: "soap-line" }, [
-				el("div", { class: "k-group" }, [
-					version,
-					textInput(step.endpoint, set("endpoint"), {
-						class: "k-input k-mono",
-						placeholder: "https://…/Service",
-						"aria-label": t("Endpoint"),
-					}),
+				el("div", { class: "soap-request-line" }, [
+					el("div", { class: "k-group" }, [
+						version,
+						textInput(step.endpoint, set("endpoint"), {
+							class: "k-input k-mono",
+							placeholder: "https://…/Service",
+							"aria-label": t("Endpoint"),
+						}),
+					]),
+					key.box,
 				]),
 				el("label", { class: "soap-action-field k-mono" }, [
 					el("span", { class: "k-muted", text: "SOAPAction" }),
@@ -1239,7 +1352,7 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 	function drawTransferStep(suite, testCase, step) {
 		const sources = testCase.steps
 			.slice(0, testCase.steps.indexOf(step))
-			.filter((each) => each.type === "request");
+			.filter((each) => each.type === "request" || each.type === "groovy");
 		const list = el("div", { class: "soap-transfers" });
 		const render = () => {
 			list.replaceChildren(
@@ -1256,10 +1369,34 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 					const target = el("select", { class: "k-select", "aria-label": t("Target") }, [
 						el("option", { value: "TestCase", text: t("Test case property") }),
 						el("option", { value: "TestSuite", text: t("Test suite property") }),
+						el("option", { value: "Request", text: t("SOAP request (XPath)") }),
 					]);
 					target.value = transfer.target ?? "TestCase";
 					target.addEventListener("change", () => {
 						transfer.target = target.value;
+						save();
+						render();
+					});
+					const toStep = el("select", { class: "k-select", "aria-label": t("Target step") }, [
+						el("option", { value: "", text: "—" }),
+						...testCase.steps
+							.filter((each) => each.type === "request")
+							.map((each) => el("option", { value: each.id, text: each.name })),
+					]);
+					toStep.value = transfer.targetStep ?? "";
+					toStep.addEventListener("change", () => {
+						transfer.targetStep = toStep.value;
+						save();
+					});
+					const toPath = el("textarea", {
+						class: "k-textarea k-mono soap-xpath",
+						spellcheck: "false",
+						placeholder: "//ns1:orderId",
+						"aria-label": t("Target XPath"),
+					});
+					toPath.value = transfer.targetPath ?? "";
+					toPath.addEventListener("input", () => {
+						transfer.targetPath = toPath.value;
 						save();
 					});
 					const expression = el("textarea", {
@@ -1289,17 +1426,21 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 							field(t("Source step"), source),
 							field(t("XPath"), expression),
 							field(t("Target"), target),
-							field(
-								t("Property"),
-								textInput(
-									transfer.property,
-									(value) => {
-										transfer.property = value;
-										save();
-									},
-									{ "aria-label": t("Property") },
-								),
-							),
+							...(transfer.target === "Request"
+								? [field(t("Target step"), toStep), field(t("Target XPath"), toPath)]
+								: [
+										field(
+											t("Property"),
+											textInput(
+												transfer.property,
+												(value) => {
+													transfer.property = value;
+													save();
+												},
+												{ "aria-label": t("Property") },
+											),
+										),
+									]),
 						]),
 					]);
 				}),
@@ -1316,14 +1457,14 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 						el("p", {
 							class: "k-muted k-small",
 							text: t(
-								"Takes a value from an earlier request's response with an XPath and sets a property, for the steps after it to use as ${name}.",
+								"Takes a value from an earlier request's response with an XPath, or a Groovy script's result, and sets a property, for the steps after it to use as ${name}, or writes it into a later request.",
 							),
 						}),
 						sources.length === 0
 							? el("div", { class: "k-notice warn" }, [
 									icon("alert"),
 									el("span", {
-										text: t("There is no SOAP request before this step to take a value from."),
+										text: t("There is no SOAP request or Groovy script before this step to take a value from."),
 									}),
 								])
 							: null,
@@ -1347,6 +1488,113 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 						),
 					],
 				),
+			]),
+		];
+	}
+
+	function scriptResultPane(step) {
+		const head = el("div", { class: "soap-response-head" });
+		const body = el("div", { class: "soap-pane-body k-scroll" });
+		const draw_ = () => {
+			const result = results.get(step.id);
+			if (run?.active === step.id) {
+				head.replaceChildren(
+					el("span", { class: "k-spinner" }),
+					el("span", { class: "k-muted", text: t("Running") }),
+				);
+				body.replaceChildren();
+				return;
+			}
+			if (!result) {
+				head.replaceChildren(el("span", { class: "k-section-title", text: t("Result") }));
+				body.replaceChildren(
+					el("div", { class: "k-empty" }, [
+						el("span", { class: "k-empty-icon" }, [icon("play")]),
+						el("strong", { text: t("Run the step") }),
+						el("p", { text: t("What it returns, the properties it sets and its log show here.") }),
+					]),
+				);
+				return;
+			}
+			const passed = result.status === "pass";
+			head.replaceChildren(
+				el("span", {
+					class: `k-badge ${dotKind(result.status)} soap-test-verdict`,
+					text: t(passed ? "Passed" : result.status === "skip" ? "Skipped" : "Failed"),
+				}),
+				el("span", { class: "soap-metric k-muted k-small", text: result.time === undefined ? "" : `${result.time} ms` }),
+			);
+			const part = (title, content) =>
+				el("div", { class: "soap-script-part" }, [el("p", { class: "k-section-title", text: title }), content]);
+			body.replaceChildren(
+				el("div", { class: "soap-pad soap-script-result" }, [
+					passed
+						? null
+						: el("div", { class: `k-notice ${result.status === "skip" ? "" : "error"}` }, [
+								icon("alert"),
+								el("span", { text: result.message ?? "" }),
+							]),
+					result.result
+						? part(
+								`\${${step.name}#result}`,
+								el("pre", { class: "k-code wrap", "data-part": "result", text: result.result }),
+							)
+						: null,
+					result.sets?.length > 0
+						? part(
+								t("Properties it set"),
+								el("table", { class: "k-table", "data-part": "sets" }, [
+									el(
+										"tbody",
+										{},
+										result.sets.map((each) =>
+											el("tr", {}, [
+												el("td", { class: "k-mono soap-header-name", text: `${each.target} › ${each.property}` }),
+												el("td", { class: "k-mono", text: each.value }),
+											]),
+										),
+									),
+								]),
+							)
+						: null,
+					result.log?.length > 0
+						? part(
+								t("Log"),
+								el(
+									"pre",
+									{ class: "k-code wrap", "data-part": "log" },
+									result.log.map((each) =>
+										el("div", { class: ["error", "fatal"].includes(each.level) ? "soap-bad" : "", text: each.text }),
+									),
+								),
+							)
+						: null,
+				]),
+			);
+		};
+		draw_();
+		redrawResult = draw_;
+		return el("section", { class: "soap-pane soap-response-pane" }, [head, body]);
+	}
+
+	function drawScriptStep(suite, testCase, step) {
+		const { editor, problems } = scriptEditor(step, t("Groovy script"));
+		return [
+			stepToolbar(suite, testCase, step, [
+				runButton(t("Run step"), () => void start(suite, { caseId: testCase.id, stepId: step.id })),
+			]),
+			el("div", { class: "k-split soap-split" }, [
+				el("section", { class: "soap-pane" }, [
+					el("p", {
+						class: "k-muted k-small soap-script-hint",
+						text: t(
+							"log, context and testRunner are here as in SoapUI. Later steps use what it returns as ${name#result}.",
+						).replace("name#", () => `${step.name}#`),
+					}),
+					el("div", { class: "soap-pane-body" }, [editor]),
+					problems,
+				]),
+				scriptResultPane(step),
 			]),
 		];
 	}
@@ -1375,8 +1623,10 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 
 	// --- The page --------------------------------------------------------------------------
 
+	let lastShown = "";
 	function drawMain() {
 		redrawResult = null;
+		redrawKey = () => {};
 		const { suite, testCase, step } = find();
 		const banner = notice
 			? el("div", { class: "soap-pad" }, [
@@ -1388,7 +1638,9 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 			content =
 				step.type === "transfer"
 					? drawTransferStep(suite, testCase, step)
-					: step.type === "delay"
+					: step.type === "groovy"
+						? drawScriptStep(suite, testCase, step)
+						: step.type === "delay"
 						? drawDelayStep(suite, testCase, step)
 						: drawRequestStep(suite, testCase, step);
 		} else if (testCase) content = drawCase(suite, testCase);
@@ -1406,7 +1658,11 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 				]),
 			];
 		}
-		main.replaceChildren(...[banner, ...content].filter(Boolean));
+		const shown = [selected?.suiteId, selected?.caseId, selected?.stepId].join("/");
+		const fill = () => main.replaceChildren(...[banner, ...content].filter(Boolean));
+		if (shown === lastShown) keepScroll(main, ".soap-test-body", fill);
+		else fill();
+		lastShown = shown;
 	}
 
 	function draw() {
@@ -1466,9 +1722,10 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 			testCase.steps.push(added);
 			collapsed.delete(suite.id);
 			collapsed.delete(testCase.id);
-			save();
+			save(suite);
 			dialog.close();
 			selected = { suiteId: suite.id, caseId: testCase.id, stepId: added.id };
+			onSelect(selected);
 			stepTab = "assertions";
 			reveal();
 		});
@@ -1505,18 +1762,23 @@ export function createTests({ kalem, t, operations, reveal, openImport, confirmR
 		dialog,
 		draw,
 		addToCase,
-		/** Adds suites read from elsewhere (a SoapUI project), renamed where a name is taken. */
-		importSuites(added) {
-			for (const suite of added) {
-				suite.name = uniqueName(suite.name, suites);
-				suites.push(suite);
-			}
-			save();
-			selected = added.length > 0 ? { suiteId: added[0].id } : selected;
+		flush,
+		environmentChanged: () => redrawKey(),
+		/** Shows the suites as kept after a project came in. */
+		show(next, suiteId) {
+			suites = next;
+			unsaved.clear();
+			selected = suiteId === null ? null : { suiteId };
+			fold();
+			onSelect(selected);
 			reveal();
 		},
-		async load() {
+		projects: () => new Set(suites.map((each) => each.project).filter(Boolean)),
+		async load(at = null) {
 			suites = await kalem.call("suites");
+			selected = at;
+			if (find().suite === null) selected = null;
+			fold();
 		},
 	};
 }

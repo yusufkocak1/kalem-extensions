@@ -1,6 +1,7 @@
 /** A SoapUI project (…-soapui-project.xml): its test suites, and its requests as calls. */
 
 import { normalizeAuth } from "./auth.js";
+import { inlineProblems, scriptProblems } from "./script-step.js";
 import { defaultAssertion, newId } from "./testing.js";
 
 export const isSoapUiProject = (text) =>
@@ -57,6 +58,7 @@ const ASSERTIONS = {
 	"XPath Match": "xpath",
 	"Valid HTTP Status Codes": "status",
 	"Response SLA Assertion": "sla",
+	GroovyScriptAssertion: "script",
 };
 
 function assertionOf(node, skipped, where) {
@@ -75,6 +77,7 @@ function assertionOf(node, skipped, where) {
 		assertion.expected = text(config, "content");
 	} else if (kind === "status") assertion.codes = text(config, "codes");
 	else if (kind === "sla") assertion.ms = Number(text(config, "SLA")) || 1000;
+	else if (kind === "script") assertion.script = text(config, "scriptText");
 	if (node.getAttribute("disabled") === "true") assertion.on = false;
 	return assertion;
 }
@@ -86,7 +89,7 @@ function rewrite(value, stepNames) {
 	return out;
 }
 
-export function parseSoapUiProject(source) {
+export function parseSoapUiProject(source, t = (text) => text) {
 	const doc = new DOMParser().parseFromString(source, "application/xml");
 	if (doc.querySelector("parsererror")) return { error: "This is not well-formed XML." };
 	const project = doc.documentElement;
@@ -104,6 +107,7 @@ export function parseSoapUiProject(source) {
 			actions.set(name, action);
 			for (const call of kids(operation, "call")) {
 				calls.push({
+					group: node.getAttribute("name") ?? "",
 					name: `${name} – ${call.getAttribute("name") ?? ""}`.replace(/ – $/, ""),
 					version,
 					endpoint: text(call, "endpoint") || endpoint,
@@ -118,6 +122,11 @@ export function parseSoapUiProject(source) {
 	}
 
 	const skipped = [];
+	/** Scripts that use something Kalem cannot run; they are imported all the same. */
+	const groovy = [];
+	const inspect = (where, problems) => {
+		if (problems.length > 0) groovy.push(`${where}: ${problems.join("; ")}`);
+	};
 	const projectProperties = propertiesOf(project);
 	const suites = kids(project, "testSuite").map((suiteNode) => {
 		const suiteName = suiteNode.getAttribute("name") ?? "TestSuite";
@@ -145,7 +154,9 @@ export function parseSoapUiProject(source) {
 				steps: [],
 			};
 			if (caseNode.getAttribute("disabled") === "true") testCase.disabled = true;
+			if (propertySteps.length > 0) testCase.propertySteps = propertySteps;
 			const ids = new Map();
+			const toRequests = [];
 			for (const stepNode of stepNodes) {
 				const type = stepNode.getAttribute("type");
 				const name = stepNode.getAttribute("name") ?? type;
@@ -180,13 +191,21 @@ export function parseSoapUiProject(source) {
 								return each;
 							}),
 					};
+					for (const each of step.assertions)
+						if (each.type === "script") inspect(`${where} › ${t("Script assertion")}`, scriptProblems(each.script, t));
+					inspect(
+						where,
+						[step.endpoint, step.envelope, ...step.headers.map((row) => row.value)].flatMap((each) => inlineProblems(each, t)),
+					);
 				} else if (type === "transfer") {
 					const transfers = [];
 					for (const transfer of kids(config, "transfers")) {
 						const label = `${where} › ${text(transfer, "name")}`;
 						const sourceStep = text(transfer, "sourceStep");
 						const targetStep = text(transfer, "targetStep");
-						if (text(transfer, "sourceType") !== "Response" || !ids.has(sourceStep)) {
+						const from = testCase.steps.find((each) => each.id === ids.get(sourceStep));
+						const wanted = from?.type === "groovy" ? "result" : "Response";
+						if (!["request", "groovy"].includes(from?.type) || text(transfer, "sourceType") !== wanted) {
 							skipped.push(label);
 							continue;
 						}
@@ -196,17 +215,22 @@ export function parseSoapUiProject(source) {
 								: targetStep === "#TestCase#" || propertySteps.includes(targetStep)
 									? "TestCase"
 									: null;
-						if (target === null) {
-							skipped.push(label);
-							continue;
-						}
-						transfers.push({
+						const next = {
 							id: newId(),
 							source: ids.get(sourceStep),
 							expression: text(transfer, "sourcePath").trim(),
-							target,
-							property: text(transfer, "targetType"),
-						});
+							target: target ?? "Request",
+							property: target === null ? "" : text(transfer, "targetType"),
+						};
+						if (target === null) {
+							if (text(transfer, "targetType") !== "Request") {
+								skipped.push(label);
+								continue;
+							}
+							next.targetPath = text(transfer, "targetPath").trim();
+							toRequests.push({ transfer: next, targetStep, label });
+						}
+						transfers.push(next);
 					}
 					step = { id: newId(), type: "transfer", name, transfers };
 				} else if (type === "delay") {
@@ -215,11 +239,27 @@ export function parseSoapUiProject(source) {
 					for (const row of propertiesOf(config))
 						if (!testCase.properties.some((each) => each.key === row.key))
 							testCase.properties.push(row);
+				} else if (type === "groovy") {
+					const script = text(config, "script");
+					step = { id: newId(), type: "groovy", name, script };
+					inspect(where, scriptProblems(script, t));
 				} else skipped.push(`${where} (${type})`);
 				if (step === null) continue;
 				if (disabled) step.disabled = true;
 				ids.set(name, step.id);
 				testCase.steps.push(step);
+			}
+			for (const { transfer, targetStep, label } of toRequests) {
+				const step = testCase.steps.find(
+					(each) => each.type === "request" && each.id === ids.get(targetStep),
+				);
+				if (step) transfer.targetStep = step.id;
+				else {
+					skipped.push(label);
+					for (const each of testCase.steps)
+						if (each.type === "transfer")
+							each.transfers = each.transfers.filter((one) => one !== transfer);
+				}
 			}
 			suite.cases.push(testCase);
 		}
@@ -231,5 +271,6 @@ export function parseSoapUiProject(source) {
 		suites,
 		calls: calls.filter((each) => each.envelope.trim() !== ""),
 		skipped,
+		groovy,
 	};
 }
