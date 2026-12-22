@@ -82,22 +82,67 @@ export function statementAt(script, selectionStart, selectionEnd = selectionStar
 }
 
 const READ = new Set(["select", "show", "describe", "desc", "explain", "values", "table", "pragma", "help", "list"]);
-const WRITE_WORDS = /\b(?:insert|update|delete|merge|upsert|replace|create|alter|drop|truncate|grant|revoke|call|exec|execute|lock|copy|into)\b/i;
+const WRITE_WORDS = /\b(?:(?:insert|replace|truncate)\b(?!\s*\()|(?:update|delete|merge|upsert|create|alter|drop|grant|revoke|call|exec|execute|lock|copy|into)\b)/;
+/** A second statement in the same text: SQL Server needs no `;` between them. */
+const FOLLOWED_BY_WRITE = /\b(?:delete\s+(?:from|top)|update\s+[^\s,;()]+\s+set|(?:drop|alter|create|truncate)\s+(?:table|view|index|schema|database|user|role|sequence|procedure|function|trigger)|exec(?:ute)?\s+[a-z_[])/;
+const WRITE_FUNCTIONS = /\b(?:setval|nextval|pg_(?:terminate|cancel)_backend|pg_reload_conf|pg_switch_wal|pg_write_\w+|lo_(?:create|import|export|unlink|put|from_bytea)|dblink_exec)\s*\(/;
+const PRAGMA = /^pragma\s+(?:\w+\.)?(?:(?:table_info|table_xinfo|table_list|index_list|index_info|index_xinfo|foreign_key_list|foreign_key_check|integrity_check|quick_check)\s*(?:\([^)]*\))?|(?!optimize|incremental_vacuum|wal_checkpoint|shrink_memory)\w+)$/;
 
-const firstWords = (sql) =>
-	stripComments(sql)
-		.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"/g, "''")
-		.trim()
-		.toLowerCase();
+/** How databases read quotes and comments; what is text in one can be a statement in another. */
+const DIALECTS = [{}, { dollar: true }, { dollar: true, backslash: true }, { backslash: true, mysql: true }];
 
-/** Whether a statement only reads: SELECT, WITH … SELECT, SHOW, DESCRIBE, EXPLAIN (not ANALYZE)… */
-export function isReadOnly(sql) {
-	const text = firstWords(sql).replace(/^\(+\s*/, "");
+/** The statements in a text, lower case, with comments left out and quoted parts emptied. */
+function bareStatements(sql, { dollar = false, backslash = false, mysql = false }) {
+	let out = "";
+	let at = 0;
+	const skipTo = (mark, from) => {
+		const end = sql.indexOf(mark, from);
+		return end === -1 ? sql.length : end + mark.length;
+	};
+	while (at < sql.length) {
+		const rest = sql.slice(at, at + 64);
+		const tag = dollar ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(rest)?.[0] : undefined;
+		if (mysql ? /^(?:--(?:\s|$)|#)/.test(rest) : rest.startsWith("--")) {
+			at = skipTo("\n", at);
+			out += " ";
+		} else if (rest.startsWith("/*") && !/^\/\*M?!/.test(rest)) {
+			at = skipTo("*/", at + 2);
+			out += " ";
+		} else if (tag) {
+			at = skipTo(tag, at + tag.length);
+			out += "''";
+		} else if (/^['"`]/.test(rest)) {
+			const quote = sql[at++];
+			while (at < sql.length && (sql[at] !== quote || sql[at + 1] === quote)) at += sql[at] === quote || (backslash && sql[at] === "\\") ? 2 : 1;
+			at++;
+			out += "''";
+		} else out += sql[at++];
+	}
+	return out
+		.toLowerCase()
+		.split(";")
+		.map((each) => each.trim())
+		.filter((each) => each !== "");
+}
+
+function onlyReads(statement) {
+	const text = statement.replace(/^[(\s]+/, "");
 	const word = /^[a-z]+/.exec(text)?.[0] ?? "";
+	if (!READ.has(word) && word !== "with") return false;
+	if (word === "explain") return !/^explain\s+(?:\([^)]*analy[sz]e|analy[sz]e)/.test(text) && onlyReads(text.replace(/^explain\s+(?:plan\s+for\s+|\([^)]*\)\s*|verbose\s+|format\s*=?\s*\w+\s+)*/, ""));
+	if (FOLLOWED_BY_WRITE.test(text) || WRITE_FUNCTIONS.test(text)) return false;
 	if (word === "with") return !WRITE_WORDS.test(text);
-	if (word === "explain") return !/^explain\s+(?:\([^)]*analy[sz]e|analy[sz]e)/.test(text) && isReadOnly(text.replace(/^explain\s+(?:plan\s+for\s+|\([^)]*\)\s*|verbose\s+|format\s*=?\s*\w+\s+)*/, ""));
-	if (word === "select") return !/\binto\s+(?!@)[a-z_"]/.test(text.replace(/\bfrom[\s\S]*$/, "")) && !/\bfor\s+update\b/.test(text);
-	return READ.has(word);
+	if (word === "select") return !/\binto\s+(?!@)/.test(text) && !/\bfor\s+(?:no\s+key\s+)?update\b/.test(text);
+	if (word === "pragma") return PRAGMA.test(text);
+	return true;
+}
+
+/** Whether every statement in a text only reads: SELECT, WITH … SELECT, SHOW, DESCRIBE, EXPLAIN (not ANALYZE)… */
+export function isReadOnly(sql) {
+	return DIALECTS.every((dialect) => {
+		const statements = bareStatements(sql, dialect);
+		return statements.length > 0 && statements.every(onlyReads);
+	});
 }
 
 /** A name quoted when it needs it. */

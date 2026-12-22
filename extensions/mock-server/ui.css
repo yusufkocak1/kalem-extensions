@@ -378,3 +378,12 @@ textarea.mk-response-body {
 .mk-detail > * {
 	flex: none;
 }
+
+.k-button.ask-first {
+	width: auto;
+	padding: 0 8px;
+	background: var(--k-error-bg);
+	color: var(--k-error);
+	font-size: 12px;
+	white-space: nowrap;
+}

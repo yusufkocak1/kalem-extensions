@@ -1,4 +1,6 @@
 const TR = {
+	"Clear the history?": "Geçmiş temizlensin mi?",
+	"The {0} runs listed here are forgotten; Jenkins keeps its own.": "Buradaki {0} çalıştırma listeden silinir; Jenkins kendi kayıtlarını tutar.",
 	Targets: "Hedefler",
 	Pipelines: "Pipeline'lar",
 	Jobs: "Job'lar",

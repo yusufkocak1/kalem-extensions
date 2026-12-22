@@ -111,6 +111,18 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 	await expect(console.locator(".rd-input-line .rd-prompt")).toHaveText(`127.0.0.1:${redis.port}[3]>`);
 	await input.press("ArrowUp");
 	await expect(input).toHaveValue("SELECT 3");
+
+	// The pane follows the console to db3; the tab opened from db0 stays there.
+	await expect(pane.locator(".rd-db")).toHaveValue("3");
+	await expect(pane.locator(".rd-footer")).toContainText("1 of 1 keys");
+	await page.locator(".doc-tab", { hasText: "session:abc" }).click();
+	await expect(session.locator(".rd-key-db")).toHaveText("db0");
+	await session.locator(".rd-value").fill('{"user": 3}');
+	await session.getByRole("button", { name: "Save", exact: true }).click();
+	await expect(session.locator(".k-badge.ok")).toHaveText("Saved");
+	expect(redis.value("session:abc")).toMatchObject({ value: '{"user":3}' });
+	expect(redis.value("session:abc", 3)).toBeUndefined();
+	await expect(pane.locator(".rd-db")).toHaveValue("3");
 	expect(errors).toEqual([]);
 });
 

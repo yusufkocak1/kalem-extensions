@@ -102,7 +102,7 @@ export function startConsole(kalem, t, app) {
 	const unmark = () => {
 		if (!marked) return;
 		clearTimeout(marked.timer);
-		editor.setSelectionRange(marked.end, marked.end);
+		if (editor.selectionStart === marked.start && editor.selectionEnd === marked.end) editor.setSelectionRange(marked.end, marked.end);
 		marked = null;
 	};
 
@@ -111,7 +111,7 @@ export function startConsole(kalem, t, app) {
 		const statement = statementAt(editor.value, editor.selectionStart, editor.selectionEnd);
 		if (statement && editor.selectionEnd === editor.selectionStart) {
 			editor.setSelectionRange(statement.start, statement.end);
-			marked = { end: statement.end, timer: setTimeout(unmark, 400) };
+			marked = { start: statement.start, end: statement.end, timer: setTimeout(unmark, 400) };
 		}
 		return execute(statement ? [statement] : []);
 	};

@@ -14,7 +14,7 @@ interface Message {
  * ActiveMQ Artemis at /artemis (admin:admin, Jolokia) and IBM MQ at /ibm (mqadmin:passw0rd,
  * queue manager QM1).
  */
-export async function fakeMq() {
+export async function fakeMq({ quorum = false } = {}) {
 	let seq = 1;
 	const message = (body: string, headers: Record<string, string> = {}): Message => ({ id: `ID:${seq++}`, body, headers, time: Date.parse("2026-11-20T10:00:00Z") + seq * 1000 });
 	const brokers = {
@@ -30,6 +30,8 @@ export async function fakeMq() {
 		ibm: new Map<string, Message[]>([["DEV.QUEUE.1", [message("hello from MQ")]], ["SYSTEM.DEFAULT.LOCAL.QUEUE", []]]),
 	};
 	const requests: string[] = [];
+	/** How many more messages RabbitMQ accepts before it answers with an error. */
+	let accepts = Number.POSITIVE_INFINITY;
 	const json = (response: ServerResponse, status: number, value: unknown, headers: Record<string, string> = {}) => {
 		response.writeHead(status, { "Content-Type": "application/json", ...headers });
 		response.end(value === undefined ? "" : JSON.stringify(value));
@@ -39,14 +41,16 @@ export async function fakeMq() {
 	function rabbit(method: string, path: string, body: string, response: ServerResponse) {
 		const queues = brokers.rabbit;
 		if (path === "/api/overview") return json(response, 200, { rabbitmq_version: "3.13.7", cluster_name: "rabbit@local" });
-		if (path.startsWith("/api/queues?")) return json(response, 200, [...queues].map(([name, list]) => ({ name, vhost: "/", messages: list.length, messages_ready: list.length, messages_unacknowledged: 0, consumers: name === "orders" ? 1 : 0, state: "running", type: "classic" })));
+		if (path.startsWith("/api/queues?")) return json(response, 200, [...queues].map(([name, list]) => ({ name, vhost: "/", messages: list.length, messages_ready: list.length, messages_unacknowledged: 0, consumers: name === "orders" ? 1 : 0, state: "running", type: quorum ? "quorum" : "classic" })));
 		let match = /^\/api\/queues\/%2F\/([^/]+)\/get$/.exec(path);
 		if (match && method === "POST") {
 			const list = queues.get(decodeURIComponent(match[1])) ?? [];
 			const request = JSON.parse(body);
 			const taken = list.slice(0, request.count);
 			if (request.ackmode === "ack_requeue_false") list.splice(0, taken.length);
-			return json(response, 200, taken.map((each) => ({ payload: each.body, payload_bytes: each.body.length, payload_encoding: "string", redelivered: request.ackmode === "ack_requeue_true", exchange: "", routing_key: decodeURIComponent(match?.[1] ?? ""), properties: { message_id: each.id, timestamp: Math.floor(each.time / 1000), headers: each.headers } })));
+			else if (quorum) list.push(...list.splice(0, taken.length));
+			const left = request.ackmode === "ack_requeue_false" ? list.length : list.length - taken.length;
+			return json(response, 200, taken.map((each, index) => ({ message_count: left + taken.length - 1 - index, payload: each.body, payload_bytes: each.body.length, payload_encoding: "string", redelivered: request.ackmode === "ack_requeue_true", exchange: "", routing_key: decodeURIComponent(match?.[1] ?? ""), properties: { message_id: each.id, timestamp: Math.floor(each.time / 1000), headers: each.headers } })));
 		}
 		match = /^\/api\/queues\/%2F\/([^/]+)\/contents$/.exec(path);
 		if (match && method === "DELETE") {
@@ -56,7 +60,9 @@ export async function fakeMq() {
 		if (path === "/api/exchanges/%2F/amq.default/publish" && method === "POST") {
 			const request = JSON.parse(body);
 			const list = queues.get(request.routing_key);
+			if (accepts <= 0) return json(response, 500, { error: "internal_error", reason: "disk alarm" });
 			if (!list) return json(response, 200, { routed: false });
+			accepts--;
 			list.push({ ...message(request.payload, request.properties?.headers ?? {}), id: request.properties?.message_id ?? `ID:${seq++}` });
 			return json(response, 200, { routed: true });
 		}
@@ -181,5 +187,5 @@ export async function fakeMq() {
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-	return { url, requests, queue: (broker: keyof typeof brokers, name: string) => brokers[broker].get(name), close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+	return { url, requests, accept: (count: number) => (accepts = count), queue: (broker: keyof typeof brokers, name: string) => brokers[broker].get(name), close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }

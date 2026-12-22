@@ -1,4 +1,6 @@
 import { type FrameLocator, expect } from "@playwright/test";
+// @ts-expect-error: the extension is plain JavaScript
+import { broker } from "../extensions/mq/brokers.js";
 import { fakeClaude } from "./fake-claude.js";
 import { fakeMq } from "./fake-mq.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
@@ -59,9 +61,12 @@ test("the MQ extension shows RabbitMQ queues, their messages, sends one, replays
 	await dlq.getByRole("button", { name: "Move…" }).click();
 	await dlq.getByLabel("Move to the queue").fill("orders");
 	await dlq.getByRole("button", { name: "Move all" }).click();
+	expect(mq.queue("rabbit", "orders")).toHaveLength(3);
+	await dlq.getByRole("button", { name: "Move every message?" }).click();
 	await expect(dlq.locator(".k-badge.ok")).toHaveText("Moved 1 messages to orders");
 	await expect(dlq.locator(".x-empty-small")).toHaveText("The queue is empty.");
 	expect(mq.queue("rabbit", "orders")).toHaveLength(4);
+	await expect(pane.locator(".mq-queue")).toHaveText(["orders4", "orders.dlq0no consumer"]);
 
 	await page.locator(".doc-tab", { hasText: "orders" }).first().click();
 	await orders.getByRole("button", { name: "Purge the queue" }).click();
@@ -171,3 +176,42 @@ test("a read-only broker connection sends nothing, and the assistant lists queue
 	expect(send?.text).toContain("Prod is read-only.");
 	expect(mq.queue("rabbit", "orders")).toHaveLength(2);
 });
+
+for (const quorum of [false, true])
+	test(`moving a RabbitMQ ${quorum ? "quorum" : "classic"} queue loses no message, whatever fails`, async () => {
+		const mq = await fakeMq({ quorum });
+		cleanup.push(mq.close);
+		const kalem = {
+			http: {
+				fetch: async (url: string, options: RequestInit) => {
+					const response = await fetch(url, options);
+					return { status: response.status, ok: response.ok, body: await response.text(), headers: {} };
+				},
+			},
+		};
+		const rabbit = broker(kalem, { kind: "rabbitmq", url: `${mq.url}/rabbit`, user: "guest" }, "guest");
+		const source = (await rabbit.queues()).find((each: { name: string }) => each.name === "orders");
+		const target = mq.queue("rabbit", "orders.dlq") ?? [];
+		target.splice(0);
+		for (let index = 3; index <= 250; index++) await rabbit.send(source, { body: `m${index}`, headers: {} });
+		const bodies = () => [...(mq.queue("rabbit", "orders") ?? []), ...target].map((each) => each.body).sort();
+		const before = bodies();
+		expect(before).toHaveLength(250);
+
+		await expect(rabbit.move(source, "nowhere", null, 1)).rejects.toThrow("Moved 0 of 250 messages; the rest are still in orders. The message was not routed");
+		expect(bodies()).toEqual(before);
+
+		mq.accept(120);
+		if (quorum) await expect(rabbit.move(source, "orders.dlq", null, 1)).rejects.toThrow(/^Moved 120 of 250 messages\. 500: disk alarm This one could not be put back in orders: ./);
+		else {
+			await expect(rabbit.move(source, "orders.dlq", null, 1)).rejects.toThrow("Moved 120 of 250 messages; the rest are still in orders. 500: disk alarm");
+			expect(bodies()).toEqual(before);
+		}
+		expect(target).toHaveLength(120);
+
+		mq.accept(Number.POSITIVE_INFINITY);
+		await rabbit.move(source, "orders.dlq", null, 1);
+		expect(mq.queue("rabbit", "orders")).toHaveLength(0);
+		expect(new Set(target.map((each) => each.body)).size).toBe(quorum ? 249 : 250);
+		expect(target).toHaveLength(quorum ? 249 : 250);
+	});

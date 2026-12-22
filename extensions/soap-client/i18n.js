@@ -1,4 +1,9 @@
 const TR = {
+	"Delete?": "Silinsin mi?",
+	"Delete the suite?": "Suite silinsin mi?",
+	"Delete the test case?": "Test case silinsin mi?",
+	"Delete the step?": "Adım silinsin mi?",
+	"Clear the history?": "Geçmiş temizlensin mi?",
 	"WSDL address": "WSDL adresi",
 	Load: "Yükle",
 	Reload: "Yeniden yükle",

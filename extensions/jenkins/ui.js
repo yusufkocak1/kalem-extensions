@@ -1237,6 +1237,7 @@ function quickActionsEditor(pipeline) {
 					color,
 					el("label", { class: "k-check" }, [confirm, el("span", { text: t("Ask first") })]),
 					iconButton("trash", t("Delete"), async () => {
+						if (!(await confirmBox(t("Delete {0}?", action.name), action.name))) return;
 						config.quickActions = config.quickActions.filter((each) => each.id !== action.id);
 						await save();
 					}),
@@ -1723,6 +1724,7 @@ function renderRuns() {
 					"trash",
 					t("Delete"),
 					async () => {
+						if (!(await confirmBox(t("Clear the history?"), t("The {0} runs listed here are forgotten; Jenkins keeps its own.", history.length)))) return;
 						history = (await attempt(() => kalem.call("clearHistory"))) ?? history;
 						renderRuns();
 					},

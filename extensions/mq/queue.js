@@ -1,3 +1,4 @@
+import { askFirst } from "./confirm.js";
 import { button, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson, when } from "./dom.js";
 
 /** A queue's tab: the messages waiting in it, sending one, and deleting, moving or purging them. */
@@ -106,7 +107,7 @@ export function startQueue(kalem, t, app) {
 			}, (moved) => t("Moved {0} messages to {1}", moved ?? "", to));
 		return el("div", { class: "mq-sender x-inline" }, [
 			field,
-			button(t("Move all"), () => move(null), "small", "move"),
+			askFirst(button(t("Move all"), null, "small", "move"), t("Move every message?"), () => move(null)),
 			selected && canRemoveOne ? button(t("Move the selected one"), () => move([selected]), "small", "move") : null,
 			el("span", { class: "k-spacer" }),
 			button(t("Close"), () => ((moving = false), render()), "small ghost"),

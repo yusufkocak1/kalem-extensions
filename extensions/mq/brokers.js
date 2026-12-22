@@ -14,6 +14,8 @@ export const KINDS = {
 	ibmmq: { name: "IBM MQ", port: 9443, path: "/ibmmq/rest", note: "mqweb REST API (9443)" },
 };
 
+const BATCH = 100;
+
 class BrokerError extends Error {}
 
 function check(response, what) {
@@ -35,8 +37,8 @@ function rabbitmq(kalem, connection, password) {
 	const auth = { Authorization: `Basic ${base64(`${connection.user}:${password}`)}` };
 	const call = async (method, path, body, what = "do that") => check(await request(kalem, `${connection.url}/api${path}`, { method, headers: auth, body }), what).json;
 	const vhostOf = (queue) => encodeURIComponent(queue.vhost ?? "/");
-	const take = (queue, count, requeue) =>
-		call("POST", `/queues/${vhostOf(queue)}/${encodeURIComponent(queue.name)}/get`, { count, ackmode: requeue ? "ack_requeue_true" : "ack_requeue_false", encoding: "auto", truncate: 1_000_000 }, "read this queue");
+	const take = (queue, count, requeue, shorten = true) =>
+		call("POST", `/queues/${vhostOf(queue)}/${encodeURIComponent(queue.name)}/get`, { count, ackmode: requeue ? "ack_requeue_true" : "ack_requeue_false", encoding: "auto", ...(shorten ? { truncate: 1_000_000 } : {}) }, "read this queue");
 	const message = (each, index) => ({
 		id: String(each.properties?.message_id ?? `#${index + 1}`),
 		body: each.payload_encoding === "base64" ? `⟨base64⟩ ${each.payload}` : text(each.payload),
@@ -44,8 +46,8 @@ function rabbitmq(kalem, connection, password) {
 		timestamp: each.properties?.timestamp ? each.properties.timestamp * 1000 : null,
 		size: each.payload_bytes,
 	});
-	const publish = (queue, body, headers = {}, properties = {}) =>
-		call("POST", `/exchanges/${vhostOf(queue)}/amq.default/publish`, { properties: { delivery_mode: 2, ...properties, headers }, routing_key: queue.name, payload: body, payload_encoding: "string" }, "send to this queue");
+	const publish = (queue, body, headers = {}, properties = {}, encoding = "string") =>
+		call("POST", `/exchanges/${vhostOf(queue)}/amq.default/publish`, { properties: { delivery_mode: 2, ...properties, headers }, routing_key: queue.name, payload: body, payload_encoding: encoding }, "send to this queue");
 	return {
 		browseNote: "RabbitMQ has no browsing: the messages are taken and put back, so they are marked redelivered and may change order.",
 		canRemoveOne: false,
@@ -70,17 +72,72 @@ function rabbitmq(kalem, connection, password) {
 		async remove() {
 			throw new BrokerError("RabbitMQ cannot delete one message: purge the queue, or move its messages.");
 		},
-		async move(queue, target, ids, total) {
+		/**
+		 * A classic queue's messages are copied to the target before they are taken off the source, so
+		 * a failure leaves copies behind instead of losing messages. A quorum queue puts what was only
+		 * looked at behind the others, so there each message is taken alone, and put back on failure.
+		 */
+		async move(queue, target, ids, depth) {
 			if (ids !== null) throw new BrokerError("RabbitMQ moves the messages at the head of the queue, not chosen ones.");
+			const to = { ...queue, name: target };
+			const copy = async (where, each) => {
+				const { headers = {}, ...properties } = each.properties ?? {};
+				const result = await publish(where, each.payload, headers, properties, each.payload_encoding);
+				if (result?.routed === false) throw new BrokerError(`The message was not routed: is there a queue called ${where.name}?`);
+			};
+			const keyOf = (each) => JSON.stringify([each.payload, each.payload_encoding, each.properties]);
+			let total = null;
 			let moved = 0;
-			while (moved < total) {
-				const batch = await take(queue, Math.min(100, total - moved), false);
-				if (batch.length === 0) break;
-				for (const each of batch) {
-					const { headers = {}, ...properties } = each.properties ?? {};
-					await publish({ ...queue, name: target }, each.payload_encoding === "base64" ? atob(each.payload) : text(each.payload), headers, properties);
+			const seen = (batch) => (total ??= Math.max(depth, batch.length + (batch.at(-1)?.message_count ?? 0)));
+			const stopped = (error) => new BrokerError(`Moved ${moved} of ${total} messages; the rest are still in ${queue.name}. ${error.message}`);
+			const copyTaken = async (each) => {
+				try {
+					await copy(to, each);
+				} catch (error) {
+					await copy(queue, each).catch(() => {
+						throw new BrokerError(`Moved ${moved} of ${total} messages. ${error.message} This one could not be put back in ${queue.name}: ${text(each.payload)}`);
+					});
+					throw stopped(error);
 				}
-				moved += batch.length;
+				moved++;
+			};
+
+			if (queue.type === "quorum") {
+				while (total === null || moved < total) {
+					const batch = await take(queue, 1, false, false);
+					if (batch.length === 0) break;
+					seen(batch);
+					await copyTaken(batch[0]);
+				}
+				return moved;
+			}
+
+			while (total === null || moved < total) {
+				const batch = await take(queue, total === null ? BATCH : Math.min(BATCH, total - moved), true, false);
+				if (batch.length === 0) break;
+				seen(batch);
+				const copied = [];
+				let failure = null;
+				for (const each of batch) {
+					try {
+						await copy(to, each);
+						copied.push(keyOf(each));
+					} catch (error) {
+						failure = error;
+						break;
+					}
+				}
+				for (let left = copied.length; left > 0; left--) {
+					const [each] = await take(queue, 1, false, false);
+					if (!each) break;
+					const at = copied.indexOf(keyOf(each));
+					if (at === -1) await copyTaken(each);
+					else {
+						copied.splice(at, 1);
+						moved++;
+					}
+				}
+				if (failure) throw stopped(failure);
 			}
 			return moved;
 		},
@@ -150,7 +207,10 @@ function activemq(kalem, connection, password) {
 		},
 		async move(queue, target, ids) {
 			if (ids === null) return call({ type: "exec", mbean: mbean(queue), operation: "moveMatchingMessagesTo(java.lang.String,java.lang.String)", arguments: ["", target] }, "move messages");
-			for (const id of ids) await call({ type: "exec", mbean: mbean(queue), operation: "moveMessageTo(java.lang.String,java.lang.String)", arguments: [id, target] }, "move messages");
+			for (const id of ids) {
+				const done = await call({ type: "exec", mbean: mbean(queue), operation: "moveMessageTo(java.lang.String,java.lang.String)", arguments: [id, target] }, "move messages");
+				if (done === false) throw new BrokerError(`No message ${id} is in ${queue.name}.`);
+			}
 			return ids.length;
 		},
 	};
@@ -253,9 +313,15 @@ function ibmmq(kalem, connection, password) {
 			let moved = 0;
 			const wanted = ids ?? Array.from({ length: total }, () => null);
 			for (const id of wanted) {
-				const found = await read(queue, id, true);
+				const found = await read(queue, id, false);
 				if (found === null) break;
-				await call("POST", `${messaging({ name: target })}/message`, { headers: { "Content-Type": "text/plain;charset=utf-8" }, body: found.body }, "send to that queue");
+				if (!found.id) throw new BrokerError("IBM MQ did not say which message this is, so it was not moved.");
+				try {
+					await call("POST", `${messaging({ name: target })}/message`, { headers: { "Content-Type": "text/plain;charset=utf-8" }, body: found.body }, "send to that queue");
+				} catch (error) {
+					throw new BrokerError(`Moved ${moved} of ${wanted.length} messages; the rest are still in ${queue.name}. ${error.message}`);
+				}
+				await read(queue, found.id, true);
 				moved++;
 			}
 			return moved;

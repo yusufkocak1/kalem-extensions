@@ -1,4 +1,6 @@
 const TR = {
+	"Delete the route?": "Route silinsin mi?",
+	"Delete the server and its routes?": "Sunucu ve route'ları silinsin mi?",
 	"0 picks a free port.": "0 boş bir port seçer.",
 	"A local server that answers as the real service would: routes with their responses, templates, delays, and a proxy to the real service for the rest.":
 		"Gerçek servis gibi cevap veren yerel bir sunucu: yanıtlarıyla route'lar, şablonlar, gecikmeler ve geri kalanı için gerçek servise proxy.",

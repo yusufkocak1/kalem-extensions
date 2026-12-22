@@ -5,6 +5,7 @@ import { ttlText, typeBadge } from "./pane.js";
 /** A key's tab: its value by type, its time to live, and changes to both. */
 export function startKey(kalem, t, app) {
 	let target = null;
+	let db = 0;
 	let info = null;
 	let readOnly = false;
 	let error = "";
@@ -21,7 +22,9 @@ export function startKey(kalem, t, app) {
 		items = [];
 		selected = null;
 		const state = await kalem.call("state");
-		readOnly = state.connections.find((each) => each.id === target.id)?.readOnly === true;
+		const connection = state.connections.find((each) => each.id === target.id);
+		readOnly = connection?.readOnly === true;
+		db = target.db ?? connection?.db ?? 0;
 		await load();
 	});
 	kalem.onMessage((message) => {
@@ -33,7 +36,7 @@ export function startKey(kalem, t, app) {
 		error = "";
 		render();
 		try {
-			const next = await kalem.call("key", { id: target.id, key: target.key, page });
+			const next = await kalem.call("key", { id: target.id, db, key: target.key, page });
 			info = next;
 			items = page ? [...items, ...(next.items ?? [])] : (next.items ?? []);
 			if (next.type === "hash" || next.type === "set") more = next.cursor !== "0" ? { cursor: next.cursor } : null;
@@ -50,7 +53,7 @@ export function startKey(kalem, t, app) {
 	async function write(commands, message) {
 		error = "";
 		try {
-			await kalem.call("write", { id: target.id, commands });
+			await kalem.call("write", { id: target.id, db, commands });
 			status = message ?? t("Saved");
 			setTimeout(() => {
 				status = "";
@@ -259,12 +262,13 @@ export function startKey(kalem, t, app) {
 								await write([["RENAMENX", target.key, next]], t("Renamed"));
 								if (!error) {
 									renaming = false;
-									await kalem.call("openKey", { id: target.id, key: next });
+									await kalem.call("openKey", { id: target.id, db, key: next });
 								}
 							}, "primary small"),
 							button(t("Cancel"), () => ((renaming = false), render()), "ghost small"),
 						])
 					: el("span", { class: "x-title k-mono", text: target.key, title: target.key }),
+				el("span", { class: "k-badge rd-key-db", text: `db${db}` }),
 				el("span", { class: "k-spacer" }),
 				status ? el("span", { class: "k-badge ok", role: "status", text: status }) : null,
 				loading ? el("span", { class: "k-spinner" }) : null,
