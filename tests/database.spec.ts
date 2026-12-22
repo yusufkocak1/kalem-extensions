@@ -274,6 +274,7 @@ test("a read-only connection refuses changes, a password that is not saved is as
 	await expect(console.locator(".dc-error")).toContainText("Prod is read-only: only statements that read can run on it.");
 	await write(sql, "select * from orders");
 	await sql.press("Control+Enter");
+	await expect(console.locator(".dc-table tbody tr")).toHaveCount(3);
 	await expect(console.locator(".dc-error")).toHaveCount(0);
 	await write(sql, "select * from orders;\ndelete from orders where id = 1");
 	await sql.press("ControlOrMeta+a");
