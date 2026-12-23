@@ -455,7 +455,7 @@
 
 .dc-coltype {
 	margin-left: 6px;
-	color: color-mix(in srgb, var(--k-muted) 70%, transparent);
+	color: var(--k-muted);
 	font-family: var(--k-mono);
 	font-weight: 400;
 	letter-spacing: 0;
@@ -476,7 +476,7 @@
 }
 
 .dc-table td.dc-null {
-	color: color-mix(in srgb, var(--k-muted) 70%, transparent);
+	color: var(--k-muted);
 	font-style: italic;
 }
 
@@ -502,6 +502,22 @@
 	font-family: var(--k-mono);
 	font-size: 12px;
 	white-space: pre-wrap;
+}
+
+.dc-update {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 10px;
+	min-height: 0;
+	padding: 12px;
+}
+
+.dc-update-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
 }
 
 .dc-update pre {
@@ -569,4 +585,15 @@
 
 .db-form > * {
 	flex: none;
+}
+
+/* Small to see, large enough to click. */
+.db-twisty {
+	position: relative;
+}
+
+.db-twisty::before {
+	position: absolute;
+	inset: calc(50% - 12px);
+	content: "";
 }

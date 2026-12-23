@@ -4,7 +4,7 @@
 	--lv-warn: #b7791f;
 	--lv-info: #2f6fb3;
 	--lv-debug: var(--k-muted);
-	--lv-trace: color-mix(in srgb, var(--k-muted) 70%, transparent);
+	--lv-trace: color-mix(in srgb, var(--k-muted) 100%, transparent);
 	--lv-none: transparent;
 	--chip: var(--lv-none);
 }
@@ -55,9 +55,10 @@
 	top: 50%;
 	right: 4px;
 	display: inline-flex;
-	width: 18px;
-	height: 18px;
-	padding: 2px;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	padding: 4px;
 	border: 0;
 	border-radius: 4px;
 	background: none;

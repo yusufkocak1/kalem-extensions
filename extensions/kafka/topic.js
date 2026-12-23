@@ -1,3 +1,4 @@
+import { askButton } from "./ask.js";
 import { button, bytes, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson, when } from "./dom.js";
 
 const shown = (value) => {
@@ -225,7 +226,8 @@ export function startTopic(kalem, t, app) {
 			element.value = draft[key];
 			return element;
 		};
-		return el("div", { class: "kf-producer" }, [
+		return el("div", { class: "x-side kf-producer" }, [
+			el("div", { class: "x-side-head" }, [el("span", { text: t("Send a message") }), iconButton("close", t("Close"), () => ((producing = false), render()))]),
 			el("div", { class: "kf-producer-row" }, [
 				el("input", { class: "k-input k-mono", "aria-label": t("Key (optional)"), placeholder: t("Key (optional)"), value: draft.key, oninput: (event) => (draft.key = event.target.value) }),
 				el("select", { class: "k-select", "aria-label": t("Partition to send to"), onchange: (event) => (draft.partition = event.target.value) }, [
@@ -251,13 +253,11 @@ export function startTopic(kalem, t, app) {
 							: null,
 					])
 				: null,
-			area("value", t("Value"), 5),
+			area("value", t("Value"), 8),
 			area("headers", t("Headers, one name=value per line"), 2),
 			el("div", { class: "x-inline" }, [
 				button(t("Send"), send, "primary small", "send"),
 				prettyJson(draft.value) ? button(t("Format JSON"), () => ((draft.value = prettyJson(draft.value)), render()), "small ghost") : null,
-				el("span", { class: "k-spacer" }),
-				button(t("Close"), () => ((producing = false), render()), "small ghost"),
 			]),
 		]);
 	}
@@ -297,9 +297,8 @@ export function startTopic(kalem, t, app) {
 
 	function messages() {
 		const list = visible();
-		return [
+		return [el("div", { class: "x-split" }, [el("div", { class: "x-split-main" }, [
 			controls(),
-			producing ? producer() : null,
 			el("div", { class: "x-table-wrap kf-records" }, [
 				el("table", { class: "x-table" }, [
 					el("thead", {}, [el("tr", {}, [t("Partition"), t("Offset"), t("Time"), t("Key"), t("Value")].map((name, index) => el("th", { class: index < 2 ? "num" : "", text: name })))]),
@@ -321,7 +320,7 @@ export function startTopic(kalem, t, app) {
 				!loading && list.length === 0 ? el("div", { class: "x-empty-small", text: records.length === 0 ? t("No messages here.") : t("No message matches the filter.") }) : null,
 			]),
 			selected ? detail(records.find((record) => `${record.partition}:${record.offset}` === selected)) : null,
-		];
+		]), producing ? producer() : null])];
 	}
 
 	function partitions() {
@@ -352,7 +351,7 @@ export function startTopic(kalem, t, app) {
 				: el("div", { class: "kf-danger" }, [
 						el("label", { class: "k-small k-muted", text: t("Partitions") }),
 						el("input", { class: "k-input kf-number", type: "number", min: String(info.partitions.length + 1), "aria-label": t("New number of partitions"), placeholder: String(info.partitions.length + 1), value: partitionsWanted, oninput: (event) => (partitionsWanted = event.target.value) }),
-						button(t("Add partitions"), async () => {
+						askButton(t("Add partitions"), () => t("It cannot be undone. Add?"), async () => {
 							try {
 								await kalem.call("addPartitions", { id: target.id, topic: target.topic, partitions: Number(partitionsWanted) });
 								partitionsWanted = "";
@@ -362,7 +361,7 @@ export function startTopic(kalem, t, app) {
 								error = failure.message;
 								render();
 							}
-						}, "small"),
+						}),
 						el("span", { class: "kf-divider" }),
 						el("span", { class: "k-muted k-small", text: t("These cannot be undone.") }),
 						el("span", { class: "k-spacer" }),

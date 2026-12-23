@@ -238,6 +238,8 @@ export async function activate(kalem) {
 	// --- The panes' calls ------------------------------------------------------------------------
 
 	const ui = (name, handler) => kalem.ui.handle(name, handler);
+	await ui("canOpenSettings", () => typeof kalem.ui.openSettings === "function");
+	await ui("openSettings", () => kalem.ui.openSettings());
 	await ui("state", async () => {
 		await loadContexts();
 		const version = await helm(["version", "--short"], { allowFail: true }).then((result) => (result.code === 0 ? result.out.trim() : ""), (error) => ({ error: error.message }));

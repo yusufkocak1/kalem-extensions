@@ -101,7 +101,7 @@ test("the SOAP client's test suites run their steps with properties, transfers a
 	await client.getByRole("button", { name: "Run suite" }).click();
 
 	await expect(client.locator(".soap-test-verdict")).toHaveText("Failed");
-	await expect(client.locator(".soap-test-summary")).toContainText("0 of 1 test cases passed");
+	await expect(client.locator(".soap-test-summary")).toContainText("0 of 1 test case passed");
 	const tree = client.locator(".soap-test-tree");
 	await expect(tree.locator('[data-step="Add"] .k-dot')).toHaveAttribute("data-status", "pass");
 	await expect(tree.locator('[data-step="CreateOrder"] .k-dot')).toHaveAttribute(
@@ -213,7 +213,7 @@ test("the SOAP client imports a SoapUI project's test suites and requests, and r
 	const dialog = client.locator(".soap-import-dialog");
 	await dialog.getByLabel("Text to import").fill(soapUiProject(soap.wsdl.replace("?wsdl", "")));
 	await expect(dialog.locator(".soap-import-counts")).toHaveText(
-		"1 test suites, 1 test cases, 6 steps, 1 requests",
+		"1 test suite, 1 test case, 6 steps, 1 request",
 	);
 	const left = dialog.locator(".soap-import-skipped");
 	await expect(left).toHaveCount(0);
@@ -466,7 +466,7 @@ test("the SOAP client keeps a SoapUI project over 5 MB, a WSDL and what is chang
 		await client.getByRole("button", { name: "Import", exact: true }).click();
 		const dialog = client.locator(".soap-import-dialog");
 		await dialog.getByLabel("Choose a file").setInputFiles(file);
-		await expect(dialog.locator(".soap-import-counts")).toHaveText("9 test suites, 81 test cases, 323 steps, 1 requests");
+		await expect(dialog.locator(".soap-import-counts")).toHaveText("9 test suites, 81 test cases, 323 steps, 1 request");
 		await expect(dialog.locator(".soap-import-skipped")).toHaveCount(0);
 		await dialog.getByRole("button", { name: action }).click();
 		await expect(dialog).toBeHidden({ timeout: 20_000 });

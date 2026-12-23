@@ -184,10 +184,19 @@ function highlighted(line) {
 
 const rowOf = new WeakMap();
 
+/** A line without the level that the label at its left already says. */
+function withoutLevel(entry) {
+	if (!entry.level) return entry.line;
+	const found = LEVEL_WORD.exec(entry.line.slice(0, 120));
+	if (found === null) return entry.line;
+	return `${entry.line.slice(0, found.index)}${entry.line.slice(found.index + found[0].length)}`;
+}
+const LEVEL_WORD = /\[(?:FATAL|SEVERE|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE) *\] ?|\b(?:FATAL|SEVERE|ERROR|WARN(?:ING)?|INFO|DEBUG|TRACE)\b:? */;
+
 function row(entry) {
 	const element = el("div", { class: "lv-entry", "data-level": entry.level ?? "none" }, [
 		el("span", { class: "lv-level", text: entry.level ? t(entry.level) : "" }),
-		el("div", { class: "lv-body" }, [highlighted(entry.line)]),
+		el("div", { class: "lv-body" }, [highlighted(pattern ? entry.line : withoutLevel(entry))]),
 	]);
 	if (entry.more.length > 0) {
 		const body = element.lastChild;

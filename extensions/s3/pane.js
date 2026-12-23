@@ -48,7 +48,7 @@ export function startPane(kalem, t, app) {
 		{ key: "region", label: t("Region"), placeholder: "eu-central-1", mono: true },
 		{ key: "accessKey", label: t("Access key"), mono: true },
 		{ key: "secretKey", label: t("Secret key"), type: "password" },
-		{ key: "savePassword", label: t("Save the secret key (kept with Kalem's data, not encrypted)"), type: "check" },
+		{ key: "savePassword", label: t("Save the secret key"), type: "check" },
 		{ key: "sessionToken", label: t("Session token (temporary credentials, optional)"), type: "password" },
 		{ key: "buckets", label: t("Buckets (when the key may not list them)"), placeholder: "reports, archive", mono: true },
 		{ key: "pathStyle", label: t("Path-style addresses (MinIO, Ceph and most S3-compatible servers)"), type: "check" },
@@ -65,10 +65,14 @@ export function startPane(kalem, t, app) {
 			values,
 			onTest: async (input) => t("Connected: {0} buckets", await kalem.call("test", input)),
 			onSave: async (input) => {
-				await kalem.call("save", { ...input, id: editing.id });
+				const id = await kalem.call("save", { ...input, id: editing.id });
 				open.delete(editing.id);
 				editing = null;
 				render();
+				return id;
+			},
+			onConnect: (id) => {
+				void toggle(state.connections.find((each) => each.id === id));
 			},
 			onCancel: () => {
 				editing = null;
@@ -155,7 +159,7 @@ export function startPane(kalem, t, app) {
 	function render() {
 		if (held(render)) return;
 		mount(app,
-			el("div", { class: "k-toolbar x-toolbar" }, [el("span", { class: "x-title", text: "S3" }), el("span", { class: "k-spacer" }), iconButton("plus", t("New connection"), () => ((editing = {}), render()))]),
+			el("div", { class: "k-toolbar x-toolbar" }, [button(t("New connection"), () => ((editing = {}), render()), "small ghost", "plus")]),
 			notice ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: notice }), iconButton("close", t("Close"), () => ((notice = ""), render()))]) : null,
 			el("div", { class: "x-scroll" }, [
 				editing

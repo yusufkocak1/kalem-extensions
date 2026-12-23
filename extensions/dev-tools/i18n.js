@@ -1,3 +1,5 @@
+import { counted } from "./plural.js";
+
 const TR = {
 	"1700000000, 1700000000000, 2026-11-29T10:00:00+03:00… (empty: now)": "1700000000, 1700000000000, 2026-11-29T10:00:00+03:00… (boş: şimdi)",
 	"2 spaces": "2 boşluk",
@@ -146,7 +148,7 @@ const TR_PATTERNS = [
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) => {
-		const filled = (words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		const filled = (words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 		if (language !== "tr" || words[text] !== undefined) return filled;

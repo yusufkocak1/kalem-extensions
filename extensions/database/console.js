@@ -83,7 +83,7 @@ export function startConsole(kalem, t, app) {
 				const reply = await kalem.call("query", { id, sql: statement.text, maxRows });
 				const parts = reply.results.length === 0 ? [{ updateCount: 0 }] : reply.results;
 				parts.forEach((part, index) =>
-					results.push({ sql: statement.text, ...part, ms: reply.ms, warnings: index === 0 ? reply.warnings : [] }),
+					results.push({ sql: statement.text, ...part, uncommitted: !part.columns && session()?.autoCommit === false, ms: reply.ms, warnings: index === 0 ? reply.warnings : [] }),
 				);
 			} catch (error) {
 				results.push({ sql: statement.text, error: error.message, ms: Date.now() - started });
@@ -265,22 +265,28 @@ export function startConsole(kalem, t, app) {
 				el("pre", { class: "k-code wrap k-muted", text: result.sql }),
 			]);
 		if (!result.columns)
-			return el("div", { class: "k-empty dc-update" }, [
-				el("strong", { text: t("{0} rows affected", result.updateCount) }),
+			return el("div", { class: "dc-update k-scroll" }, [
+				el("div", { class: "dc-update-line" }, [
+					el("strong", { text: t("{0} rows affected", result.updateCount) }),
+					el("span", { class: "k-muted k-small", text: `${result.ms} ms` }),
+					...(result.uncommitted
+						? [
+								el("span", { class: "k-badge warn", text: t("Not committed yet") }),
+								button(t("Commit"), () => void transaction("commit"), "small", "commit", { "aria-label": t("Commit these changes") }),
+								button(t("Rollback"), () => void transaction("rollback"), "small ghost", "undo", { "aria-label": t("Roll these changes back") }),
+							]
+						: []),
+				]),
 				el("pre", { class: "k-code wrap k-muted", text: result.sql.slice(0, 600) }),
-				session() && session().autoCommit === false ? el("span", { class: "k-badge warn", text: t("Not committed yet") }) : null,
 			]);
 		return resultTable(result);
 	}
 
 	function resultHead(result) {
-		if (!result || result.error) return null;
+		if (!result || result.error || (!result.columns && !result.warnings?.length)) return null;
 		return el("div", { class: "dc-result-head" }, [
 			el("span", { class: "k-muted k-small dc-count" }, [
-				result.columns
-					? t(result.truncated ? "First {0} rows" : "{0} rows", result.rows.length)
-					: t("{0} rows affected", result.updateCount),
-				` · ${result.ms} ms`,
+				...(result.columns ? [t(result.truncated ? "First {0} rows" : "{0} rows", result.rows.length), ` · ${result.ms} ms`] : []),
 			]),
 			result.warnings?.length ? el("span", { class: "k-badge warn", title: result.warnings.join("\n"), text: t("{0} warnings", result.warnings.length) }) : null,
 			el("span", { class: "dc-copied k-badge ok", hidden: true }),
@@ -463,6 +469,7 @@ export function startConsole(kalem, t, app) {
 			notice = "";
 			const next = await kalem.call("transaction", { id, action });
 			state.sessions[id] = next;
+			for (const result of results) result.uncommitted = false;
 		} catch (error) {
 			notice = error.message;
 		}

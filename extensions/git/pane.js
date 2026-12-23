@@ -150,7 +150,7 @@ export function startPane(kalem, t, app) {
 		const names = paths.slice(0, 5).map((path) => `• ${path}`);
 		if (paths.length > 5) names.push(t("and {0} more", paths.length - 5));
 		return [
-			t("{0} stopped: {1} files conflict.", label, paths.length),
+			t("{0} stopped: {1} files in conflict.", label, paths.length),
 			...names,
 			state.operation
 				? t("Fix each one under Merge Conflicts (or right-click to take yours or theirs), mark it as resolved, then press Continue. Abort takes everything back.")
@@ -301,9 +301,9 @@ export function startPane(kalem, t, app) {
 			branchButton,
 			...counts,
 			el("span", { class: "gp-sep" }),
-			tool("pull", t("Update Project…"), () => void updateProject(), { attrs: { disabled: enabled ? undefined : true } }),
+			tool("pull", t("Update Project…"), () => void updateProject(), { text: t("Pull"), attrs: { disabled: enabled ? undefined : true } }),
 			tool("commit", t("Commit…"), () => switchTab("changes"), { attrs: { disabled: enabled ? undefined : true } }),
-			tool("push", t("Push…"), () => void pushDialog(), { attrs: { disabled: enabled ? undefined : true } }),
+			tool("push", t("Push…"), () => void pushDialog(), { text: t("Push"), attrs: { disabled: enabled ? undefined : true } }),
 			tool("refresh", t("Fetch"), () => void run(t("Fetch"), () => call("fetch", { root })), { attrs: { disabled: enabled ? undefined : true } }),
 			busy !== null ? el("span", { class: "gp-busy" }, [el("span", { class: "k-spinner" }), el("span", { text: busy })]) : null,
 			el("span", { class: "k-spacer" }),

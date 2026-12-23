@@ -23,6 +23,10 @@ import { isSoapUiProject, parseSoapUiProject } from "./soapui.js";
 import { requestFields } from "./test-edits.js";
 import { defaultAssertion } from "./testing.js";
 import { createTests } from "./tests-ui.js";
+import { keyboardRows } from "./keys.js";
+import { fillCounts } from "./plural.js";
+
+keyboardRows("li.k-list-item:has(> .k-name), .rt-step-row");
 
 const kalem = window.kalem;
 const t = translator(kalem.language);
@@ -326,7 +330,7 @@ urlInput.addEventListener("paste", (event) => {
 		response = null;
 		responseTab = "body";
 		draw();
-		flash(importButton, t("Imported"));
+		flash(importButton, "");
 	} else openImport(text);
 });
 urlInput.addEventListener("keydown", (event) => {
@@ -341,30 +345,56 @@ const saveButton = el("button", { class: "k-button small", onclick: () => void s
 	icon("save"),
 	document.createTextNode(t("Save")),
 ]);
-const importButton = el("button", { class: "k-button ghost small", onclick: () => openImport() }, [
-	icon("download"),
-	document.createTextNode(t("Import")),
-]);
-const testButton = el(
+const importButton = el(
+	"button",
+	{ class: "k-button ghost icon small", title: t("Import"), "aria-label": t("Import"), onclick: () => openImport() },
+	[icon("download")],
+);
+const moreButton = el(
 	"button",
 	{
-		class: "k-button ghost small",
-		title: t("Add to a test case"),
-		onclick: () => {
-			const name = request.name.trim() || `${request.method} ${request.url.split("?")[0].split("/").pop() || request.url}`.trim();
-			tests.addToCase({ type: "request", name, ...structuredClone(requestFields(request)), assertions: [defaultAssertion("status")] }, { suiteName: "TestSuite", caseName: "TestCase" });
-		},
+		class: "k-button ghost icon small",
+		title: t("More"),
+		"aria-label": t("More"),
+		"aria-haspopup": "menu",
+		onclick: () =>
+			openMenu(moreButton, [
+				{ label: t("Copy as cURL"), icon: "code", run: () => void copy(toCurl(resolveRequest(request, currentVars())), moreButton, "") },
+				{ label: t("Add to test"), icon: "check", run: addToTest },
+				{ label: `${t("Import")}…`, icon: "download", run: () => openImport() },
+			]),
 	},
-	[icon("check"), document.createTextNode(t("Add to test"))],
+	[icon("more")],
 );
-const curlButton = el(
-	"button",
-	{
-		class: "k-button ghost small",
-		onclick: () => void copy(toCurl(resolveRequest(request, currentVars())), curlButton),
-	},
-	[icon("code"), document.createTextNode(t("Copy as cURL"))],
-);
+
+function openMenu(anchor, items) {
+	const rect = anchor.getBoundingClientRect();
+	const box = el(
+		"div",
+		{ class: "rest-menu", role: "menu", popover: "auto" },
+		items.map((item) =>
+			el("button", { type: "button", role: "menuitem", class: "rest-menu-item", onclick: () => (box.hidePopover(), item.run()) }, [icon(item.icon), el("span", { text: item.label })]),
+		),
+	);
+	box.style.top = `${rect.bottom + 4}px`;
+	box.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
+	box.addEventListener("toggle", (event) => event.newState === "closed" && box.remove());
+	box.addEventListener("keydown", (event) => {
+		const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+		if (step === undefined) return;
+		event.preventDefault();
+		const all = [...box.children];
+		all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus();
+	});
+	document.body.append(box);
+	box.showPopover();
+	box.firstElementChild.focus();
+}
+
+function addToTest() {
+		const name = request.name.trim() || `${request.method} ${request.url.split("?")[0].split("/").pop() || request.url}`.trim();
+	tests.addToCase({ type: "request", name, ...structuredClone(requestFields(request)), assertions: [defaultAssertion("status")] }, { suiteName: "TestSuite", caseName: "TestCase" });
+}
 
 const currentVars = () =>
 	variablesOf(data.environments.find((each) => each.id === data.environment));
@@ -443,6 +473,32 @@ function textInput(value, onInput, attrs = {}) {
 	return input;
 }
 
+/** A secret's box, shown as dots until its eye is pressed; a {{variable}} is no secret and is read as it is. */
+function secretInput(value, onInput, placeholder = "") {
+	const input = textInput(value, (next) => (onInput(next), draw()), { placeholder, autocomplete: "off" });
+	let shown = false;
+	const eye = el(
+		"button",
+		{
+			class: "k-button ghost icon small",
+			type: "button",
+			onclick: () => {
+				shown = !shown;
+				draw();
+			},
+		},
+		[icon("eye")],
+	);
+	const draw = () => {
+		input.type = shown || input.value === "" || /^\{\{[^}]*\}\}$/.test(input.value) ? "text" : "password";
+		eye.title = t(shown ? "Hide" : "Show");
+		eye.setAttribute("aria-label", eye.title);
+		eye.setAttribute("aria-pressed", String(shown));
+	};
+	draw();
+	return el("span", { class: "rest-secret" }, [input, eye]);
+}
+
 /** The auth's type and fields; `redraw` after a choice, `changed` after typing. */
 function authEditor(auth, redraw, changed = () => {}) {
 	const set = (key) => (value) => {
@@ -454,9 +510,7 @@ function authEditor(auth, redraw, changed = () => {}) {
 			? [
 					labelled(
 						t("Token"),
-						textInput(auth.token, set("token"), {
-							placeholder: "{{token}}",
-						}),
+						secretInput(auth.token, set("token"), "{{token}}"),
 					),
 				]
 			: auth.type === "basic"
@@ -758,7 +812,7 @@ async function save() {
 	flash(saveButton, t("Saved"));
 }
 
-async function copy(text, button) {
+async function copy(text, button, done = t("Copied")) {
 	try {
 		await navigator.clipboard.writeText(text);
 	} catch {
@@ -769,7 +823,7 @@ async function copy(text, button) {
 		document.execCommand("copy");
 		area.remove();
 	}
-	flash(button, t("Copied"));
+	flash(button, done);
 }
 
 function flash(button, text) {
@@ -1005,7 +1059,7 @@ function openImport(initial = "") {
 				el("strong", { text: t("Its tests too") }),
 				el("span", {
 					class: "k-muted k-small",
-					text: Object.entries(values).reduce((text, [key, value]) => text.replace(`{${key}}`, String(value)), t("{suites} test suites, {cases} test cases, {steps} steps, {checks} assertions")),
+					text: fillCounts(t("{suites} test suites, {cases} test cases, {steps} steps, {checks} assertions"), values),
 				}),
 			]),
 			...(withTests
@@ -1040,9 +1094,9 @@ function openImport(initial = "") {
 				taking
 					? count === 0
 						? t("Add the tests")
-						: t("Add {n} requests and the tests").replace("{n}", String(count))
+						: fillCounts(t("Add {n} requests and the tests"), { n: String(count) })
 					: count > 1
-					? t("Add {n} to the collection").replace("{n}", String(count))
+					? fillCounts(t("Add {n} to the collection"), { n: String(count) })
 					: t("Add to collection"),
 			),
 		);
@@ -1074,16 +1128,13 @@ function openImport(initial = "") {
 				el("span", { class: "k-badge ok", text: FORMATS[found.format] ?? found.format }),
 				el("span", {
 					class: "k-muted k-small",
-					text: count === 1 ? t("1 request") : t("{n} requests").replace("{n}", String(count)),
+					text: count === 1 ? t("1 request") : fillCounts(t("{n} requests"), { n: String(count) }),
 				}),
 				...(found.variables?.length
 					? [
 							el("span", {
 								class: "k-muted k-small",
-								text: t("{n} variables, as an environment").replace(
-									"{n}",
-									String(found.variables.length),
-								),
+								text: fillCounts(t("{n} variables, as an environment"), { n: String(found.variables.length) }),
 							}),
 						]
 					: []),
@@ -1102,7 +1153,7 @@ function openImport(initial = "") {
 								each.headers.length === 1
 									? t("1 header")
 									: each.headers.length > 1
-										? t("{n} headers").replace("{n}", String(each.headers.length))
+										? fillCounts(t("{n} headers"), { n: String(each.headers.length) })
 										: "",
 								each.body.mode !== "none" ? (BODY_LABELS[each.body.mode] ?? "") : "",
 								each.auth.type !== "none" ? each.auth.type : "",
@@ -1255,17 +1306,19 @@ const newButton = el(
 	[icon("plus")],
 );
 const requestsSide = el("div", { class: "rest-side-part" }, [
-	el("div", { class: "rest-side-search k-search" }, [icon("search"), sideSearch]),
+	el("div", { class: "rest-side-tools" }, [
+		el("div", { class: "rest-side-search k-search" }, [icon("search"), sideSearch]),
+		newButton,
+		importButton,
+	]),
 	el("div", { class: "k-scroll k-grow" }, [sideList]),
 ]);
 const requestMain = el("main", { class: "rest-main" }, [
 	el("div", { class: "k-toolbar rest-toolbar" }, [
 		nameInput,
 		el("span", { class: "k-spacer" }),
-		importButton,
-		curlButton,
-		testButton,
 		saveButton,
+		moreButton,
 	]),
 	el("div", { class: "rest-line" }, [
 		el("div", { class: "k-group" }, [methodSelect, urlInput, sendButton]),
@@ -1283,17 +1336,10 @@ const requestMain = el("main", { class: "rest-main" }, [
 app.append(
 	el("div", { class: "rest-layout" }, [
 		el("aside", { class: "k-sidebar rest-side" }, [
-			el("div", { class: "rest-side-head" }, [
-				sideTabs,
-				newButton,
-			]),
+			el("div", { class: "rest-side-head" }, [sideTabs]),
+			el("div", { class: "rest-side-env" }, [icon("globe"), envSelect, envButton]),
 			requestsSide,
 			tests.side,
-			el("div", { class: "rest-side-foot" }, [
-				el("span", { class: "k-muted", title: t("Environment") }, [icon("globe")]),
-				envSelect,
-				envButton,
-			]),
 		]),
 		requestMain,
 		tests.main,

@@ -1,5 +1,6 @@
 import { el, icon } from "./highlight.js";
 import { LIMITS, percentile } from "./loadtest.js";
+import { fillCounts } from "./plural.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}) => {
@@ -59,7 +60,7 @@ export function createLoadTest({ kalem, t, request, confirm, title }) {
 	};
 	const total = el("span", { class: "k-muted k-small soap-load-total" });
 	const drawTotal = () =>
-		(total.textContent = t("{n} calls in all").replace("{n}", (plan.users * plan.iterations).toLocaleString(kalem.language)));
+		(total.textContent = fillCounts(t("{n} calls in all"), { n: (plan.users * plan.iterations).toLocaleString(kalem.language) }));
 	const startButton = el("button", { class: "k-button primary", onclick: () => void start() }, [
 		icon("play"),
 		document.createTextNode(t("Start")),
@@ -185,9 +186,9 @@ export function createLoadTest({ kalem, t, request, confirm, title }) {
 				el("strong", { text: `${ms(near.p95)}` }),
 				el("span", { class: "k-muted", text: ` p95 · ${seconds(near.from)}–${seconds(near.from + slot)}` }),
 				el("br"),
-				el("span", { text: `p50 ${ms(near.p50)} · ${t("{n} calls").replace("{n}", near.count)}` }),
+				el("span", { text: `p50 ${ms(near.p50)} · ${fillCounts(t("{n} calls"), { n: near.count })}` }),
 				...(near.errors > 0
-					? [el("br"), el("span", { class: "soap-load-tip-error", text: t("{n} errors").replace("{n}", near.errors) })]
+					? [el("br"), el("span", { class: "soap-load-tip-error", text: fillCounts(t("{n} errors"), { n: near.errors }) })]
 					: []),
 			);
 			tip.hidden = false;
@@ -227,8 +228,8 @@ export function createLoadTest({ kalem, t, request, confirm, title }) {
 		status.textContent = run
 			? run.done
 				? run.stopped
-					? t("Stopped after {n} calls.").replace("{n}", done)
-					: t("Done: {n} calls.").replace("{n}", done)
+					? fillCounts(t("Stopped after {n} calls."), { n: done })
+					: fillCounts(t("Done: {n} calls."), { n: done })
 				: `${done} / ${all} · ${run.endpoint}`
 			: "";
 	}

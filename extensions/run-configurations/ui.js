@@ -127,6 +127,41 @@ function appendText(target, stream, text) {
 	}
 }
 
+/** The projects found in the folder, each added with a click. */
+function suggested() {
+	const box = el("div", { class: "suggested", hidden: true });
+	void kalem.call("suggestions").then((found) => {
+		if (found.length === 0) return;
+		box.hidden = false;
+		box.replaceChildren(
+			el("span", { class: "k-section-title", text: t("Found in this folder") }),
+			...found.map((each) =>
+				el(
+					"button",
+					{
+						class: "k-list-item suggestion",
+						type: "button",
+						title: t("Add this configuration"),
+						onclick: async () => {
+							const next = await attempt(() => kalem.call("save", { configurations: [...state.configurations, each], selected: each.name }));
+							if (next === undefined) return;
+							state = next;
+							renderSelect();
+							showOutput();
+						},
+					},
+					[
+						el("span", { class: "type-badge", "data-type": each.type, text: TYPE_MARKS[each.type] ?? "?", "aria-hidden": "true" }),
+						el("span", { class: "k-grow", text: each.name }),
+						icon("plus"),
+					],
+				),
+			),
+		);
+	}, () => {});
+	return box;
+}
+
 function showOutput() {
 	const chunks = current === null ? [] : (outputs.get(current) ?? []);
 	view.output.replaceChildren();
@@ -141,6 +176,7 @@ function showOutput() {
 				none && state.folder !== null
 					? el("button", { class: "k-button primary", type: "button", onclick: () => void openEditor() }, [icon("plus"), document.createTextNode(t("Add a configuration"))])
 					: null,
+				none ? suggested() : null,
 			].filter(Boolean)),
 		);
 		return;

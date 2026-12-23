@@ -1,4 +1,4 @@
-import { lineChart } from "./chart.js";
+import { MAX_SERIES, lineChart } from "./chart.js";
 import { button, copyText, el, held, icon, iconButton, mount } from "./dom.js";
 import { formatValue, seriesName } from "./promql.js";
 
@@ -28,6 +28,9 @@ export function startQuery(kalem, t, app) {
 	let history = [];
 	let refreshing = null;
 	let every = 0;
+	/** The names of the series left out of the chart. */
+	const hidden = new Set();
+	let chart = null;
 
 	kalem.onEditorData(async (data) => {
 		target = data;
@@ -63,6 +66,8 @@ export function startQuery(kalem, t, app) {
 		return [{ name: result.kind, last: result.result[1] }];
 	}
 
+	const drawn = (index) => result?.kind === "matrix" && index < MAX_SERIES;
+
 	function table(list) {
 		return el("table", { class: "x-table pm-series" }, [
 			el("thead", {}, [el("tr", {}, [el("th", { text: t("Series") }), el("th", { class: "num", text: result?.kind === "matrix" ? t("Last") : t("Value") })])]),
@@ -70,8 +75,18 @@ export function startQuery(kalem, t, app) {
 				"tbody",
 				{},
 				list.map((each, index) =>
-					el("tr", {}, [
-						el("td", { class: "x-mono wrap" }, [result?.kind === "matrix" && index < 8 ? el("span", { class: "pm-swatch", style: `background: var(--series-${index + 1})` }) : null, el("span", { text: ` ${each.name}` })]),
+					el("tr", drawn(index) ? {
+						class: "clickable pm-toggle",
+						"aria-selected": "false",
+						"data-hidden": String(hidden.has(each.name)),
+						title: t("Click to hide or show it in the chart"),
+						onclick: (event) => {
+							if (!hidden.delete(each.name)) hidden.add(each.name);
+							event.currentTarget.dataset.hidden = String(hidden.has(each.name));
+							chart?.draw();
+						},
+					} : {}, [
+						el("td", { class: "x-mono wrap" }, [drawn(index) ? el("span", { class: "pm-swatch", style: `background: var(--series-${index + 1})` }) : null, el("span", { text: ` ${each.name}` })]),
 						el("td", { class: "num", title: String(each.last), text: formatValue(each.last, kalem.language) }),
 					]),
 				),
@@ -99,6 +114,7 @@ export function startQuery(kalem, t, app) {
 		});
 		const list = series();
 		const focused = document.activeElement?.classList.contains("pm-expr");
+		chart = result?.kind === "matrix" && list.length > 0 ? lineChart({ series: list, hidden, start: result.start, end: result.end, language: kalem.language, label: expr }) : null;
 		mount(
 			app,
 			el("div", { class: "k-toolbar x-toolbar pm-toolbar" }, [
@@ -124,7 +140,7 @@ export function startQuery(kalem, t, app) {
 			error ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: error })]) : null,
 			el("div", { class: "x-scroll pm-body" }, [
 				!result && !loading && !error ? el("div", { class: "k-empty" }, [el("div", { class: "k-empty-icon" }, [icon("chart")]), el("strong", { text: t("Write a PromQL query") }), el("p", { text: t("Pick a metric from the list as you type; Enter runs it.") })]) : null,
-				result?.kind === "matrix" && list.length > 0 ? lineChart({ series: list, start: result.start, end: result.end, language: kalem.language, label: expr }) : null,
+				chart?.root ?? null,
 				result?.kind === "matrix" && list.length > 8 ? el("div", { class: "k-notice warn x-notice" }, [icon("alert"), el("span", { text: t("The chart shows the first 8 of {0} series; narrow the query (sum by, topk) to see the rest.", list.length) })]) : null,
 				result && list.length === 0 ? el("div", { class: "x-empty-small", text: t("The query found no series.") }) : null,
 				list.length > 0 ? table(list) : null,

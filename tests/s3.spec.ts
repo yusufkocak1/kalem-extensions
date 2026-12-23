@@ -72,7 +72,7 @@ test("the S3 extension browses buckets like folders, edits text files, renames, 
 	const downloads = await tempDir("s3-down");
 	await stubOpenDialog(app, [downloads]);
 	await bucket.getByRole("button", { name: "Download to…" }).click();
-	await expect(bucket.locator(".fb-status")).toContainText("Downloaded 1 files to");
+	await expect(bucket.locator(".fb-status")).toContainText("Downloaded 1 file to");
 	expect(await readFile(join(downloads, "summary.json"), "utf8")).toContain('"total": 42');
 
 	const local = join(await tempDir("s3-up"), "notes.md");

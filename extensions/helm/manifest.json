@@ -1,7 +1,7 @@
 {
   "id": "kalem.helm",
   "name": "Helm",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "See the releases of a cluster, compare and change their values, upgrade and roll back, and install charts after a dry run. Uses your own helm and kubeconfig.",
   "descriptions": { "tr": "Cluster'daki release'leri görün, değerlerini karşılaştırıp değiştirin, yükseltin, geri alın; chart'ları deneme çalıştırmasından sonra kurun. Kendi helm'inizi ve kubeconfig'inizi kullanır." },
   "publisher": "Kalem",

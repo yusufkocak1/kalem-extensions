@@ -79,7 +79,7 @@
 
 .dt-area {
 	min-height: 120px;
-	height: 180px;
+	height: max(180px, calc(100vh - 210px));
 	padding: 10px;
 	resize: vertical;
 	font-size: 12.5px;
@@ -87,7 +87,7 @@
 }
 
 .dt-token {
-	height: 150px;
+	height: max(150px, calc(100vh - 330px));
 	word-break: break-all;
 }
 
@@ -97,11 +97,11 @@
 }
 
 .dt-uuids {
-	height: 200px;
+	height: max(200px, calc(100vh - 190px));
 }
 
 .dt-code {
-	max-height: 420px;
+	max-height: max(420px, calc(100vh - 170px));
 	margin: 0;
 	border: 1px solid var(--k-soft-line);
 	border-radius: var(--k-radius);

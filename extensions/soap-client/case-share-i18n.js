@@ -20,7 +20,7 @@ export const SHARE_TR = {
 	"You and the sender both changed this. Choose it to take the sender's.": "Bunu hem siz hem gönderen değiştirmiş. Gönderenin değerini almak için seçin.",
 	"The passwords and tokens go into the file as they are. Give it only to someone who may have them.": "Parola ve token'lar dosyaya olduğu gibi yazılır. Dosyayı yalnızca bunları görebilecek birine verin.",
 	"There is no password or token in its settings. What is written in a body or a script goes as it is.": "Ayarlarında parola ya da token yok. Gövdeye veya script'e yazılanlar olduğu gibi gider.",
-	"{n} passwords and tokens stay out: the other side fills in its own. What is written in a body or a script goes as it is.": "{n} parola/token dosyaya yazılmaz; karşı taraf kendininkini girer. Gövdeye veya script'e yazılanlar olduğu gibi gider.",
+	"Passwords and tokens stay out ({n}): the other side fills in its own. What is written in a body or a script goes as it is.": "{n} parola/token dosyaya yazılmaz; karşı taraf kendininkini girer. Gövdeye veya script'e yazılanlar olduğu gibi gider.",
 	"Save to a folder…": "Klasöre kaydet…",
 	"Saved: {path}": "Kaydedildi: {path}",
 	"Copy": "Kopyala",

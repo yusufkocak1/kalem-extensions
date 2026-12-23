@@ -914,7 +914,7 @@
 
 .soap-step-delay {
 	background: color-mix(in srgb, var(--k-warn) 16%, transparent);
-	color: var(--k-warn);
+	color: color-mix(in srgb, var(--k-warn) 45%, var(--k-text));
 	font-family: inherit;
 	font-style: normal;
 	font-size: 11px;
@@ -2321,4 +2321,24 @@
 	color: var(--k-error);
 	font-size: 12px;
 	white-space: nowrap;
+}
+
+/* Small to see, large enough to click. */
+.soap-caret,
+.soap-tree-caret {
+	position: relative;
+}
+
+.soap-caret::before,
+.soap-tree-caret::before {
+	position: absolute;
+	inset: calc(50% - 12px);
+	content: "";
+}
+
+.soap-welcome-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
 }

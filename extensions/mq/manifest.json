@@ -1,7 +1,7 @@
 {
   "id": "kalem.mq",
   "name": "Message Queues",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "See the queues of RabbitMQ, ActiveMQ, Artemis and IBM MQ, look at their messages, send new ones and replay a dead-letter queue. Works through the brokers' web APIs.",
   "descriptions": { "tr": "RabbitMQ, ActiveMQ, Artemis ve IBM MQ kuyruklarını görün, mesajlarına bakın, yenilerini gönderin, dead-letter kuyruğunu geri taşıyın. Broker'ların web API'leri üzerinden çalışır." },
   "publisher": "Kalem",
@@ -19,7 +19,8 @@
     "panes": [
       {
         "id": "brokers",
-        "title": "Queues",
+        "title": "Message Queues",
+        "titles": { "tr": "Mesaj Kuyrukları" },
         "dock": "right",
         "icon": ["M4 13l3-8h10l3 8v6H4z", "M4 13h5l1 2h4l1-2h5"]
       }

@@ -7,6 +7,8 @@ export function startPane(kalem, t, app) {
 	let notice = "";
 	let progress = "";
 	const asking = new Set();
+	/** The connection whose further actions are shown under it, where the row has no room for them. */
+	let more = null;
 	const busy = new Set();
 	const errors = new Map();
 
@@ -60,7 +62,7 @@ export function startPane(kalem, t, app) {
 		{ key: "password", label: t("Password"), type: "password", show: (values) => values.auth !== "key" },
 		{ key: "keyFile", label: t("Private key file (empty: ~/.ssh/id_ed25519, id_ecdsa, id_rsa)"), placeholder: "~/.ssh/id_ed25519", mono: true, show: (values) => values.auth === "key" },
 		{ key: "passphrase", label: t("Passphrase of the key (if it has one)"), type: "password", show: (values) => values.auth === "key" },
-		{ key: "savePassword", label: t("Save the password (kept with Kalem's data, not encrypted)"), type: "check" },
+		{ key: "savePassword", label: t("Save the password"), type: "check" },
 		{ key: "startPath", label: t("Folder to open (empty: the home folder)"), placeholder: "/var/log", mono: true },
 		{ key: "readOnly", label: t("Read-only: no uploads, changes or deletes, and the assistant may not run commands"), type: "check" },
 		isNew ? null : { key: "fingerprint", label: t("Host key (saved the first time; clear it if the server was reinstalled)"), mono: true },
@@ -79,9 +81,13 @@ export function startPane(kalem, t, app) {
 				return t("Connected: {0}, host key {1}", info.server, info.fingerprint);
 			},
 			onSave: async (input) => {
-				await kalem.call("save", { ...input, id: editing.id });
+				const id = await kalem.call("save", { ...input, id: editing.id });
 				editing = null;
 				render();
+				return id;
+			},
+			onConnect: (id) => {
+				void open(state.connections.find((each) => each.id === id));
 			},
 			onCancel: () => {
 				editing = null;
@@ -121,13 +127,24 @@ export function startPane(kalem, t, app) {
 								render();
 							}
 						}),
-						session ? iconButton("unplug", t("Disconnect"), () => kalem.call("disconnect", { id: connection.id })) : null,
-						iconButton("edit", t("Edit"), () => ((editing = { id: connection.id }), render())),
-						confirmButton("trash", t("Remove"), t("Remove?"), () => kalem.call("removeConnection", { id: connection.id })),
+						el("span", { class: "ssh-wide" }, [
+							session ? iconButton("unplug", t("Disconnect"), () => kalem.call("disconnect", { id: connection.id })) : null,
+							iconButton("edit", t("Edit"), () => ((editing = { id: connection.id }), render())),
+							confirmButton("trash", t("Remove"), t("Remove?"), () => kalem.call("removeConnection", { id: connection.id })),
+						]),
+						iconButton("more", t("More"), () => ((more = more === connection.id ? null : connection.id), render()), { class: "k-button small ghost icon ssh-more", "aria-expanded": String(more === connection.id) }),
 					]),
 				],
 			),
 		];
+		if (more === connection.id)
+			out.push(
+				el("div", { class: "ssh-menu" }, [
+					session ? button(t("Disconnect"), () => ((more = null), kalem.call("disconnect", { id: connection.id })), "small ghost", "unplug") : null,
+					button(t("Edit"), () => ((more = null), (editing = { id: connection.id }), render()), "small ghost", "edit"),
+					confirmButton("trash", t("Remove"), t("Remove?"), () => ((more = null), kalem.call("removeConnection", { id: connection.id }))),
+				]),
+			);
 		if (asking.has(connection.id)) {
 			const input = el("input", { class: "k-input", type: "password", placeholder: t("Password"), "aria-label": t("Password"), onkeydown: (event) => event.key === "Enter" && open(connection, { password: input.value }) });
 			out.push(el("div", { class: "x-ask" }, [input, button(t("Connect"), () => open(connection, { password: input.value }), "primary small")]));
@@ -141,7 +158,7 @@ export function startPane(kalem, t, app) {
 		if (held(render)) return;
 		mount(
 			app,
-			el("div", { class: "k-toolbar x-toolbar" }, [el("span", { class: "x-title", text: "SSH" }), el("span", { class: "k-spacer" }), iconButton("plus", t("New connection"), () => ((editing = {}), render()))]),
+			el("div", { class: "k-toolbar x-toolbar" }, [button(t("New connection"), () => ((editing = {}), render()), "small ghost", "plus")]),
 			notice ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: notice }), iconButton("close", t("Close"), () => ((notice = ""), render()))]) : null,
 			el("div", { class: "x-scroll" }, [
 				editing

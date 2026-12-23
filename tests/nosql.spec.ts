@@ -89,7 +89,7 @@ test("MongoDB: the driver is fetched, databases and collections are browsed, doc
 	await mongoConnection(pane, mongo.uri);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toHaveText("Connected: MongoDB 7.0.12", { timeout: 120_000 });
-	await pane.getByRole("button", { name: "Save" }).click();
+	await pane.getByRole("button", { name: "Save", exact: true }).click();
 
 	await pane.locator(".ns-connection").click();
 	await expect(pane.locator(".ns-connection")).toHaveAttribute("data-connected", "true");
@@ -182,7 +182,7 @@ test("Couchbase: buckets, scopes and collections; a primary index when listing n
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toHaveText("Couchbase refused the user name or password.");
 	await pane.getByLabel("Password", { exact: true }).fill(COUCHBASE_PASSWORD);
-	await pane.getByRole("button", { name: "Save" }).click();
+	await pane.getByRole("button", { name: "Save", exact: true }).click();
 
 	await pane.locator(".ns-connection").click();
 	await expect(pane.locator('.ns-bucket[data-bucket="travel-sample"]')).toContainText("3 items");
@@ -253,10 +253,10 @@ test("a read-only Couchbase connection writes nothing, and the assistant reads t
 	const { app, page } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
 	const pane = await start(page, app, { "Maven repository": maven.url });
 	await mongoConnection(pane, mongo.uri);
-	await pane.getByRole("button", { name: "Save" }).click();
+	await pane.getByRole("button", { name: "Save", exact: true }).click();
 	await couchbaseConnection(pane, couchbase.port, { name: "Prod CB", readOnly: true });
 	await pane.getByText("Save the password").click();
-	await pane.getByRole("button", { name: "Save" }).click();
+	await pane.getByRole("button", { name: "Save", exact: true }).click();
 
 	const prod = pane.locator('.ns-connection:has-text("Prod CB")');
 	await expect(prod.locator(".k-badge")).toHaveText("read-only");

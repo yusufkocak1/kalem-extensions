@@ -1,4 +1,7 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Click to hide or show it in the chart": "Grafikte gizlemek ya da göstermek için tıklayın",
 	"{0} did not answer with JSON: is it the right address?": "{0} JSON ile yanıt vermedi: adres doğru mu?",
 	"{0} down": "{0} çökmüş",
 	"{0} firing": "{0} alarm",
@@ -68,7 +71,10 @@ const TR = {
 	"Rules": "Kurallar",
 	"Run": "Çalıştır",
 	"Save": "Kaydet",
-	"Save the password or token (kept with Kalem's data, not encrypted)": "Parolayı ya da token'ı kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
+	"Save and connect": "Kaydet ve bağlan",
+	"Kept encrypted on this computer": "Bu bilgisayarda şifreli tutulur",
+	"Kept with Kalem's data, not encrypted": "Kalem'in verileriyle, şifrelenmeden tutulur",
+	"Save the password or token": "Parolayı ya da token'ı kaydet",
 	"Series": "Seri",
 	"Service account token": "Service account token",
 	"Since": "Başlangıç",
@@ -92,5 +98,5 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
 }

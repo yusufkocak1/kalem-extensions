@@ -258,6 +258,10 @@ async function render() {
 	stage.hidden = views.size === 0;
 }
 
+/** The terminals opened by the command, which come before the pane opens one of its own. */
+let asked = 0;
+let openedItself = Number.NEGATIVE_INFINITY;
+
 kalem.onMessage((message) => {
 	if (message.type === "output") {
 		const view = views.get(message.id);
@@ -269,7 +273,12 @@ kalem.onMessage((message) => {
 		}
 		if (message.type === "exit" && views.has(message.id)) views.get(message.id).info.alive = false;
 		render();
-	} else if (message.type === "new") open(message.cwd ?? undefined);
+	} else if (message.type === "new") {
+		asked++;
+		// The command that shows the pane asks for a terminal too: the one just opened is it.
+		if (message.cwd || performance.now() - openedItself > 3000) open(message.cwd ?? undefined);
+		openedItself = Number.NEGATIVE_INFINITY;
+	}
 });
 
 kalem.onSettingsChanged(async () => {
@@ -284,4 +293,7 @@ const first = await kalem.call("list");
 fontSize = first.fontSize;
 for (const info of first.terminals) attach(info, info.buffer);
 if (first.terminals.length > 0) select(first.terminals.at(-1).id);
-else await render();
+else if (asked === 0) {
+	openedItself = performance.now();
+	await open();
+}

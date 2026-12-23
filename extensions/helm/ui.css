@@ -151,6 +151,7 @@
 }
 
 .hm-row:hover .hm-actions,
+.hm-row[aria-selected="true"] .hm-actions,
 .hm-row:focus-within .hm-actions {
 	visibility: visible;
 }
@@ -532,4 +533,9 @@
 		flex: 1 1 110px;
 		width: auto;
 	}
+}
+
+.hm-missing-actions {
+	display: flex;
+	gap: 8px;
 }

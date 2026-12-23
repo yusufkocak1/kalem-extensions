@@ -1,3 +1,5 @@
+import { counted } from "./plural.js";
+
 const TR = {
 	Logs: "Loglar",
 	"Open a Log File…": "Log Dosyası Aç…",
@@ -52,7 +54,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

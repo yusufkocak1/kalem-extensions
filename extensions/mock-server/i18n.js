@@ -1,4 +1,7 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Add the first route": "İlk route'u ekle",
 	"Delete the route?": "Route silinsin mi?",
 	"Delete the server and its routes?": "Sunucu ve route'ları silinsin mi?",
 	"0 picks a free port.": "0 boş bir port seçer.",
@@ -113,7 +116,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

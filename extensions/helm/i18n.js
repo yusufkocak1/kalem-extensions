@@ -1,4 +1,9 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Helm is not ready": "Helm hazır değil",
+	"Try again": "Yeniden dene",
+	"Open settings": "Ayarları aç",
 	"A folder with a Chart.yaml is a chart: open the project that holds one.": "Chart.yaml içeren bir klasör bir chart'tır: içinde chart olan projeyi açın.",
 	"About the chart": "Chart hakkında",
 	"Add a repository": "Repo ekle",
@@ -113,7 +118,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

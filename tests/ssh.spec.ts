@@ -107,7 +107,7 @@ test("the SSH extension browses a server's files, edits them, uploads, downloads
 	await stubOpenDialog(app, [downloads]);
 	await rows.filter({ hasText: "logs" }).click();
 	await files.getByRole("button", { name: "Download to…" }).click();
-	await expect(files.locator(".fb-status")).toContainText("Downloaded 1 files to");
+	await expect(files.locator(".fb-status")).toContainText("Downloaded 1 file to");
 	expect(await readFile(join(downloads, "logs", "app.log"), "utf8")).toContain("ERROR disk full");
 
 	await files.getByRole("button", { name: "New folder" }).click();
@@ -137,9 +137,11 @@ test("the SSH extension browses a server's files, edits them, uploads, downloads
 	await expect(terminal.locator(".ssh-entry").last().locator(".ssh-stderr")).toContainText("No such file");
 	await expect(terminal.locator(".ssh-entry").last().locator(".ssh-exit")).toHaveText(/^exit [12]$/);
 
-	await pane.locator(".ssh-connection").getByRole("button", { name: "Disconnect" }).click();
+	await pane.locator(".ssh-connection").getByRole("button", { name: "More" }).click();
+	await pane.locator(".ssh-menu").getByRole("button", { name: "Disconnect" }).click();
 	await expect(pane.locator(".ssh-connection")).toHaveAttribute("data-connected", "false");
-	await pane.locator(".ssh-connection").getByRole("button", { name: "Edit" }).click();
+	await pane.locator(".ssh-connection").getByRole("button", { name: "More" }).click();
+	await pane.locator(".ssh-menu").getByRole("button", { name: "Edit" }).click();
 	await expect(pane.getByLabel("Host key (saved the first time")).toHaveValue(/^SHA256:/);
 	await pane.getByLabel("Host key (saved the first time").fill("SHA256:somethingelse");
 	await pane.getByRole("button", { name: "Save", exact: true }).click();

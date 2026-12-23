@@ -18,10 +18,17 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DATA = ["elasticsearch", "kafka", "mq", "nosql", "prometheus", "redis", "s3", "ssh", "terminal"];
+const CONNECTED = DATA.filter((name) => name !== "terminal");
 const TESTING = ["rest-client", "soap-client"];
 /** The files of shared/ and the extensions with a copy, as each is packed and published on its own. */
 export const SHARED = {
 	"dom.js": DATA,
+	"form.js": CONNECTED,
+	"plural.js": ["database", "dev-tools", "elasticsearch", "git", "graylog", "helm", "jenkins", "kafka", "kubernetes", "log-viewer", "mock-server", "mq", "nosql", "prometheus", "redis", "run-configurations", "s3", "sonarqube", "ssh", "terminal", "rest-client", "soap-client"],
+	"setup.js": ["graylog", "helm", "jenkins", "kubernetes", "sonarqube"],
+	"keys.js": ["elasticsearch", "kafka", "mq", "prometheus", "redis", "database", "nosql", "s3", "ssh", "soap-client", "rest-client", "helm", "kubernetes", "graylog"],
+	"connections.js": [...CONNECTED, "database"],
+	"browser.js": ["s3", "ssh"],
 	"common.css": [...DATA, "helm", "kubernetes"],
 	...Object.fromEntries(
 		["groovy.js", "groovy-dates.js", "groovy-library.js", "groovy-parser.js", "groovy-values.js", "store.js", "soapui-project.js", "case-file.js", "case-save.js", "case-share-ui.js", "case-share-i18n.js", "case-share.css"].map((name) => [name, TESTING]),

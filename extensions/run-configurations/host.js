@@ -9,6 +9,7 @@ import {
 	WATCHER_SOURCE,
 } from "./hotswap.js";
 import { translator } from "./i18n.js";
+import { suggestions } from "./suggest.js";
 import {
 	localUrlIn,
 	parseEnv,
@@ -566,6 +567,7 @@ export async function activate(kalem) {
 		await refreshStatus();
 		return state();
 	});
+	await kalem.ui.handle("suggestions", () => (folder === null ? [] : suggestions(folder, kalem.fs, paths)));
 	await kalem.ui.handle("select", async (name) => {
 		selected = typeof name === "string" ? name : selected;
 		await refreshStatus();

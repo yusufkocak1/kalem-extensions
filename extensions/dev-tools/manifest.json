@@ -1,7 +1,7 @@
 {
   "id": "kalem.dev-tools",
   "name": "Developer Tools",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Everyday developer tools that work on this computer only: read and verify JWTs, Base64, JSON ↔ XML, timestamps and UUIDs.",
   "descriptions": { "tr": "Yalnızca bu bilgisayarda çalışan günlük geliştirici araçları: JWT okuma ve doğrulama, Base64, JSON ↔ XML, zaman damgası ve UUID." },
   "publisher": "Kalem",
@@ -13,7 +13,7 @@
     "assistantTools": true
   },
   "contributes": {
-    "panes": [{ "id": "tools", "title": "Dev Tools", "dock": "bottom", "icon": ["M14.7 6.3a4.5 4.5 0 0 1 5.9 5.6l-2.9-2.9-2.2.6-.6-2.2z", "M15.5 13 8 20.5a2.1 2.1 0 0 1-3-3l7.5-7.5", "M4 4l4.5 4.5"] }],
+    "panes": [{ "id": "tools", "title": "Developer Tools", "titles": { "tr": "Geliştirici Araçları" }, "dock": "bottom", "icon": ["M14.7 6.3a4.5 4.5 0 0 1 5.9 5.6l-2.9-2.9-2.2.6-.6-2.2z", "M15.5 13 8 20.5a2.1 2.1 0 0 1-3-3l7.5-7.5", "M4 4l4.5 4.5"] }],
     "commands": [
       { "id": "open", "title": "Open Developer Tools" },
       { "id": "jwt", "title": "Decode a JWT" },

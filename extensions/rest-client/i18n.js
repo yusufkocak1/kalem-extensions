@@ -2,6 +2,9 @@ import { SHARE_TR } from "./case-share-i18n.js";
 import { TESTS_TR } from "./tests-i18n.js";
 
 const TR = {
+	"More": "Diğer",
+	"Show": "Göster",
+	"Hide": "Gizle",
 	"Delete?": "Silinsin mi?",
 	Collection: "Koleksiyon",
 	History: "Geçmiş",

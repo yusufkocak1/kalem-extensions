@@ -1,6 +1,9 @@
 import { startConsole } from "./console.js";
 import { translator } from "./i18n.js";
 import { startPane } from "./pane.js";
+import { keyboardRows } from "./keys.js";
+
+keyboardRows('[role="treeitem"], .x-row.clickable, tr.clickable');
 
 const kalem = window.kalem;
 const t = translator(kalem.language);

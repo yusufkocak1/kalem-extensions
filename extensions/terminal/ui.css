@@ -66,8 +66,10 @@
 }
 
 .tm-tab-close {
-	padding: 0 4px;
-	opacity: 0.6;
+	min-width: 24px;
+	justify-content: center;
+	padding: 0;
+	opacity: 0.75;
 }
 
 .tm-tab-close:hover {

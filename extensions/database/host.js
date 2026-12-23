@@ -1,3 +1,4 @@
+import { connectionStore } from "./connections.js";
 import { mavenJar, normalizeConnection, parseProperties, TYPES, typeOf, urlOf } from "./drivers.js";
 import { translator } from "./i18n.js";
 import { javaCommand, javaMajor, javaProperties, ownFile, startHelper } from "./java.js";
@@ -16,12 +17,10 @@ export async function activate(kalem) {
 	const sep = kalem.platform === "win32" ? "\\" : "/";
 	const join = (...parts) => parts.map((part, index) => (index === 0 ? part.replace(/[\\/]+$/, "") : part)).join(sep);
 
-	let connections = ((await kalem.storage.get("connections")) ?? []).map(normalizeConnection);
+	const store = await connectionStore(kalem, t, { normalize: normalizeConnection, needsSecret: (connection) => connection.user !== "" });
 	let favorites = (await kalem.storage.get("favorites")) ?? [];
 	/** id → { info, autoCommit, busy } */
 	const sessions = new Map();
-	/** Passwords typed in this session, not saved. */
-	const typed = new Map();
 	let helper = null;
 	let starting = null;
 	let home = null;
@@ -32,38 +31,17 @@ export async function activate(kalem) {
 
 	const push = () => kalem.ui.post({ type: "state", ...snapshot() });
 	const snapshot = () => ({
-		connections: connections.map((each) => ({
+		connections: store.view().map(({ hasSecret, ...each }) => ({
 			...each,
-			password: each.savePassword ? each.password : "",
 			effectiveUrl: urlOf(each),
-			hasPassword: each.savePassword || each.user === "" || typed.has(each.id),
+			hasPassword: hasSecret,
 		})),
 		sessions: Object.fromEntries(sessions),
 		types: TYPES,
 		favorites,
 	});
 
-	async function saveAll() {
-		await kalem.storage.set("connections", connections);
-		await push();
-	}
-
-	const connectionOf = (key) => {
-		const wanted = String(key ?? "").trim();
-		const found =
-			wanted === ""
-				? connections.length === 1
-					? connections[0]
-					: undefined
-				: connections.find((each) => each.id === wanted || each.name.toLowerCase() === wanted.toLowerCase());
-		if (found === undefined)
-			throw new Error(
-				wanted === ""
-					? t("Name the connection: {0}.", connections.map((each) => each.name).join(", ") || t("there is none yet"))
-					: t("No connection is called {0}.", wanted),
-			);
-		return found;
-	};
+	const connectionOf = (key) => store.find(key);
 
 	async function ensureHelper() {
 		if (helper !== null) return helper;
@@ -158,7 +136,7 @@ export async function activate(kalem) {
 			cid,
 			url,
 			user: connection.user,
-			password: password ?? (connection.savePassword ? connection.password : (typed.get(connection.id) ?? "")),
+			password: password ?? store.resolved(connection).password,
 			jars,
 			driverClass: connection.driverClass,
 			readOnly: connection.readOnly,
@@ -169,7 +147,7 @@ export async function activate(kalem) {
 
 	async function connect(id, password) {
 		const connection = connectionOf(id);
-		if (typeof password === "string") typed.set(connection.id, password);
+		if (typeof password === "string") store.remember(connection.id, { password });
 		try {
 			const info = await open(connection, typeof password === "string" ? password : undefined);
 			sessions.set(connection.id, { info, autoCommit: connection.autoCommit });
@@ -181,7 +159,7 @@ export async function activate(kalem) {
 
 	async function ensureConnected(connection) {
 		if (sessions.has(connection.id)) return;
-		if (!connection.savePassword && connection.user !== "" && !typed.has(connection.id))
+		if (!store.hasSecret(connection))
 			throw Object.assign(new Error(t("Connect to {0} first: its password is not saved.", connection.name)), { needsPassword: true });
 		await connect(connection.id);
 	}
@@ -238,30 +216,26 @@ export async function activate(kalem) {
 	const ui = (name, handler) => kalem.ui.handle(name, handler);
 	await ui("state", () => snapshot());
 	await ui("saveConnection", async (raw) => {
-		const before = connections.find((each) => each.id === raw?.id);
-		const connection = normalizeConnection({ ...raw, password: raw?.savePassword ? (raw.password ?? before?.password ?? "") : "" });
-		if (!raw?.savePassword && raw?.password) typed.set(connection.id, raw.password);
-		connections = before ? connections.map((each) => (each.id === connection.id ? connection : each)) : [...connections, connection];
-		if (before && sessions.has(connection.id)) {
+		const connection = await store.save(raw ?? {});
+		if (sessions.has(connection.id)) {
 			await command("close", { cid: connection.id }).catch(() => {});
 			sessions.delete(connection.id);
 		}
-		await saveAll();
+		await push();
 		return connection;
 	});
 	await ui("deleteConnection", async (id) => {
 		if (sessions.has(id)) await command("close", { cid: id }).catch(() => {});
 		sessions.delete(id);
-		typed.delete(id);
-		connections = connections.filter((each) => each.id !== id);
+		await store.remove(id);
 		favorites = favorites.filter((each) => each.connection !== id);
 		await kalem.storage.set("favorites", favorites);
 		await kalem.storage.remove(`console:${id}`);
 		await kalem.ui.closeEditor(id).catch(() => {});
-		await saveAll();
+		await push();
 	});
 	await ui("test", async (raw) => {
-		const connection = normalizeConnection({ ...raw, savePassword: true, password: raw?.password ?? (connections.find((each) => each.id === raw?.id)?.password ?? typed.get(raw?.id) ?? "") });
+		const connection = normalizeConnection({ ...raw, savePassword: true, password: raw?.password ?? "" });
 		const cid = `test-${Date.now()}`;
 		try {
 			return await open(connection, connection.password, cid);
@@ -338,7 +312,7 @@ export async function activate(kalem) {
 	await kalem.commands.register("open", () => kalem.ui.showPane("databases"));
 	await kalem.commands.register("console", async () => {
 		await kalem.ui.showPane("databases");
-		const first = connections[0];
+		const first = store.all()[0];
 		if (first)
 			await kalem.ui.openEditor("console", {
 				key: first.id,
@@ -373,8 +347,9 @@ export async function activate(kalem) {
 			parameters: { type: "object", properties: {}, required: [] },
 		},
 		async () => {
-			if (connections.length === 0) return "No database connection is set up.";
-			return connections
+			if (store.all().length === 0) return "No database connection is set up.";
+			return store
+				.all()
 				.map((each) => {
 					const session = sessions.get(each.id);
 					return `- ${each.name} (${typeOf(each.type).name}): ${urlOf(each)}${each.user ? `, user ${each.user}` : ""}${each.readOnly ? ", read-only" : ""}, ${session ? `connected to ${session.info.product} ${session.info.version}` : "not connected"}`;

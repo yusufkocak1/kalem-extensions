@@ -2,6 +2,7 @@ import { isCaseFile } from "./case-file.js";
 import { el, formatSize, icon } from "./highlight.js";
 import { parseSoapImport } from "./import.js";
 import { isSoapUiProject, parseSoapUiProject } from "./soapui.js";
+import { fillCounts } from "./plural.js";
 
 const FORMATS = {
 	curl: "cURL",
@@ -161,11 +162,7 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 				el("strong", { text: project.name }),
 				el("span", {
 					class: "k-muted k-small soap-import-counts",
-					text: t("{suites} test suites, {cases} test cases, {steps} steps, {calls} requests")
-						.replace("{suites}", String(project.suites.length))
-						.replace("{cases}", String(cases))
-						.replace("{steps}", String(steps))
-						.replace("{calls}", String(project.calls.length)),
+					text: fillCounts(t("{suites} test suites, {cases} test cases, {steps} steps, {calls} requests"), { suites: project.suites.length, cases, steps, calls: project.calls.length }),
 				}),
 			]),
 			known(project.name)
@@ -184,7 +181,7 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 						el("span", { class: "k-name", text: suite.name, title: suite.name }),
 						el("span", {
 							class: "k-muted k-small soap-import-meta",
-							text: `${suite.cases.length} ${t("test cases")} · ${suite.cases.reduce((n, each) => n + each.steps.length, 0)} ${t("steps")}`,
+							text: `${fillCounts(`{n} ${t("test cases")}`, { n: suite.cases.length })} · ${fillCounts(`{n} ${t("steps")}`, { n: suite.cases.reduce((n, each) => n + each.steps.length, 0) })}`,
 						}),
 					]),
 				),
@@ -284,7 +281,7 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 				match !== null
 					? t("Open in {name}").replace("{name}", match.operation.name)
 					: count > 1
-						? t("Add {n} requests").replace("{n}", String(count))
+						? fillCounts(t("Add {n} requests"), { n: String(count) })
 						: t("Open");
 			shown = callsPreview(match);
 		}

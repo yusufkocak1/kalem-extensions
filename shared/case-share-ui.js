@@ -1,5 +1,6 @@
 /** The windows that give a test case to someone else and patch one's own with what comes back. */
 
+import { fillCounts as fill } from "./plural.js";
 import { compareCases, findCase, findSuite, newCaseFrom, patchCase, readCases, shown, withNewIds, writeCases } from "./case-file.js";
 import { el, icon } from "./highlight.js";
 
@@ -30,7 +31,6 @@ const STATES = {
 	both: ["Changed on both sides", "You and the sender both changed this. Choose it to take the sender's."],
 };
 const MAX_LINES = 30;
-const fill = (text, values) => Object.entries(values).reduce((out, [key, value]) => out.replaceAll(`{${key}}`, () => String(value)), text);
 
 /** A changed value as lines to read; a password in it as dots. */
 function linesOf(part, value) {
@@ -97,7 +97,7 @@ export function createSharing({ kalem, t, client, types, newId, suites, newSuite
 				? t("The passwords and tokens go into the file as they are. Give it only to someone who may have them.")
 				: hidden === 0
 					? t("There is no password or token in its settings. What is written in a body or a script goes as it is.")
-					: fill(t("{n} passwords and tokens stay out: the other side fills in its own. What is written in a body or a script goes as it is."), { n: hidden });
+					: fill(t("Passwords and tokens stay out ({n}): the other side fills in its own. What is written in a body or a script goes as it is."), { n: hidden });
 		};
 		const say = (kind, text) => told.replaceChildren(notice(kind, text));
 		const save = button(

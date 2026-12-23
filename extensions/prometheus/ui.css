@@ -142,41 +142,13 @@
 	border-radius: 2px;
 }
 
-.pm-legend {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 12px;
-	margin-top: 8px;
-}
-
-.pm-legend-item {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	max-width: 100%;
-	padding: 2px 4px;
-	border: 0;
-	border-radius: 4px;
-	background: transparent;
-	color: var(--k-text);
-	font-family: var(--k-mono);
-	font-size: 11.5px;
-	cursor: pointer;
-}
-
-.pm-legend-item span:last-child {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.pm-legend-item[aria-pressed="false"] {
-	opacity: 0.4;
+.pm-toggle[data-hidden="true"] td {
+	color: var(--k-muted);
 	text-decoration: line-through;
 }
 
-.pm-legend-item:hover {
-	background: var(--k-hover);
+.pm-toggle[data-hidden="true"] .pm-swatch {
+	opacity: 0.35;
 }
 
 .pm-series {

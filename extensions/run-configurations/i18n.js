@@ -1,5 +1,9 @@
+import { counted } from "./plural.js";
+
 /** The extension's words in Turkish; the English text is the key. */
 const TR = {
+	"Found in this folder": "Bu klasörde bulunanlar",
+	"Add this configuration": "Bu yapılandırmayı ekle",
 	Run: "Çalıştır",
 	Rerun: "Yeniden Çalıştır",
 	"▶ Run": "▶ Çalıştır",
@@ -202,7 +206,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

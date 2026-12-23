@@ -1,6 +1,17 @@
 import { askFirst } from "./confirm.js";
 import { button, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson, when } from "./dom.js";
 
+const NOTES = "mq-notes-read";
+const readNotes = () => {
+	try {
+		return JSON.parse(localStorage.getItem(NOTES) ?? "[]");
+	} catch {
+		return [];
+	}
+};
+const read = (note) => readNotes().includes(note);
+const setRead = (note) => localStorage.setItem(NOTES, JSON.stringify([...readNotes(), note]));
+
 /** A queue's tab: the messages waiting in it, sending one, and deleting, moving or purging them. */
 export function startQueue(kalem, t, app) {
 	let target = null;
@@ -70,7 +81,7 @@ export function startQueue(kalem, t, app) {
 	}
 
 	function sender() {
-		const body = el("textarea", { class: "k-textarea k-mono x-textarea", rows: 6, "aria-label": t("Message"), placeholder: t("Message"), oninput: (event) => (draft.body = event.target.value) });
+		const body = el("textarea", { class: "k-textarea k-mono x-textarea", rows: 8, "aria-label": t("Message"), placeholder: t("Message"), oninput: (event) => (draft.body = event.target.value) });
 		body.value = draft.body;
 		const headers = el("textarea", { class: "k-textarea k-mono x-textarea", rows: 2, "aria-label": t("Headers, one name=value per line"), placeholder: t("Headers, one name=value per line"), oninput: (event) => (draft.headers = event.target.value) });
 		headers.value = draft.headers;
@@ -84,14 +95,13 @@ export function startQueue(kalem, t, app) {
 				await kalem.call("send", { ...input(), body: draft.body, headers: parsed });
 				draft.body = "";
 			}, t("Sent"));
-		return el("div", { class: "mq-sender" }, [
+		return el("div", { class: "x-side mq-side" }, [
+			el("div", { class: "x-side-head" }, [el("span", { text: t("Send a message") }), iconButton("close", t("Close"), () => ((sending = false), render()))]),
 			body,
 			headers,
 			el("div", { class: "x-inline" }, [
 				button(t("Send"), send, "primary small", "send"),
 				prettyJson(draft.body) ? button(t("Format JSON"), () => ((draft.body = prettyJson(draft.body)), render()), "small ghost") : null,
-				el("span", { class: "k-spacer" }),
-				button(t("Close"), () => ((sending = false), render()), "small ghost"),
 			]),
 		]);
 	}
@@ -156,10 +166,10 @@ export function startQueue(kalem, t, app) {
 				readOnly ? null : button(t("Move…"), () => ((moving = !moving), (sending = false), render()), "small", "move", { "aria-pressed": String(moving) }),
 				readOnly ? null : confirmButton("eraser", t("Purge the queue"), t("Delete every message?"), () => act(() => kalem.call("purge", input()), t("Purged")), { small: false }),
 			]),
-			sending ? sender() : null,
 			moving ? mover() : null,
 			error ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: error }), iconButton("close", t("Close"), () => ((error = ""), render()))]) : null,
-			note ? el("div", { class: "k-notice warn x-notice" }, [icon("alert"), el("span", { text: t(note) })]) : null,
+			note && !read(note) ? el("div", { class: "k-notice warn x-notice mq-note" }, [icon("alert"), el("span", { text: t(note) }), iconButton("close", t("Do not show again"), () => (setRead(note), render()))]) : null,
+			el("div", { class: "x-split" }, [el("div", { class: "x-split-main" }, [
 			el("div", { class: "mq-controls" }, [
 				el("input", {
 					class: "k-input mq-search",
@@ -196,6 +206,7 @@ export function startQueue(kalem, t, app) {
 				!loading && shown.length === 0 ? el("div", { class: "x-empty-small", text: messages.length === 0 ? t("The queue is empty.") : t("No message matches the filter.") }) : null,
 			]),
 			message ? detail(message) : null,
+			]), sending ? sender() : null]),
 		);
 	}
 }

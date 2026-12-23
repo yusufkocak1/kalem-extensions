@@ -1,7 +1,7 @@
 {
   "id": "kalem.jenkins",
   "name": "Jenkins",
-  "version": "1.1.4",
+  "version": "1.2.0",
   "description": "Run Jenkins pipelines on one target or a whole group, follow the builds and read their consoles. Imports QuickPipeline's config.json; the assistant can find why a build failed.",
   "descriptions": { "tr": "Jenkins pipeline'larını tek hedefte ya da bütün grupta çalıştırın, build'leri izleyin, konsollarını okuyun. QuickPipeline'ın config.json dosyasını içe aktarır; asistan bir build'in neden başarısız olduğunu bulabilir." },
   "publisher": "Kalem",

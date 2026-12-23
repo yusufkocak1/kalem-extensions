@@ -1,3 +1,5 @@
+import { counted } from "./plural.js";
+
 const TR = {
 	"A JSON array of stages: $match, $group, $sort, $project, $lookup, $unwind… (Ctrl+Enter runs it)": "Aşamalardan oluşan bir JSON dizisi: $match, $group, $sort, $project, $lookup, $unwind… (Ctrl+Enter çalıştırır)",
 	Aggregate: "Aggregate",
@@ -81,8 +83,11 @@ const TR = {
 	Remove: "Kaldır",
 	"Remove?": "Kaldırılsın mı?",
 	Run: "Çalıştır",
-	"Save the password (kept with Kalem's data, not encrypted)": "Parolayı kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
+	"Save the password": "Parolayı kaydet",
 	Save: "Kaydet",
+	"Save and connect": "Kaydet ve bağlan",
+	"Kept encrypted on this computer": "Bu bilgisayarda şifreli tutulur",
+	"Kept with Kalem's data, not encrypted": "Kalem'in verileriyle, şifrelenmeden tutulur",
 	"Saved {0}.": "{0} kaydedildi.",
 	"Saved.": "Kaydedildi.",
 	"Show all": "Tamamını göster",
@@ -121,7 +126,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

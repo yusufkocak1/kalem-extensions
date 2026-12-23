@@ -747,3 +747,18 @@ public class Hello extends jakarta.servlet.http.HttpServlet {
 	await expect(output).toContainText("Stopped");
 	expect(errors).toEqual([]);
 });
+
+test("the projects of an opened folder are offered as configurations and added with a click", async () => {
+	const folder = await tempDir("found");
+	await writeFile(join(folder, "package.json"), JSON.stringify({ scripts: { dev: "node -e 0", lint: "true" } }));
+	await mkdir(join(folder, "api"));
+	await writeFile(join(folder, "api", "pom.xml"), "<project><artifactId>spring-boot-maven-plugin</artifactId></project>");
+	const { app, page } = await launchWith(folder);
+	const pane = await installRunner(app, page);
+	await expect(pane.locator(".suggestion .k-grow")).toHaveText(["npm dev", "api: mvn spring-boot:run"]);
+	await pane.locator(".suggestion", { hasText: "api:" }).click();
+	await expect(pane.locator(".suggestion")).toHaveCount(0);
+	await expect.poll(async () => JSON.parse(await readFile(join(folder, ".kalem", "run.json"), "utf8")).configurations).toMatchObject([
+		{ type: "maven", name: "api: mvn spring-boot:run", goals: "spring-boot:run", workingDir: "api" },
+	]);
+});

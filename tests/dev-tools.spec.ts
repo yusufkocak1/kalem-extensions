@@ -22,7 +22,7 @@ function rs256(payload: object) {
 test("the Developer Tools decode and check JWTs, encode and decode Base64, convert JSON and XML, timestamps and UUIDs", async () => {
 	const { app, page, errors, userData } = await launch();
 	await page.setViewportSize({ width: 1400, height: 950 });
-	const tools = await installSample(app, page, "dev-tools", "tools", "Dev Tools");
+	const tools = await installSample(app, page, "dev-tools", "tools", "Developer Tools");
 
 	// JWT
 	const now = Math.floor(Date.now() / 1000);
@@ -151,7 +151,7 @@ test("the Developer Tools decode and check JWTs, encode and decode Base64, conve
 	await app.close();
 	const next = await launch({ userData });
 	await showPane(next.page, "ext:kalem.dev-tools/tools");
-	const again = next.page.frameLocator('iframe.ext-pane-frame[title="Dev Tools"]');
+	const again = next.page.frameLocator('iframe.ext-pane-frame[title="Developer Tools"]');
 	await expect(again.locator('.dt-tab[data-tool="uuid"]')).toHaveAttribute("aria-selected", "true");
 	await expect(again.getByRole("button", { name: "v7 · by time" })).toHaveAttribute("aria-pressed", "true");
 	await next.app.close();
@@ -160,7 +160,9 @@ test("the Developer Tools decode and check JWTs, encode and decode Base64, conve
 test("the Developer Tools speak Turkish", async () => {
 	const { app, page } = await launch({ settings: { language: "tr" } });
 	await page.setViewportSize({ width: 1400, height: 950 });
-	const tools = await installSample(app, page, "dev-tools", "tools", "Dev Tools", "tr");
+	await installSample(app, page, "dev-tools", "tools", "Developer Tools", "tr");
+	// Kalem 3.57 names the pane in its own language, an older one in English.
+	const tools = page.frameLocator('iframe.ext-pane-frame:is([title="Geliştirici Araçları"], [title="Developer Tools"])');
 	await expect(tools.locator(".k-empty")).toContainText("Bir JWT yapıştırın");
 	await tools.getByLabel("Token", { exact: true }).fill("a.b");
 	await expect(tools.locator(".dt-error")).toHaveText("Bir JWT noktalarla ayrılmış üç parçadan oluşur; bunda 2 parça var.");
@@ -181,7 +183,7 @@ test("the assistant decodes a JWT, converts a timestamp and makes UUIDs with the
 		{ name: "devtools_json_xml", input: { text: "<a x=\"1\"><b>2</b><b>3</b></a>", action: "xml-to-json" } },
 	]);
 	const { app, page } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
-	await installSample(app, page, "dev-tools", "tools", "Dev Tools");
+	await installSample(app, page, "dev-tools", "tools", "Developer Tools");
 	const assistant = page.locator(".assistant");
 	await assistant.locator(".assistant-input").fill("Bu token neden reddediliyor?");
 	await assistant.locator(".assistant-input").press("Enter");

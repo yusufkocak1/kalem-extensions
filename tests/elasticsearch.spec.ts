@@ -24,7 +24,7 @@ test("the Elasticsearch extension browses indices, searches documents, edits and
 	const { app, page, errors } = await launch();
 	await page.setViewportSize({ width: 1500, height: 950 });
 	await installExtension(app, page, "elasticsearch", { permissions: ["any address"] });
-	const pane = await openPane(page, "elasticsearch", "clusters", "Search");
+	const pane = await openPane(page, "elasticsearch", "clusters", "Elasticsearch");
 	await expect(pane.locator(".k-empty")).toContainText("Connect to Elasticsearch or OpenSearch");
 
 	await newConnection(pane, es.url, { name: "Logs", password: "wrong" });
@@ -60,7 +60,7 @@ test("the Elasticsearch extension browses indices, searches documents, edits and
 	await logs.getByLabel("Query").fill("level:ERROR");
 	await logs.getByLabel("Query").press("Enter");
 	await expect(logs.locator(".es-hit")).toHaveCount(1);
-	await expect(logs.locator(".x-status")).toContainText("1 documents");
+	await expect(logs.locator(".x-status")).toContainText("1 document");
 	release();
 	await page.waitForTimeout(500);
 	await expect(logs.locator(".es-hit")).toContainText("disk full");
@@ -110,7 +110,7 @@ test("through Kibana, a read-only connection sends only requests that read, and 
 	const { app, page } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
 	await page.setViewportSize({ width: 1500, height: 950 });
 	await installExtension(app, page, "elasticsearch");
-	const pane = await openPane(page, "elasticsearch", "clusters", "Search");
+	const pane = await openPane(page, "elasticsearch", "clusters", "Elasticsearch");
 	await newConnection(pane, es.url, { name: "Kibana", password: "secret", kibana: true, readOnly: true, save: true });
 	await pane.getByRole("button", { name: "Save", exact: true }).click();
 	await pane.locator(".es-connection").click();

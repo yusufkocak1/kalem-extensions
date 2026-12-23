@@ -4,6 +4,9 @@ import { startLogs } from "./logs.js";
 import { startPane } from "./pane.js";
 import { startResource } from "./resource.js";
 import { startShell } from "./shell.js";
+import { keyboardRows } from "./keys.js";
+
+keyboardRows(".kb-row");
 
 const kalem = window.kalem;
 plainErrors(kalem);

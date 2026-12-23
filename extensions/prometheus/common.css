@@ -549,3 +549,54 @@ body {
 	white-space: pre;
 	resize: none;
 }
+
+/* --- A form beside the list it belongs to ------------------------------------------------- */
+
+.x-split {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+.x-split-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.x-side {
+	display: flex;
+	flex: 0 0 min(360px, 42%);
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px 12px;
+	overflow: auto;
+	border-left: 1px solid var(--k-line);
+	background: var(--k-panel);
+}
+
+.x-side-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.x-side .x-grow {
+	flex: 1 0 96px;
+}
+
+@media (max-width: 640px) {
+	.x-split {
+		flex-direction: column;
+	}
+
+	.x-side {
+		flex: 0 1 auto;
+		max-height: 55%;
+		border-top: 1px solid var(--k-line);
+		border-left: 0;
+	}
+}

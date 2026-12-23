@@ -1,5 +1,9 @@
 import { copyText, el, icon } from "./dom.js";
 import { translator } from "./i18n.js";
+import { keyboardRows } from "./keys.js";
+import { settingsButton } from "./setup.js";
+
+keyboardRows("tbody > tr.row");
 
 const kalem = window.kalem;
 const t = translator(kalem.language);
@@ -145,6 +149,7 @@ function showConnection(ok, detail = "") {
 	connection.replaceChildren(
 		el("span", { class: `k-dot ${ok ? "ok" : "error"}` }),
 		el("span", { text: ok ? `${t("Connected")} · Graylog ${detail}` : t("Not connected") }),
+		...(ok ? [] : [settingsButton(t("Open settings"))]),
 	);
 }
 
@@ -405,12 +410,33 @@ async function run() {
 	}
 }
 
+/** Without an address or a token there is nothing to search: what is missing takes the pane's place. */
+const isSetup = (error) => /(?:Set the Graylog address|Save a Graylog access token) /.test(String(error?.message ?? error));
+
+function needsSetup(text) {
+	app.classList.toggle("setup", text !== null);
+	if (text === null) {
+		if (results.querySelector(".graylog-setup")) results.replaceChildren(empty());
+		return;
+	}
+	results.replaceChildren(
+		el("div", { class: "k-empty graylog-setup" }, [
+			el("span", { class: "k-empty-icon" }, [icon("search")]),
+			el("strong", { text: t("Connect to Graylog") }),
+			el("p", { text }),
+			settingsButton(t("Open settings")),
+		]),
+	);
+}
+
 const connect = () =>
 	loadInfo().then(
 		() => {
+			needsSetup(null);
 			if (!searched) say("");
 		},
 		(error) => {
+			needsSetup(isSetup(error) ? problem(error) : null);
 			showConnection(false);
 			if (!searched) say(problem(error), true);
 		},

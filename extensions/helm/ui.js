@@ -3,6 +3,9 @@ import { translator } from "./i18n.js";
 import { startInstall, startTemplate } from "./install.js";
 import { startPane } from "./pane.js";
 import { startRelease } from "./release.js";
+import { keyboardRows } from "./keys.js";
+
+keyboardRows(".hm-row");
 
 const kalem = window.kalem;
 plainErrors(kalem);

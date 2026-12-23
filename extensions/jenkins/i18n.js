@@ -1,4 +1,7 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Open settings": "Ayarları aç",
 	"Clear the history?": "Geçmiş temizlensin mi?",
 	"The {0} runs listed here are forgotten; Jenkins keeps its own.": "Buradaki {0} çalıştırma listeden silinir; Jenkins kendi kayıtlarını tutar.",
 	Targets: "Hedefler",
@@ -141,7 +144,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

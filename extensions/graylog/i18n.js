@@ -1,4 +1,8 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Connect to Graylog": "Graylog'a bağlanın",
+	"Open settings": "Ayarları aç",
 	"Search Graylog": "Graylog'da ara",
 	"Write a query, or start from one of these:": "Bir sorgu yazın ya da şunlardan biriyle başlayın:",
 	Search: "Ara",
@@ -66,7 +70,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

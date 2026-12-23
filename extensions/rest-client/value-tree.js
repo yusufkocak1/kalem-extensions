@@ -1,6 +1,7 @@
 import { childPath, isJsonContainer, jsonDocument, jsonText } from "./json-path.js";
 import { el, icon } from "./highlight.js";
 import { xpathOf } from "./xpath.js";
+import { fillCounts } from "./plural.js";
 
 const OPEN_DEPTH = 6;
 const MAX_ROWS = 200;
@@ -81,7 +82,7 @@ export function valueTree(text, { t, actions }) {
 			if (drawn < item.kids.length)
 				children.append(
 					el("button", { type: "button", class: "k-button ghost small rt-tree-more", onclick: more }, [
-						document.createTextNode(t("{n} more").replace("{n}", String(item.kids.length - drawn))),
+						document.createTextNode(fillCounts(t("{n} more"), { n: String(item.kids.length - drawn) })),
 					]),
 				);
 		};
