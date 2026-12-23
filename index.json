@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"name": "Kalem Eklentileri",
-	"updated": "2026-12-23T11:20:47.155Z",
+	"updated": "2026-12-23T13:46:55.113Z",
 	"extensions": [
 		{
 			"id": "kalem.database",
@@ -2097,6 +2097,23 @@
 			"size": 48544
 		},
 		{
+			"id": "kalem.run-configurations",
+			"name": "Run Configurations",
+			"version": "1.5.1",
+			"description": "Run Tomcat, Java, Maven, Gradle, npm or any command, with hot swap for Java. The configurations are kept in the folder, to share with the team.",
+			"publisher": "Kalem",
+			"engine": ">=3.35.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.run-configurations-1.5.1.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJ1biBDb25maWd1cmF0aW9uczwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMzRjMzhmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTI3YTViIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMjUgMTkuNXYyNWEyIDIgMCAwIDAgMy4wNSAxLjdsMjAtMTIuNWEyIDIgMCAwIDAgMC0zLjRsLTIwLTEyLjVBMiAyIDAgMCAwIDI1IDE5LjV6IiBmaWxsPSIjZmZmIi8+PC9zdmc+Cg==",
+			"sha256": "336e18df329b7063ac878975a7fd740c637bf6d1ae38b28432f8d0e4044edbf0",
+			"size": 48559
+		},
+		{
 			"id": "kalem.s3",
 			"name": "S3",
 			"version": "1.0.0",
@@ -2940,6 +2957,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlRlcm1pbmFsPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFlMjQzMCIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iNDYiIGhlaWdodD0iMzgiIHJ4PSI1IiBmaWxsPSIjMGYxNDFjIiBzdHJva2U9IiMzYTQ1NTgiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0xOCAyNmw4IDYtOCA2IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZWVhZDQiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgMzloMTQiIHN0cm9rZT0iI2U1ZTdlYiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "a7518412c7155464d3c92081c58ffe340d6e290e5fc15769694b98161e3e1a50",
 			"size": 91084
+		},
+		{
+			"id": "kalem.terminal",
+			"name": "Terminal",
+			"version": "1.3.1",
+			"description": "Your own shell in tabs, in the open folder or any other, with colours, completion and full-screen programs. The assistant can read its output to explain an error.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.terminal-1.3.1.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlRlcm1pbmFsPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFlMjQzMCIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iNDYiIGhlaWdodD0iMzgiIHJ4PSI1IiBmaWxsPSIjMGYxNDFjIiBzdHJva2U9IiMzYTQ1NTgiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0xOCAyNmw4IDYtOCA2IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZWVhZDQiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgMzloMTQiIHN0cm9rZT0iI2U1ZTdlYiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "cbdd1b13508d76a1460e5a9967c4bc493bba29f11a9583c69bd99fd7ccd3fd83",
+			"size": 91142
 		}
 	],
 	"blocked": []
