@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { expect } from "@playwright/test";
 import { fakeSoap } from "./api-fakes.js";
-import { installSample } from "./install.js";
-import { clickMenu, launch } from "./launch.js";
+import { fakeClaude } from "./fake-claude.js";
+import { installSample, showAssistant } from "./install.js";
+import { clickMenu, launch, tempDir } from "./launch.js";
 import { expectFitsSidePanel } from "./narrow.js";
 import { expectReadable } from "./readable.js";
 import { cleanup, test } from "./test.js";
@@ -848,5 +849,80 @@ test("the SOAP client shows and keeps what a transfer wrote into another step's 
 	await expect.poll(() => soap.seen.length).toBe(sent + 1);
 	expect(soap.seen.at(-1)?.body).toContain("<ns1:intA>5</ns1:intA>");
 	await expect.poll(() => keeps(userData, ["<ns1:intA>5<"])).toBe(true);
+	expect(errors).toEqual([]);
+});
+
+test("the assistant reads the SOAP client's test cases and changes them, asking first, while they are open", async () => {
+	test.skip(process.platform === "win32", "The stand-in CLI is a Unix script.");
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const at = { suite: "Flow", testCase: "Sum of sums" };
+	const ns = "declare namespace ns='http://acme.example/calc';";
+	const claude = await fakeClaude(await tempDir("soap-agent"), "Testler düzeltildi.", [
+		{ name: "soap_test_case", input: at },
+		{ name: "soap_test_case", input: { ...at, step: "Second" } },
+		{ name: "soap_edit_tests", input: { ...at, edits: [{ action: "remove_step", step: "Pass on" }, { action: "remove_step", step: "Third" }] } },
+		{
+			name: "soap_edit_tests",
+			input: {
+				...at,
+				edits: [
+					{ action: "replace_text", step: "Second", find: "<ns1:intB>10<", replace: "<ns1:intB>20<" },
+					{
+						action: "add_step",
+						after: "Pass on",
+						values: {
+							type: "transfer",
+							name: "fareTransfer",
+							transfers: [{ source: "First", expression: `${ns} (//ns:AddResult)[1]`, target: "Request", targetStep: "Second", targetPath: `${ns} //ns:intB` }],
+						},
+					},
+					{ action: "add_assertion", step: "Second", values: { type: "xpath", expression: `${ns} //ns:AddResult`, expected: "10" } },
+					{ action: "add_step", before: "Second", values: { type: "delay", name: "Wait", ms: 1, enabled: false } },
+					{ action: "set_property", name: "currency", value: "TRY" },
+				],
+			},
+		},
+		{ name: "soap_edit_tests", input: { suite: "New", testCase: "Empty", create: true, edits: [] } },
+		{ name: "soap_run_tests", input: { suite: "Flow" } },
+	]);
+	const { app, page, errors, userData } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
+	await page.setViewportSize({ width: 1500, height: 950 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	await client.getByRole("button", { name: "Tests" }).click();
+	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
+	const dialog = client.locator(".soap-import-dialog");
+	await dialog.getByLabel("Text to import").fill(bigProject(soap.wsdl.replace("?wsdl", ""), 0));
+	await dialog.getByRole("button", { name: "Import the project" }).click();
+	await expect(dialog).toBeHidden();
+	const tree = client.locator(".soap-test-tree");
+	await tree.locator('[data-step="Second"]').click();
+
+	const assistant = await showAssistant(page);
+	await assistant.locator(".assistant-input").fill("Test suite'i düzelt");
+	await assistant.locator(".assistant-input").press("Enter");
+	const reply = assistant.locator(".assistant-assistant").last().locator(".assistant-markdown");
+	for (const text of ["Third", "fareTransfer", "Empty", "soap_run_tests"])
+		await assistant.locator(".assistant-approval", { hasText: text }).getByRole("button", { name: "Allow", exact: true }).click();
+	await expect(reply).toContainText("Testler düzeltildi.", { timeout: 40_000 });
+
+	const [call] = await claude.calls();
+	const texts = (call?.tools ?? []).map((each) => each.text);
+	expect(texts[0]).toContain('"source": "First"');
+	expect(texts[0]).toContain('"targetStep": "Second"');
+	expect(texts[1]).toContain("<ns1:intB>10</ns1:intB>");
+	expect(texts[2]).toContain("Edit 2: There is no step “Third”. There are: First, Second. Nothing was changed.");
+	expect(texts[3]).toBe(
+		"Flow › Sum of sums: replaced 1 in Second; added the transfer step fareTransfer as number 3; added a xpath assertion to Second; added the delay step Wait as number 4; set the property currency.",
+	);
+	expect(texts[4]).toContain("made the test suite New; made the test case Empty");
+	expect(texts[5]).toContain("Flow: PASS");
+	expect(soap.seen.at(-1)?.body).toContain("<ns1:intA>5</ns1:intA><ns1:intB>5</ns1:intB>");
+
+	// The open pane has the changes, and what the run wrote into the request.
+	await expect(client.getByLabel("Envelope", { exact: true })).toHaveValue(/<ns1:intA>5<\/ns1:intA><ns1:intB>5</);
+	await expect(tree.locator("[data-step]")).toHaveCount(5);
+	await expect(tree.locator("[data-suite]")).toHaveCount(2);
+	await expect.poll(() => keeps(userData, ["fareTransfer", "<ns1:intB>5<", '"name":"New"', '"key":"currency"'])).toBe(true);
 	expect(errors).toEqual([]);
 });

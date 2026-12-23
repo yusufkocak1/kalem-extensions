@@ -6,6 +6,7 @@ import { normalizePlan, runLoad } from "./loadtest.js";
 import { mockRoute, upsertRoute } from "./mock.js";
 import { createStore } from "./store.js";
 import { fillIn } from "./inline.js";
+import { describeCase, doubts, editSuites, pick } from "./test-edits.js";
 import { newId, report, requestScope, runSuite, withoutWrittenReturns } from "./testing.js";
 import { faultOf, readWsdl } from "./wsdl.js";
 
@@ -614,6 +615,29 @@ export async function activate(kalem) {
 			runs.delete(runId);
 		}
 	}
+	let editing = Promise.resolve();
+	/** Changes a test case and has the pane make the same edits on its own copy, which may be newer. */
+	const editTests = (input) => {
+		const task = editing.then(async () => {
+			const result = editSuites(await readSuites(), input);
+			await saveSuites({ order: result.suites.map((each) => each.id), changed: [result.suite] });
+			void kalem.ui.post({ type: "tests-edited", input });
+			return result;
+		});
+		editing = task.catch(() => {});
+		return task;
+	};
+	/** What a run wrote into requests stays in them, as after a run in the pane. */
+	async function keepSent(suite, result) {
+		for (const each of result.cases) {
+			const envelopes = Object.assign({}, ...each.steps.map((step) => step.envelopes));
+			const steps = suite.cases.find((one) => one.id === each.caseId)?.steps ?? [];
+			const edits = steps
+				.filter((step) => envelopes[step.id] !== undefined && envelopes[step.id] !== step.envelope)
+				.map((step) => ({ action: "keep_sent", step: step.id, was: step.envelope, envelope: envelopes[step.id] }));
+			if (edits.length > 0) await editTests({ suite: suite.id, testCase: each.caseId, edits });
+		}
+	}
 	await kalem.ui.handle("suites", readSuites);
 	await kalem.ui.handle("saveSuites", async (input) => {
 		await saveSuites({ order: input?.order ?? [], changed: input?.changed ?? [] });
@@ -798,7 +822,7 @@ export async function activate(kalem) {
 									)
 										.map(
 											(step) =>
-												`    - ${step.name} [${step.type}]${step.type === "request" ? ` ${step.endpoint}, ${(step.assertions ?? []).length} assertions` : ""}`,
+												`    - ${step.name} [${step.type}]${step.disabled ? " (disabled)" : ""}${step.type === "request" ? ` ${step.endpoint}, ${(step.assertions ?? []).length} assertions` : ""}`,
 										)
 										.join("\n")}`,
 							)
@@ -831,7 +855,103 @@ export async function activate(kalem) {
 				if (!testCase) return `${suite.name} has no test case named ${input.testCase}.`;
 				only.caseId = testCase.id;
 			}
-			return report(await runTests(suite, only));
+			const result = await runTests(suite, only);
+			await keepSent(suite, result);
+			return report(result);
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "soap_test_case",
+			description:
+				"Reads a test case of the SOAP client's test suites: its properties and its steps in order, with their assertions and property transfers. With a step, that step whole: its envelope or its Groovy script. Read a step before changing it with soap_edit_tests. ••• stands for a secret.",
+			parameters: {
+				type: "object",
+				properties: {
+					suite: { type: "string", description: "The test suite's name." },
+					testCase: { type: "string", description: "The test case's name." },
+					step: { type: "string", description: "Only this step, whole: its name, or its place from 1." },
+				},
+				required: ["suite", "testCase"],
+			},
+		},
+		async (input) => {
+			const suite = pick(await readSuites(), input?.suite, "test suite");
+			const testCase = pick(suite.cases ?? [], input?.testCase, "test case");
+			const steps = testCase.steps ?? [];
+			return describeCase(suite, { ...testCase, steps }, input?.step === undefined || input.step === "" ? undefined : pick(steps, input.step, "step"));
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "soap_edit_tests",
+			description: `Changes a test case of the SOAP client's test suites, open or not: its steps, assertions, transfers and properties. The user is asked first. All the edits are made, in order, or none. Steps are named by their name, or their place from 1.
+Actions:
+- add_step: values {type: request | transfer | groovy | delay, name, …the step's fields}, and after or before: a step (last without them)
+- update_step: step, values {the fields to change}
+- replace_text: step, find, replace; field envelope (default), endpoint or script; all: true for every place. Prefer it to sending a whole envelope.
+- move_step: step, after or before; remove_step: step
+- add_assertion: step, values {type, …}; update_assertion: step, assertion (its place from 1), values; remove_assertion: step, assertion
+- set_property: name, value (null removes it), level TestCase (default) or TestSuite
+- update_case: values {name, enabled, stopOnFailure}
+Fields of a step: name, enabled; request: endpoint, soapAction, version (1.1 or 1.2), envelope, headers {name: value, null removes}, assertions [replaces all]; groovy: script; delay: ms; transfer: transfers [replaces all], each {source: a step before it, expression: XPath on its response, target: Request | TestCase | TestSuite, with targetStep and targetPath (XPath on that step's envelope) for Request, else property}.
+Assertions: notFault, fault, contains or notContains {token, ignoreCase}, xpath {expression, expected}, status {codes}, sla {ms}, script {script}.
+An XPath may start with declare namespace ns='…'; and use ns. Credentials are set by the user in the SOAP pane.`,
+			parameters: {
+				type: "object",
+				properties: {
+					suite: { type: "string", description: "The test suite's name." },
+					testCase: { type: "string", description: "The test case's name." },
+					create: { type: "boolean", description: "Make the suite and the test case when there are none of that name." },
+					edits: {
+						type: "array",
+						items: {
+							type: "object",
+							properties: {
+								action: {
+									type: "string",
+									enum: [
+										"add_step",
+										"update_step",
+										"replace_text",
+										"move_step",
+										"remove_step",
+										"add_assertion",
+										"update_assertion",
+										"remove_assertion",
+										"set_property",
+										"update_case",
+									],
+								},
+								step: { type: "string" },
+								after: { type: "string" },
+								before: { type: "string" },
+								values: { type: "object" },
+								field: { type: "string", enum: ["envelope", "endpoint", "script"] },
+								find: { type: "string" },
+								replace: { type: "string" },
+								all: { type: "boolean" },
+								assertion: { type: "number" },
+								name: { type: "string" },
+								value: { type: ["string", "null"] },
+								level: { type: "string", enum: ["TestCase", "TestSuite"] },
+							},
+							required: ["action"],
+						},
+					},
+				},
+				required: ["suite", "testCase", "edits"],
+			},
+			writes: true,
+		},
+		async (input) => {
+			const { suite, testCase, done } = await editTests({
+				suite: input?.suite,
+				testCase: input?.testCase,
+				create: input?.create === true,
+				edits: input?.edits,
+			});
+			return [`${suite.name} › ${testCase.name}: ${done.join("; ")}.`, ...doubts(testCase)].join("\n");
 		},
 	);
 }
