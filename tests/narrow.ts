@@ -52,6 +52,12 @@ function problems(): string[] {
 /** Fails when the extension's page, made as narrow as a side panel, has something cut or unreadable. */
 export async function expectFitsSidePanel(frame: FrameLocator, label: string): Promise<void> {
 	const owner = frame.owner();
+	const body = frame.locator("body");
+	const settled = async (width: number) => {
+		await expect.poll(() => body.evaluate(() => window.innerWidth)).toBe(width);
+		await body.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+	};
+	const wide = await body.evaluate(() => window.innerWidth);
 	const before = await owner.evaluate((node, width) => {
 		const style = node.getAttribute("style");
 		node.style.setProperty("width", `${width}px`, "important");
@@ -59,9 +65,7 @@ export async function expectFitsSidePanel(frame: FrameLocator, label: string): P
 		node.style.setProperty("flex", "none", "important");
 		return style;
 	}, NARROW);
-	const body = frame.locator("body");
-	await expect.poll(() => body.evaluate(() => window.innerWidth)).toBe(NARROW);
-	await body.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+	await settled(NARROW);
 	const shots = process.env.NARROW_SHOTS;
 	if (shots) {
 		mkdirSync(shots, { recursive: true });
@@ -69,6 +73,8 @@ export async function expectFitsSidePanel(frame: FrameLocator, label: string): P
 	}
 	const found = await body.evaluate(problems);
 	await owner.evaluate((node, style) => (style === null ? node.removeAttribute("style") : node.setAttribute("style", style)), before);
+	// A click right after this would otherwise aim at where things were in the narrow page.
+	await settled(wide);
 	if (shots && found.length > 0) console.log(`NARROW ${label}\n  ${found.join("\n  ")}`);
 	else expect(found, `${label} at ${NARROW}px`).toEqual([]);
 }
