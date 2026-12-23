@@ -125,6 +125,8 @@ export async function activate(kalem) {
 	}
 
 	const ui = (name, handler) => kalem.ui.handle(name, handler);
+	await ui("canOpenSettings", () => typeof kalem.ui.openSettings === "function");
+	await ui("openSettings", () => kalem.ui.openSettings());
 	await ui("state", async () => {
 		await load();
 		const url = String((await kalem.settings.get("url")) ?? "");

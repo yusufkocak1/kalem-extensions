@@ -21,7 +21,7 @@ export const AUTH_FIELDS = (t, { apiKey = true } = {}) => [
 	{ key: "user", label: t("User"), mono: true, show: (values) => values.auth === "basic" },
 	{ key: "password", label: t("Password"), type: "password", show: (values) => values.auth === "basic" },
 	{ key: "token", label: (values) => (values.auth === "apikey" ? t("API key") : t("Token")), type: "password", show: (values) => values.auth === "bearer" || values.auth === "apikey" },
-	{ key: "savePassword", label: t("Save the password or token (kept with Kalem's data, not encrypted)"), type: "check", show: (values) => values.auth !== "none" && values.auth !== undefined },
+	{ key: "savePassword", label: t("Save the password or token"), type: "check", show: (values) => values.auth !== "none" && values.auth !== undefined },
 ];
 
 /** The Authorization header of a connection: basic, a bearer token or an API key (`ApiKey …`). */

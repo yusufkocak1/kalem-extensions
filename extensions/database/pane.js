@@ -11,6 +11,8 @@ export function startPane(kalem, t, app) {
 	const asking = new Set();
 	let editing = null;
 	let testStatus = null;
+	let encrypts = false;
+	void kalem.call("encryptsSecrets").then((answer) => (encrypts = answer === true)).catch(() => {});
 	let notice = "";
 	let showSystem = false;
 
@@ -478,6 +480,15 @@ export function startPane(kalem, t, app) {
 			}
 			if (editing === draft) render();
 		};
+		const save = async () => {
+			const saved = await quiet(call("saveConnection", draft));
+			if (saved) {
+				editing = null;
+				notice = "";
+				render();
+			}
+			return saved;
+		};
 		const jars = el("div", { class: "db-jars" }, draft.jars.map((jar, index) =>
 			el("div", { class: "db-jar" }, [
 				el("code", { class: "k-grow", text: jar }),
@@ -491,12 +502,10 @@ export function startPane(kalem, t, app) {
 			class: "db-form k-scroll",
 			onsubmit: async (event) => {
 				event.preventDefault();
-				const saved = await quiet(call("saveConnection", draft));
-				if (saved) {
-					editing = null;
-					notice = "";
-					render();
-				}
+				const saved = await save();
+				if (!saved) return;
+				expanded.delete(`c:${saved.id}`);
+				await toggleConnection(state.connections.find((each) => each.id === saved.id));
 			},
 		}, [
 			el("h3", { class: "k-section-title", text: draft.isNew ? t("New connection") : t("Edit the connection") }),
@@ -539,7 +548,8 @@ export function startPane(kalem, t, app) {
 			]),
 			el("label", { class: "db-check" }, [
 				el("input", { type: "checkbox", class: "k-check", checked: draft.savePassword, onchange: (event) => { draft.savePassword = event.target.checked; } }),
-				el("span", { text: t("Save the password (kept with Kalem's data, not encrypted)") }),
+				el("span", { text: t("Save the password") }),
+				el("span", { class: "k-small k-muted", text: encrypts ? t("Kept encrypted on this computer") : t("Kept with Kalem's data, not encrypted") }),
 			]),
 			el("label", { class: "db-check" }, [
 				el("input", { type: "checkbox", class: "k-check", checked: draft.readOnly, onchange: (event) => { draft.readOnly = event.target.checked; } }),
@@ -573,8 +583,9 @@ export function startPane(kalem, t, app) {
 			]),
 			result,
 			el("div", { class: "db-form-buttons" }, [
-				button(t("Save"), null, "primary small", "check", { type: "submit" }),
-				button(t("Test"), () => void test(), "small", "plug"),
+				button(t("Save and connect"), null, "primary small", "plug", { type: "submit" }),
+				button(t("Save"), () => void save(), "small", "check"),
+				button(t("Test"), () => void test(), "small"),
 				button(t("Cancel"), () => {
 					editing = null;
 					render();

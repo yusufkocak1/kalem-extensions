@@ -1,4 +1,5 @@
 import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
+import { settingsButton } from "./setup.js";
 import { health, KINDS, kindOf, portsOf } from "./resources.js";
 
 const GROUPS = ["Workloads", "Network", "Configuration", "Storage", "Cluster"];
@@ -286,7 +287,7 @@ export function startPane(kalem, t, app) {
 		const locked = readOnly();
 		const containers = item.spec?.containers ?? [];
 		return el("span", { class: "x-actions kb-actions" }, [
-			kind.logs ? iconButton("list", t("Logs"), () => open("logs", item)) : null,
+			kind.logs ? button(t("Logs"), () => open("logs", item), "small ghost", "list") : null,
 			kind.shell && !locked && item.status?.phase === "Running" ? iconButton("terminal", t("Shell"), () => open("shell", item, containers.length > 1 ? containers[0].name : "")) : null,
 			kind.forward ? iconButton("exchange", t("Forward a port"), () => ((inline = { name, form: "forward" }), renderTable())) : null,
 			!locked && kind.actions.includes("restart") ? confirmButton("refresh", t("Restart"), t("Restart?"), () => act(item, "restart")) : null,
@@ -308,6 +309,9 @@ export function startPane(kalem, t, app) {
 			return [item.metadata?.name, item.metadata?.namespace, ...kind.columns.map(([, cell]) => cell(item))].some((value) => String(value ?? "").toLowerCase().includes(needle));
 		});
 	}
+
+	/** The row opened last: its actions stay in sight. */
+	let last = "";
 
 	function tableView() {
 		const kind = definition();
@@ -331,12 +335,13 @@ export function startPane(kalem, t, app) {
 						class: "kb-row",
 						"data-name": item.metadata.name,
 						"data-health": health(kind.id, item),
-						tabindex: "0",
+						"aria-selected": String(last === item.metadata.name),
 						onclick: (event) => {
 							if (event.target.closest(".kb-actions, .kb-inline, button, input, select")) return;
+							last = item.metadata.name;
+							for (const row of app.querySelectorAll(".kb-row")) row.setAttribute("aria-selected", String(row.dataset.name === last));
 							if (kind.id !== "events") void open("resource", item);
 						},
-						onkeydown: (event) => event.key === "Enter" && event.target === event.currentTarget && kind.id !== "events" && open("resource", item),
 					}, [
 						el("td", { class: "kb-name" }, [el("span", { class: "kb-dot" }), el("span", { text: item.metadata.name })]),
 						all ? el("td", { class: "k-muted", text: item.metadata.namespace ?? "" }) : null,
@@ -384,7 +389,7 @@ export function startPane(kalem, t, app) {
 					el("div", { class: "k-empty-icon" }, [icon("grid")]),
 					el("strong", { text: t("Kubernetes and OpenShift") }),
 					el("p", { text: error || t("No context was found in the kubeconfig. Sign in to a cluster (oc login, az aks get-credentials, aws eks update-kubeconfig…) or set kubectl's path in the extension's settings.") }),
-					button(t("Try again"), () => void start(), "primary", "refresh"),
+					el("div", { class: "kb-missing-actions" }, [settingsButton(t("Open settings")), button(t("Try again"), () => void start(), "primary small", "refresh")]),
 				]),
 			);
 			return;

@@ -71,7 +71,7 @@ async function installDatabase(app: ElectronApplication, page: Page, repository:
 	await folder.fill(drivers);
 	await folder.press("Tab");
 	await page.locator('.dock-stripe [data-pane="ext:kalem.database/databases"]').click();
-	return page.frameLocator('iframe.ext-pane-frame[title="Databases"]');
+	return page.frameLocator('iframe.ext-pane-frame[title="Database"]');
 }
 
 async function newConnection(pane: FrameLocator, { name, readOnly = false, savePassword = true }: { name: string; readOnly?: boolean; savePassword?: boolean }) {
@@ -121,7 +121,7 @@ test("the Database extension downloads the driver, browses the schema, runs SQL 
 	await expect(pane.locator(".db-schema").first()).toContainText("PUBLIC");
 	await expect(pane.locator(".db-schema").first()).toContainText("default");
 	await expect(pane.locator(".db-table")).toHaveCount(3);
-	await pane.getByRole("button", { name: "1 system schemas" }).click();
+	await pane.getByRole("button", { name: "1 system schema" }).click();
 	await expect(pane.locator(".db-schema")).toHaveCount(3);
 	await pane.locator('.db-table[data-table="ORDERS"]').click();
 	await expect(pane.locator(".db-column")).toHaveCount(4);
@@ -180,7 +180,7 @@ test("the Database extension downloads the driver, browses the schema, runs SQL 
 	await expect(console.getByRole("button", { name: "Commit", exact: true })).toBeVisible();
 	await write(sql, "delete from orders where id = 3");
 	await sql.press("Control+Enter");
-	await expect(console.locator(".dc-update")).toContainText("1 rows affected");
+	await expect(console.locator(".dc-update")).toContainText("1 row affected");
 	await expect(console.locator(".dc-update")).toContainText("Not committed yet");
 	await console.getByRole("button", { name: "Rollback" }).click();
 	await write(sql, "select * from audit");

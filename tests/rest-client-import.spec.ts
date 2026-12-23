@@ -104,7 +104,7 @@ test("the REST client imports a request copied from the browser as cURL, fetch o
 	await rest.getByRole("button", { name: "Import" }).click();
 	await dialog.getByLabel("Choose a file").setInputFiles(file);
 	await expect(dialog.locator(".rest-import-found")).toContainText("Postman");
-	await expect(dialog.locator(".rest-import-found")).toContainText("1 variables");
+	await expect(dialog.locator(".rest-import-found")).toContainText("1 variable");
 	await dialog.getByRole("button", { name: "Add 2 to the collection" }).click();
 	await expect(rest.locator('.rest-list [data-request="Users / List"]')).toBeVisible();
 	await expect(rest.locator('.rest-list [data-request="Users / Create"]')).toBeVisible();

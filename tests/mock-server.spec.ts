@@ -45,7 +45,7 @@ test("the Mock Server answers from its routes with templates, logs each request,
 	const port = await freePort();
 	const { app, page, errors } = await launchIn(folder);
 	await page.setViewportSize({ width: 1400, height: 900 });
-	const mocks = await installSample(app, page, "mock-server", "mocks", "Mocks");
+	const mocks = await installSample(app, page, "mock-server", "mocks", "Mock Server");
 
 	await mocks.getByRole("button", { name: "Create a mock server" }).click();
 	await setPort(mocks, port);
@@ -182,7 +182,7 @@ test("the Mock Server imports routes from an OpenAPI document with their example
 		env: { KALEM_CLAUDE: claude.path },
 	});
 	await page.setViewportSize({ width: 1400, height: 900 });
-	const mocks = await installSample(app, page, "mock-server", "mocks", "Mocks");
+	const mocks = await installSample(app, page, "mock-server", "mocks", "Mock Server");
 	await mocks.getByRole("button", { name: "Create a mock server" }).click();
 	await setPort(mocks, port);
 	await mocks.getByRole("button", { name: "Done" }).click();

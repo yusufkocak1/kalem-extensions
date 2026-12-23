@@ -212,14 +212,8 @@ function routeList(current) {
 			}),
 			iconButton("plus", t("New route"), () => addRoute(current)),
 		]),
-		items.length === 0
-			? el("div", { class: "k-empty mk-small-empty" }, [
-					el("strong", { text: t("No routes yet") }),
-					el("span", { text: t("Add one, import an OpenAPI document, or proxy to the real service and save its answers.") }),
-					button(t("New route"), () => addRoute(current), "primary small", "plus"),
-				])
-			: el("div", { class: "k-list k-scroll mk-route-list" }, items),
-		el("p", { class: "k-muted k-small mk-hint", text: t("The first route that matches answers.") }),
+		el("div", { class: "k-list k-scroll mk-route-list" }, items),
+		items.length > 1 ? el("p", { class: "k-muted k-small mk-hint", text: t("The first route that matches answers.") }) : null,
 	]);
 }
 
@@ -786,7 +780,13 @@ function render() {
 			routeList(current),
 			chosen
 				? routeEditor(current, chosen)
-				: el("div", { class: "k-empty" }, [el("span", { text: t("Choose a route, or add one.") })]),
+				: current.routes.length === 0
+					? el("div", { class: "k-empty" }, [
+							el("strong", { text: t("No routes yet") }),
+							el("span", { text: t("Add one, import an OpenAPI document, or proxy to the real service and save its answers.") }),
+							button(t("Add the first route"), () => addRoute(current), "primary", "plus"),
+						])
+					: el("div", { class: "k-empty" }, [el("span", { text: t("Choose a route, or add one.") })]),
 		]);
 	}
 	const parts = [

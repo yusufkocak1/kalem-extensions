@@ -26,7 +26,7 @@ test("the MQ extension shows RabbitMQ queues, their messages, sends one, replays
 	const { app, page, errors } = await launch();
 	await page.setViewportSize({ width: 1500, height: 950 });
 	await installExtension(app, page, "mq", { permissions: ["any address"] });
-	const pane = await openPane(page, "mq", "brokers", "Queues");
+	const pane = await openPane(page, "mq", "brokers", "Message Queues");
 	await expect(pane.locator(".k-empty")).toContainText("Connect to a message broker");
 	await newConnection(pane, { name: "Rabbit", kind: "rabbitmq", url: `${mq.url}/rabbit`, user: "guest", password: "nope" });
 	await pane.getByRole("button", { name: "Test" }).click();
@@ -68,7 +68,7 @@ test("the MQ extension shows RabbitMQ queues, their messages, sends one, replays
 	await dlq.getByRole("button", { name: "Move all" }).click();
 	expect(mq.queue("rabbit", "orders")).toHaveLength(3);
 	await dlq.getByRole("button", { name: "Move every message?" }).click();
-	await expect(dlq.locator(".k-badge.ok")).toHaveText("Moved 1 messages to orders");
+	await expect(dlq.locator(".k-badge.ok")).toHaveText("Moved 1 message to orders");
 	await expect(dlq.locator(".x-empty-small")).toHaveText("The queue is empty.");
 	expect(mq.queue("rabbit", "orders")).toHaveLength(4);
 	await expect(pane.locator(".mq-queue")).toHaveText(["orders4", "orders.dlq0no consumer"]);
@@ -87,7 +87,7 @@ test("the MQ extension works the same with ActiveMQ Classic, ActiveMQ Artemis an
 	const { app, page, errors } = await launch();
 	await page.setViewportSize({ width: 1500, height: 950 });
 	await installExtension(app, page, "mq");
-	const pane = await openPane(page, "mq", "brokers", "Queues");
+	const pane = await openPane(page, "mq", "brokers", "Message Queues");
 
 	await newConnection(pane, { name: "AMQ", kind: "activemq", url: `${mq.url}/amq`, user: "admin", password: "admin" });
 	await pane.getByRole("button", { name: "Test" }).click();
@@ -128,7 +128,7 @@ test("the MQ extension works the same with ActiveMQ Classic, ActiveMQ Artemis an
 
 	await newConnection(pane, { name: "IBM", kind: "ibmmq", url: `${mq.url}/ibm`, broker: "QM1", user: "mqadmin", password: "passw0rd" });
 	await pane.getByRole("button", { name: "Test" }).click();
-	await expect(pane.locator(".x-test-result")).toContainText("Connected: IBM MQ 9.4.1.0, QM1 (running), 1 queues");
+	await expect(pane.locator(".x-test-result")).toContainText("Connected: IBM MQ 9.4.1.0, QM1 (running), 1 queue");
 	await pane.getByRole("button", { name: "Save", exact: true }).click();
 	await pane.locator(".mq-connection", { hasText: "IBM" }).click();
 	await pane.locator('.mq-queue[data-queue="DEV.QUEUE.1"]').click();
@@ -157,7 +157,7 @@ test("a read-only broker connection sends nothing, and the assistant lists queue
 	const { app, page } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
 	await page.setViewportSize({ width: 1500, height: 950 });
 	await installExtension(app, page, "mq");
-	const pane = await openPane(page, "mq", "brokers", "Queues");
+	const pane = await openPane(page, "mq", "brokers", "Message Queues");
 	await newConnection(pane, { name: "Prod", kind: "rabbitmq", url: `${mq.url}/rabbit`, user: "guest", password: "guest", readOnly: true });
 	await pane.getByRole("button", { name: "Save", exact: true }).click();
 	await pane.locator(".mq-connection").click();

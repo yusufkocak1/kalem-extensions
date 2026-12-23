@@ -134,7 +134,7 @@ export function startPane(kalem, t, app) {
 		{ key: "db", label: t("Database"), type: "number", wide: false },
 		{ key: "user", label: t("User (Redis 6 ACL, optional)") },
 		{ key: "password", label: t("Password"), type: "password" },
-		{ key: "savePassword", label: t("Save the password (kept with Kalem's data, not encrypted)"), type: "check" },
+		{ key: "savePassword", label: t("Save the password"), type: "check" },
 		{ key: "tls", label: t("TLS"), type: "check" },
 		{ key: "trustAll", label: t("Trust any certificate (self-signed)"), type: "check", show: (values) => values.tls },
 		{ key: "readOnly", label: t("Read-only: commands that change data are refused"), type: "check" },
@@ -153,9 +153,13 @@ export function startPane(kalem, t, app) {
 				return t("Connected: {0}", `Redis ${info.redis_version ?? info.valkey_version ?? "?"}${info.redis_mode ? ` (${info.redis_mode})` : ""}`);
 			},
 			onSave: async (input) => {
-				await kalem.call("save", { ...input, id: editing.id });
+				const id = await kalem.call("save", { ...input, id: editing.id });
 				editing = null;
 				render();
+				return id;
+			},
+			onConnect: (id) => {
+				void connect(state.connections.find((each) => each.id === id));
 			},
 			onCancel: () => {
 				editing = null;
@@ -383,9 +387,7 @@ export function startPane(kalem, t, app) {
 					);
 		mount(app,
 			el("div", { class: "k-toolbar x-toolbar" }, [
-				el("span", { class: "x-title", text: "Redis" }),
-				el("span", { class: "k-spacer" }),
-				iconButton("plus", t("New connection"), () => ((editing = {}), render())),
+				button(t("New connection"), () => ((editing = {}), render()), "small ghost", "plus"),
 			]),
 			notice ? el("div", { class: "k-notice error x-notice", role: "alert" }, [icon("alert"), el("span", { text: notice }), iconButton("close", t("Close"), () => ((notice = ""), render()))]) : null,
 			el("div", { class: "x-scroll" }, [body]),

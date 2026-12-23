@@ -439,6 +439,8 @@ const TIME_PARAMETERS = {
 export async function activate(kalem) {
 	const graylog = createGraylog(kalem);
 
+	await kalem.ui.handle("canOpenSettings", () => typeof kalem.ui.openSettings === "function");
+	await kalem.ui.handle("openSettings", () => kalem.ui.openSettings());
 	await kalem.ui.handle("info", () => graylog.info());
 	await kalem.ui.handle("search", (input) => graylog.search(input ?? {}));
 	await kalem.ui.handle("topValues", (input) => graylog.topValues(input ?? {}));

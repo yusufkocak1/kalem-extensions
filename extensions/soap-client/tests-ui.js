@@ -7,6 +7,7 @@ import { scriptProblems } from "./script-step.js";
 import { editSuites } from "./test-edits.js";
 import { ASSERTION_TYPES, STEP_TYPES, defaultAssertion, newId } from "./testing.js";
 import { declarations } from "./xpath.js";
+import { fillCounts } from "./plural.js";
 
 const STEP_LABELS = {
 	request: "SOAP request",
@@ -612,7 +613,7 @@ export function createTests({
 			}),
 			el("span", {
 				class: "k-muted k-small",
-				text: `${t(label).replace("{n}", String(passed)).replace("{total}", String(result[items].length))} · ${result.time} ms`,
+				text: `${fillCounts(t(label), { n: String(passed), total: String(result[items].length) })} · ${result.time} ms`,
 			}),
 		]);
 	};
@@ -640,7 +641,7 @@ export function createTests({
 						el("span", { class: "k-name", text: testCase.name }),
 						el("span", {
 							class: "k-muted k-small",
-							text: [`${testCase.steps.length} ${t("steps")}`, result ? `${result.time} ms` : ""]
+							text: [`${fillCounts(`{n} ${t("steps")}`, { n: testCase.steps.length })}`, result ? `${result.time} ms` : ""]
 								.filter(Boolean)
 								.join(" · "),
 						}),

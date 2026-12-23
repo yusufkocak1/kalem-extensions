@@ -43,7 +43,8 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 	await pane.getByLabel("Filter keys", { exact: true }).press("Enter");
 	await expect(pane.locator(".rd-key")).toHaveCount(1);
 	await expect(pane.locator('.rd-key[data-key="session:abc"]')).toContainText("1h");
-	await pane.locator('.rd-key[data-key="session:abc"]').click();
+	await pane.locator('.rd-key[data-key="session:abc"]').focus();
+	await page.keyboard.press("Enter");
 	const session = editorFrame(page, "session:abc");
 	await expect(session.locator(".rd-value")).toHaveValue('{\n  "user": 1,\n  "roles": [\n    "admin"\n  ]\n}');
 	await expect(session.locator(".rd-ttl")).toContainText("Expires in 1h");
@@ -130,7 +131,7 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 
 	// The pane follows the console to db3; the tab opened from db0 stays there.
 	await expect(pane.locator(".rd-db")).toHaveValue("3");
-	await expect(pane.locator(".rd-footer")).toContainText("1 of 1 keys");
+	await expect(pane.locator(".rd-footer")).toContainText("1 of 1 key");
 	await page.locator(".doc-tab", { hasText: "session:abc" }).click();
 	await expect(session.locator(".rd-key-db")).toHaveText("db0");
 	await session.locator(".rd-value").fill('{"user": 3}');

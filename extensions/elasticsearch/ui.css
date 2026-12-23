@@ -36,6 +36,7 @@
 
 .es-search {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: flex-start;
 	gap: 6px;
 	padding: 8px 12px;
@@ -43,12 +44,12 @@
 
 .es-search .k-select {
 	width: auto;
-	max-width: 200px;
+	max-width: 280px;
 	height: 32px;
 }
 
 .es-query {
-	flex: 1;
+	flex: 1 1 320px;
 	min-height: 32px;
 	height: auto;
 	padding: 6px 10px;

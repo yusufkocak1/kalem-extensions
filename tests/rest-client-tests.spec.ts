@@ -20,6 +20,7 @@ const saveUsers = async (rest: FrameLocator) => {
 	await rest.getByLabel("URL").fill("{{baseUrl}}/users?page=2");
 	await rest.getByRole("tab", { name: /Auth/ }).click();
 	await rest.getByRole("button", { name: "Bearer" }).click();
+	await expect(rest.getByRole("button", { name: "Show" })).toBeVisible();
 	await rest.locator(".rest-auth input").fill("s3cret");
 	await rest.locator(".rest-name").fill("Users");
 	await rest.getByRole("button", { name: "Save", exact: true }).click();
@@ -35,7 +36,8 @@ test("the REST client's test suites pass values between requests, check them, an
 	await saveUsers(rest);
 
 	// A request becomes a step of a new suite's case.
-	await rest.getByRole("button", { name: "Add to test" }).click();
+	await rest.getByRole("button", { name: "More" }).click();
+	await rest.getByRole("menuitem", { name: "Add to test" }).click();
 	await rest.locator(".rt-add-dialog").getByRole("button", { name: "Add", exact: true }).click();
 	await expect(rest.locator(".rest-side-head").getByRole("button", { name: "Tests" })).toHaveAttribute("aria-pressed", "true");
 	const tree = rest.locator(".rt-test-tree");

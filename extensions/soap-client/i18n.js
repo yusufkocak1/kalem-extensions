@@ -1,6 +1,9 @@
 import { SHARE_TR } from "./case-share-i18n.js";
 
 const TR = {
+	"Its services and operations are listed at the left, each with a sample request made from its schema.": "Servisleri ve operasyonları solda listelenir; her birinin şemasından üretilmiş örnek bir isteği olur.",
+	"Type its address": "Adresini yaz",
+	"Import a project or a file": "Proje ya da dosya içe aktar",
 	"Delete?": "Silinsin mi?",
 	"Delete the suite?": "Suite silinsin mi?",
 	"Delete the test case?": "Test case silinsin mi?",

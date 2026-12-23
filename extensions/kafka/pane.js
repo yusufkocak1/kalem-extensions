@@ -130,7 +130,7 @@ export function startPane(kalem, t, app) {
 		}),
 		{
 			key: "savePassword",
-			label: t("Save the passwords (kept with Kalem's data, not encrypted)"),
+			label: t("Save the passwords"),
 			type: "check",
 			show: (values) => String(values.security ?? "").startsWith("SASL") || values.useRegistry || values.useConnect || values.useKsql,
 		},
@@ -156,9 +156,14 @@ export function startPane(kalem, t, app) {
 				return t("Connected: cluster {0}, {1} brokers", info.clusterId, info.nodes.length);
 			},
 			onSave: async (input) => {
-				await kalem.call("save", { ...input, id: editing.id });
+				const id = await kalem.call("save", { ...input, id: editing.id });
 				editing = null;
 				render();
+				return id;
+			},
+			onConnect: (id) => {
+				view(id).expanded = false;
+				void toggle(state.connections.find((each) => each.id === id));
 			},
 			onCancel: () => {
 				editing = null;
@@ -354,7 +359,7 @@ export function startPane(kalem, t, app) {
 		if (held(render)) return;
 		mount(
 			app,
-			el("div", { class: "k-toolbar x-toolbar" }, [el("span", { class: "x-title", text: "Kafka" }), el("span", { class: "k-spacer" }), iconButton("plus", t("New connection"), () => ((editing = {}), render()))]),
+			el("div", { class: "k-toolbar x-toolbar" }, [button(t("New connection"), () => ((editing = {}), render()), "small ghost", "plus")]),
 			el("div", { class: "x-scroll" }, [
 				editing
 					? (editing.form ??= form())

@@ -1,4 +1,7 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"It cannot be undone. Add?": "Geri alınamaz. Eklensin mi?",
 	"(LIMIT {0} was added: a push query runs until it is stopped)": "(LIMIT {0} eklendi: push sorgusu durdurulana kadar çalışır)",
 	"A time": "Bir zamandan",
 	"ACLs": "ACL'ler",
@@ -185,9 +188,12 @@ const TR = {
 	"Run": "Çalıştır",
 	"SASL mechanism": "SASL mekanizması",
 	"Save": "Kaydet",
+	"Save and connect": "Kaydet ve bağlan",
+	"Kept encrypted on this computer": "Bu bilgisayarda şifreli tutulur",
+	"Kept with Kalem's data, not encrypted": "Kalem'in verileriyle, şifrelenmeden tutulur",
 	"Save the config": "Ayarları kaydet",
-	"Save the password (kept with Kalem's data, not encrypted)": "Parolayı kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
-	"Save the passwords (kept with Kalem's data, not encrypted)": "Parolaları kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
+	"Save the password": "Parolayı kaydet",
+	"Save the passwords": "Parolaları kaydet",
 	"Saved": "Kaydedildi",
 	"Schema": "Şema",
 	"Schema id": "Şema kimliği",
@@ -281,5 +287,5 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
 }

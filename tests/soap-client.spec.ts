@@ -11,7 +11,7 @@ test("the SOAP client reads a WSDL, makes sample requests from its schema, and c
 	await page.setViewportSize({ width: 1400, height: 900 });
 	const client = await installSample(app, page, "soap-client", "client", "SOAP");
 
-	await expect(client.locator(".soap-side")).toContainText("Load a WSDL");
+	await expect(client.locator(".soap-main")).toContainText("Load a WSDL");
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
 	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");

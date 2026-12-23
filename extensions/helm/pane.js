@@ -1,4 +1,5 @@
 import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
+import { settingsButton } from "./setup.js";
 
 export const statusHealth = (status) => (status === "deployed" ? "ok" : status === "failed" ? "error" : /^pending|uninstalling/.test(status ?? "") ? "warn" : "");
 
@@ -40,6 +41,9 @@ export function startPane(kalem, t, app) {
 	let error = "";
 	let notice = "";
 	let adding = false;
+	/** Why the helm program itself cannot be run. */
+	let missing = "";
+	let last = "";
 	const checks = new Map();
 
 	const context = () => contexts.find((each) => each.name === selected.context) ?? null;
@@ -67,12 +71,12 @@ export function startPane(kalem, t, app) {
 		const state = await kalem.call("state");
 		contexts = state.contexts;
 		version = state.version;
-		error = state.error;
+		missing = state.error;
 		const saved = state.selected ?? {};
 		const chosen = contexts.find((each) => each.name === saved.context) ?? contexts.find((each) => each.current) ?? contexts[0];
 		selected = { context: chosen?.name ?? null, namespace: chosen?.name === saved.context ? saved.namespace : "", view: picked ? selected.view : saved.view || "releases" };
 		render();
-		if (!error) await openContext(selected.context, selected.namespace);
+		if (!missing) await openContext(selected.context, selected.namespace);
 	}
 
 	async function openContext(name, namespace = "") {
@@ -142,8 +146,13 @@ export function startPane(kalem, t, app) {
 						"data-release": each.name,
 						"data-health": statusHealth(each.status),
 						tabindex: "0",
-						onclick: (event) => !event.target.closest("button") && kalem.call("open", { editor: "release", context: selected.context, namespace: each.namespace, release: each.name }),
-						onkeydown: (event) => event.key === "Enter" && event.target === event.currentTarget && kalem.call("open", { editor: "release", context: selected.context, namespace: each.namespace, release: each.name }),
+						"aria-selected": String(last === each.name),
+						onclick: (event) => {
+							if (event.target.closest("button")) return;
+							last = each.name;
+							for (const row of app.querySelectorAll(".hm-row")) row.setAttribute("aria-selected", String(row.dataset.release === last));
+							void kalem.call("open", { editor: "release", context: selected.context, namespace: each.namespace, release: each.name });
+						},
 					}, [
 						el("td", { class: "hm-name" }, [el("span", { class: "hm-dot" }), el("span", { text: each.name })]),
 						all ? el("td", { class: "k-muted", text: each.namespace }) : null,
@@ -203,7 +212,7 @@ export function startPane(kalem, t, app) {
 						}),
 					]),
 				),
-				adding ? null : button(t("Add a repository"), () => ((adding = true), render()), "small ghost", "plus"),
+				adding || repos.length === 0 ? null : button(t("Add a repository"), () => ((adding = true), render()), "small ghost", "plus"),
 				repos.length > 0 ? button(t("Update"), async () => {
 					const out = await guarded(() => kalem.call("repoUpdate"));
 					if (out !== null) notice = t("The repositories are up to date.");
@@ -216,6 +225,7 @@ export function startPane(kalem, t, app) {
 						el("div", { class: "k-empty-icon" }, [icon("package")]),
 						el("strong", { text: t("No chart repository yet") }),
 						el("p", { text: t("Add your company's chart repository, or a public one such as bitnami (https://charts.bitnami.com/bitnami).") }),
+						adding ? null : button(t("Add a repository"), () => ((adding = true), render()), "primary", "plus"),
 					])
 				: el("div", { class: "x-table-wrap hm-wrap" }, [
 						el("div", { class: "hm-search" }, [
@@ -353,6 +363,18 @@ export function startPane(kalem, t, app) {
 
 	function render() {
 		if (held(render)) return;
+		if (missing) {
+			mount(
+				app,
+				el("div", { class: "k-empty hm-missing", role: "alert" }, [
+					el("div", { class: "k-empty-icon" }, [icon("anchor")]),
+					el("strong", { text: t("Helm is not ready") }),
+					el("p", { text: missing }),
+					el("div", { class: "hm-missing-actions" }, [settingsButton(t("Open settings")), button(t("Try again"), () => void start(), "small", "refresh")]),
+				]),
+			);
+			return;
+		}
 		const focused = document.activeElement?.classList?.contains("hm-filter");
 		mount(
 			app,

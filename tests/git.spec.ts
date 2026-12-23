@@ -103,7 +103,7 @@ test("the Git extension: local changes with a diff in the documents' place, comm
 	await expect(diff.locator(".gd-row.added")).toHaveCount(1);
 	await diff.getByRole("button", { name: "Side-by-side viewer" }).click();
 	await diff.locator(".gd-row.delete .gd-revert").click();
-	await expect(diff.locator(".gd-status")).toContainText("1 differences");
+	await expect(diff.locator(".gd-status")).toContainText("1 difference");
 	expect(await readFile(join(folder, "a.txt"), "utf8")).toBe("one\nTWO 2\nthree\nfour\nfive\n");
 
 	// The same file again brings the same tab forward; a document tab brings the document back.
@@ -233,7 +233,7 @@ test("a merge that conflicts says which files and what to do, and the console sh
 	};
 	await startOf(/^Merge 'feature' into/);
 	const notice = pane.locator(".g-notice");
-	await expect(notice).toContainText("1 files conflict.");
+	await expect(notice).toContainText("1 file in conflict.");
 	await expect(notice).toContainText("• a.txt");
 	await expect(notice).toContainText("then press Continue");
 	await expect(notice).not.toContainText("Automatic merge failed");
@@ -244,7 +244,7 @@ test("a merge that conflicts says which files and what to do, and the console sh
 
 	// A rebase rewrites its progress line with terminal codes.
 	await startOf(/^Rebase 'main' onto/);
-	await expect(notice).toContainText("1 files conflict.");
+	await expect(notice).toContainText("1 file in conflict.");
 	await pane.getByRole("tab", { name: /Console/ }).click();
 	const output = await pane.locator(".gp-console-entry", { hasText: "git rebase" }).locator(".gp-console-output").innerText();
 	expect(output).toContain("could not apply");

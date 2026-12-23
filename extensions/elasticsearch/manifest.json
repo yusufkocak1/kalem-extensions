@@ -1,7 +1,7 @@
 {
   "id": "kalem.elasticsearch",
   "name": "Elasticsearch",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "Search and edit Elasticsearch and OpenSearch documents, directly or through Kibana, with mappings and a console like Dev Tools. Connections can be read-only.",
   "descriptions": { "tr": "Elasticsearch ve OpenSearch dokümanlarını doğrudan ya da Kibana üzerinden arayın ve düzenleyin; mapping'leri ve Dev Tools benzeri bir konsolu da var. Bağlantılar salt okunur olabilir." },
   "publisher": "Kalem",
@@ -19,7 +19,7 @@
     "panes": [
       {
         "id": "clusters",
-        "title": "Search",
+        "title": "Elasticsearch",
         "dock": "left",
         "icon": ["M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z", "M20 20l-4.9-4.9", "M7.5 9h6", "M7.5 12h4"]
       }

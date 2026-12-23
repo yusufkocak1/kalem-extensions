@@ -109,7 +109,7 @@ export function startPane(kalem, t, app) {
 		{ key: "user", label: t("User"), mono: true },
 		{ key: "password", label: t("Password"), type: "password" },
 		{ key: "authSource", label: t("Authentication database"), placeholder: "admin", wide: false, show: (values) => values.type !== "couchbase" },
-		{ key: "savePassword", label: t("Save the password (kept with Kalem's data, not encrypted)"), type: "check" },
+		{ key: "savePassword", label: t("Save the password"), type: "check" },
 		{ key: "readOnly", label: t("Read-only: nothing is inserted, changed or deleted (for production)"), type: "check" },
 	];
 
@@ -125,9 +125,14 @@ export function startPane(kalem, t, app) {
 				return input.type === "couchbase" ? t("Connected: Couchbase {0}", `${info.version} ${info.edition}`.trim()) : t("Connected: MongoDB {0}{1}", info.version, info.replicaSet ? `, replica set ${info.replicaSet}` : "");
 			},
 			onSave: async (input) => {
-				await kalem.call("save", { ...input, id: editing.id });
+				const id = await kalem.call("save", { ...input, id: editing.id });
 				editing = null;
 				render();
+				return id;
+			},
+			onConnect: (id) => {
+				node(id).open = false;
+				void toggle(state.connections.find((each) => each.id === id));
 			},
 			onCancel: () => {
 				editing = null;
@@ -242,7 +247,7 @@ export function startPane(kalem, t, app) {
 		if (held(render)) return;
 		mount(
 			app,
-			el("div", { class: "k-toolbar x-toolbar" }, [el("span", { class: "x-title", text: t("NoSQL") }), el("span", { class: "k-spacer" }), iconButton("plus", t("New connection"), () => ((editing = {}), render()))]),
+			el("div", { class: "k-toolbar x-toolbar" }, [button(t("New connection"), () => ((editing = {}), render()), "small ghost", "plus")]),
 			el("div", { class: "x-scroll" }, [
 				editing
 					? (editing.form ??= form())

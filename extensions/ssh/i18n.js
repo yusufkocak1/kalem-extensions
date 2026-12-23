@@ -1,4 +1,7 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"More": "Diğer",
 	"{0} could not be downloaded from {1}: {2}. Set a Maven repository you can reach in the extension's settings.": "{0}, {1} adresinden indirilemedi: {2}. Eklentinin ayarlarında erişebildiğiniz bir Maven deposu belirtin.",
 	"{0} is larger than {1}: use Upload files… for it.": "{0}, {1} boyutundan büyük: onun için Dosya yükle… komutunu kullanın.",
 	"{0} is read-only.": "{0} salt okunur.",
@@ -72,7 +75,10 @@ const TR = {
 	"Rename": "Yeniden adlandır",
 	"Renamed": "Yeniden adlandırıldı",
 	"Save": "Kaydet",
-	"Save the password (kept with Kalem's data, not encrypted)": "Parolayı kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
+	"Save and connect": "Kaydet ve bağlan",
+	"Kept encrypted on this computer": "Bu bilgisayarda şifreli tutulur",
+	"Kept with Kalem's data, not encrypted": "Kalem'in verileriyle, şifrelenmeden tutulur",
+	"Save the password": "Parolayı kaydet",
 	"Saved": "Kaydedildi",
 	"Sign in with": "Giriş yöntemi",
 	"Size": "Boyut",
@@ -102,5 +108,5 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
 }

@@ -1,3 +1,4 @@
+import { settingsButton } from "./setup.js";
 import { el, icon } from "./dom.js";
 
 const SEVERITIES = ["BLOCKER", "CRITICAL", "MAJOR", "MINOR", "INFO"];
@@ -446,6 +447,7 @@ export function startPane(kalem, t, app) {
 					el("div", { class: "k-empty-icon" }, [icon("sonar")]),
 					el("strong", { text: t("Connect to SonarQube") }),
 					el("span", { text: t("Set SonarQube's address and a token in Extensions › Manage Extensions… › SonarQube › Settings. A user token is made in SonarQube under My Account › Security.") }),
+					settingsButton(t("Open settings")),
 				]),
 			);
 		} else {

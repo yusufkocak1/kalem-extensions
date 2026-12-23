@@ -1,4 +1,8 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Commit these changes": "Bu değişiklikleri onayla",
+	"Roll these changes back": "Bu değişiklikleri geri al",
 	"Add a jar file…": "Jar dosyası ekle…",
 	"Asked when connecting": "Bağlanırken sorulur",
 	"Auto-commit": "Otomatik commit",
@@ -84,8 +88,11 @@ const TR = {
 	"Running…": "Çalışıyor…",
 	"SELECT * FROM …   (Ctrl+Enter runs the statement at the cursor, Ctrl+Shift+Enter all of them)":
 		"SELECT * FROM …   (Ctrl+Enter imlecin olduğu ifadeyi, Ctrl+Shift+Enter hepsini çalıştırır)",
-	"Save the password (kept with Kalem's data, not encrypted)": "Parolayı kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
+	"Save the password": "Parolayı kaydet",
 	Save: "Kaydet",
+	"Save and connect": "Kaydet ve bağlan",
+	"Kept encrypted on this computer": "Bu bilgisayarda şifreli tutulur",
+	"Kept with Kalem's data, not encrypted": "Kalem'in verileriyle, şifrelenmeden tutulur",
 	"Service name": "Servis adı",
 	"Show the data": "Veriyi göster",
 	Stop: "Durdur",
@@ -110,7 +117,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

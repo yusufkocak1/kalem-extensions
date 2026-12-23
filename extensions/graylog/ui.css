@@ -667,3 +667,7 @@ form.graylog-bar {
 	margin-left: auto;
 	font-size: 10px;
 }
+
+.graylog.setup :is(.graylog-bar, .graylog-saved, .graylog-summary, .graylog-trend) {
+	display: none;
+}

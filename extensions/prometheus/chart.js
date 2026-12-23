@@ -2,7 +2,7 @@ import { el } from "./dom.js";
 import { formatValue } from "./promql.js";
 
 const SVG = "http://www.w3.org/2000/svg";
-const MAX_SERIES = 8;
+export const MAX_SERIES = 8;
 const svg = (tag, attrs = {}) => {
 	const node = document.createElementNS(SVG, tag);
 	for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
@@ -32,24 +32,22 @@ function timeTicks(start, end, count) {
 
 /**
  * A line chart of a range query's series (time in seconds, values as text from Prometheus):
- * at most eight drawn, a legend that hides and shows them, and a crosshair with the values at
+ * at most eight drawn, those named in `hidden` left out, and a crosshair with the values at
  * the time under the pointer.
  */
-export function lineChart({ series, start, end, language, label }) {
-	const hidden = new Set();
+export function lineChart({ series, hidden, start, end, language, label }) {
 	const drawn = series.slice(0, MAX_SERIES);
 	const root = el("figure", { class: "pm-chart", "aria-label": label });
 	const plot = el("div", { class: "pm-plot" });
 	const tooltip = el("div", { class: "pm-tooltip", role: "status", hidden: true });
-	const legend = el("div", { class: "pm-legend" });
-	root.append(plot, legend);
+	root.append(plot);
 	plot.append(tooltip);
 
 	const draw = () => {
 		const width = Math.max(320, plot.clientWidth || 800);
 		const height = 260;
 		const pad = { left: 56, right: 12, top: 12, bottom: 26 };
-		const visible = drawn.map((each, index) => ({ ...each, slot: index + 1 })).filter((_, index) => !hidden.has(index));
+		const visible = drawn.map((each, index) => ({ ...each, slot: index + 1 })).filter((_, index) => !hidden.has(drawn[index].name));
 		const values = visible.flatMap((each) => each.values.map(([, value]) => Number(value)).filter(Number.isFinite));
 		let low = values.length ? Math.min(...values) : 0;
 		let high = values.length ? Math.max(...values) : 1;
@@ -136,28 +134,8 @@ export function lineChart({ series, start, end, language, label }) {
 		});
 		plot.querySelector("svg")?.remove();
 		plot.prepend(chart);
-		legend.hidden = drawn.length < 2;
-		legend.replaceChildren(
-			...drawn.map((each, index) =>
-				el(
-					"button",
-					{
-						class: "pm-legend-item",
-						type: "button",
-						"aria-pressed": String(!hidden.has(index)),
-						title: each.name,
-						onclick: () => {
-							if (hidden.has(index)) hidden.delete(index);
-							else hidden.add(index);
-							draw();
-						},
-					},
-					[el("span", { class: "pm-swatch", style: `background: var(--series-${index + 1})` }), el("span", { text: each.name })],
-				),
-			),
-		);
 	};
 	new ResizeObserver(() => draw()).observe(plot);
 	queueMicrotask(draw);
-	return root;
+	return { root, draw };
 }

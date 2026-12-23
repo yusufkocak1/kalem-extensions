@@ -62,3 +62,29 @@
 	font-size: 13px;
 	outline: none;
 }
+
+/* A connection's actions: all in a wide pane, the rest under "more" in a narrow one. */
+.ssh-wide {
+	display: contents;
+}
+
+.ssh-more,
+.ssh-menu {
+	display: none;
+}
+
+@media (max-width: 380px) {
+	.ssh-wide {
+		display: none;
+	}
+
+	.ssh-more {
+		display: inline-flex;
+	}
+
+	.ssh-menu {
+		display: flex;
+		gap: 4px;
+		padding: 2px 6px 6px 40px;
+	}
+}

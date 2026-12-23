@@ -1,4 +1,7 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Pull": "Çek",
 	"Git is not installed (git was not found).": "Git kurulu değil (git bulunamadı).",
 	"Trust the repository {0} before git runs in it.": "Git'in {0} deposunda çalışması için önce depoya güvenin.",
 	"{0} is not an open repository.": "{0} açık bir depo değil.",
@@ -156,7 +159,7 @@ const TR = {
 	Clear: "Temizle",
 	"Clear Stashes": "Stash'leri Temizle",
 	"Drop all {0} stashes? They cannot be brought back.": "{0} stash'in hepsi silinsin mi? Geri getirilemez.",
-	"{0} stopped: {1} files conflict.": "{0} durdu: {1} dosyada çakışma var.",
+	"{0} stopped: {1} files in conflict.": "{0} durdu: {1} dosyada çakışma var.",
 	"and {0} more": "ve {0} dosya daha",
 	"Fix each one under Merge Conflicts (or right-click to take yours or theirs), mark it as resolved, then press Continue. Abort takes everything back.":
 		"Her birini Birleştirme Çakışmaları altında düzeltin (ya da sağ tıklayıp sizinkini veya onlarınkini alın), çözüldü olarak işaretleyin, sonra Devam Et'e basın. İptal Et her şeyi geri alır.",
@@ -298,7 +301,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

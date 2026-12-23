@@ -3,6 +3,9 @@ import { plainErrors } from "./dom.js";
 import { translator } from "./i18n.js";
 import { startMongo } from "./mongo.js";
 import { startPane } from "./pane.js";
+import { keyboardRows } from "./keys.js";
+
+keyboardRows('[role="treeitem"]');
 
 const kalem = window.kalem;
 plainErrors(kalem);

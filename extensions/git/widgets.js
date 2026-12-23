@@ -237,10 +237,10 @@ export function notice(text, kind = "info") {
 	box.className = `g-notice ${kind}`;
 	fill(box, 
 		el("span", { text }),
-		el("button", { class: "k-button small ghost icon", type: "button", "aria-label": "×", onclick: () => box.remove() }, [icon("close")]),
+		el("button", { class: "k-button small ghost icon", type: "button", title: "×", "aria-label": "×", onclick: () => box.remove() }, [icon("close")]),
 	);
 	clearTimeout(noticeTimer);
-	noticeTimer = setTimeout(() => box.remove(), kind === "error" ? 12_000 : 4000);
+	if (kind !== "error") noticeTimer = setTimeout(() => box.remove(), 3000);
 }
 
 export function relativeTime(time, language) {

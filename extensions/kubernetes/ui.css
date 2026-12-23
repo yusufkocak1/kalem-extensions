@@ -175,6 +175,7 @@ tr[data-health="warn"] td[data-column="Status"] {
 }
 
 .kb-row:hover .kb-actions,
+.kb-row[aria-selected="true"] .kb-actions,
 .kb-row:focus-within .kb-actions {
 	visibility: visible;
 }
@@ -484,4 +485,9 @@ tr[data-health="warn"] td[data-column="Status"] {
 		flex: 1 1 110px;
 		width: auto;
 	}
+}
+
+.kb-missing-actions {
+	display: flex;
+	gap: 8px;
 }

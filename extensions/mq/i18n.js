@@ -1,4 +1,7 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Do not show again": "Bir daha gösterme",
 	"Move every message?": "Bütün mesajlar taşınsın mı?",
 	"Name another queue: the messages are already in {0}.": "Başka bir kuyruk yazın: mesajlar zaten {0} içinde.",
 	"{0} is read-only.": "{0} salt okunur.",
@@ -65,8 +68,11 @@ const TR = {
 	"Remove": "Kaldır",
 	"Remove?": "Kaldırılsın mı?",
 	"Save": "Kaydet",
-	"Save the password (kept with Kalem's data, not encrypted)": "Parolayı kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
-	"Save the password or token (kept with Kalem's data, not encrypted)": "Parolayı ya da token'ı kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
+	"Save and connect": "Kaydet ve bağlan",
+	"Kept encrypted on this computer": "Bu bilgisayarda şifreli tutulur",
+	"Kept with Kalem's data, not encrypted": "Kalem'in verileriyle, şifrelenmeden tutulur",
+	"Save the password": "Parolayı kaydet",
+	"Save the password or token": "Parolayı ya da token'ı kaydet",
 	"Send": "Gönder",
 	"Send a message": "Mesaj gönder",
 	"Sent": "Gönderildi",
@@ -84,5 +90,5 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
 }

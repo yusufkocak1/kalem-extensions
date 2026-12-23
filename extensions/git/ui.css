@@ -1118,3 +1118,14 @@ button:disabled {
 .gd-status {
 	gap: 8px;
 }
+
+/* Small to see, large enough to click. */
+.gp-twisty {
+	position: relative;
+}
+
+.gp-twisty::before {
+	position: absolute;
+	inset: calc(50% - 12px);
+	content: "";
+}

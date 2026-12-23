@@ -43,7 +43,7 @@ async function importQuickPipeline(pane: FrameLocator, url: string): Promise<voi
 	await dialog.locator(".jk-import-text").fill(JSON.stringify(quickPipelineConfig(url)));
 	await dialog.locator(".jk-dialog-actions").getByRole("button", { name: "Import" }).click();
 	await expect(dialog.locator(".k-notice")).toContainText(
-		"Imported 1 pipelines, 4 groups, 4 targets and 4 quick actions.",
+		"Imported 1 pipeline, 4 groups, 4 targets and 4 quick actions.",
 	);
 	await dialog.getByRole("button", { name: "Close" }).last().click();
 }
@@ -134,7 +134,7 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 	await node(pane, "crm-api").click();
 	await pane.locator(".jk-actions").getByRole("button", { name: "Fail" }).click();
 	await expect(runs.first()).toContainText("crm-api");
-	await expect(runs.first().locator(".k-badge")).toHaveText("FAILURE", { timeout: 20_000 });
+	await expect(runs.first().locator(".k-badge")).toHaveText("Failure", { timeout: 20_000 });
 	await runs.first().getByRole("button", { name: "Console" }).click();
 	const consoleBox = pane.locator(".jk-dialog .jk-console");
 	await expect(consoleBox).toContainText("ERROR: crm-api could not be found on the server");
@@ -152,7 +152,7 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 	await expectFitsSidePanel(pane, "Jenkins job");
 	await pane.locator(".jk-detail-head").getByRole("button", { name: "Run" }).click();
 	await expect(runs.first()).toContainText("WL / datasource");
-	await expect(runs.first().locator(".k-badge")).toHaveText("SUCCESS", { timeout: 20_000 });
+	await expect(runs.first().locator(".k-badge")).toHaveText("Success", { timeout: 20_000 });
 	expect(jenkins.triggered.at(-1)).toMatchObject({ job: "WL/datasource", number: 8 });
 
 	await pane.getByRole("button", { name: "History" }).click();

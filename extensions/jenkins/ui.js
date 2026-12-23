@@ -1,3 +1,4 @@
+import { settingsButton } from "./setup.js";
 import { ago, duration, el, icon } from "./dom.js";
 import { translator } from "./i18n.js";
 import { jobLabel } from "./params.js";
@@ -70,8 +71,13 @@ const STATUS_KIND = {
 	queued: "info",
 	pending: "",
 };
+/** Jenkins writes its results in capitals, the queue and the run are Kalem's: all shown as words. */
+const label = (status) => {
+	const text = t(status).replaceAll("_", " ").toLocaleLowerCase(kalem.language);
+	return text.charAt(0).toLocaleUpperCase(kalem.language) + text.slice(1);
+};
 const statusBadge = (status) =>
-	el("span", { class: `k-badge ${STATUS_KIND[status] ?? ""}`.trim(), text: t(status) });
+	el("span", { class: `k-badge ${STATUS_KIND[status] ?? ""}`.trim(), title: t(status), text: label(status) });
 
 const colorKind = (color) => {
 	if (color.startsWith("blue")) return "ok";
@@ -1991,7 +1997,7 @@ function render() {
 			? el(
 					"div",
 					{ class: `k-notice ${connection.state === "error" ? "error" : "warn"} jk-banner` },
-					[icon("alert"), el("span", { text: connection.text })],
+					[icon("alert"), el("span", { class: "k-grow", text: connection.text }), settingsButton(t("Open settings"))],
 				)
 			: null;
 	const body =

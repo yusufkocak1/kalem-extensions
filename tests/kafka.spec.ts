@@ -52,7 +52,7 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	await pane.getByLabel("Connection name").fill("Local");
 	await pane.getByLabel("More client properties").fill("");
 	await pane.getByRole("button", { name: "Test" }).click();
-	await expect(pane.locator(".x-test-result")).toContainText("Connected: cluster kalemTestCluster00000A, 1 brokers", { timeout: 30_000 });
+	await expect(pane.locator(".x-test-result")).toContainText("Connected: cluster kalemTestCluster00000A, 1 broker", { timeout: 30_000 });
 	await pane.getByRole("button", { name: "Save", exact: true }).click();
 
 	const connection = pane.locator(".kf-connection");
@@ -227,7 +227,7 @@ test("the Kafka extension shows the cluster, its brokers and ACLs, reads and wri
 	await pane.getByLabel("ksqlDB", { exact: true }).check();
 	await pane.getByLabel("ksqlDB address").fill(services.ksql);
 	await pane.getByRole("button", { name: "Test" }).click();
-	await expect(pane.locator(".x-test-result")).toContainText("Connected: cluster kalemTestCluster00000A, 1 brokers", { timeout: 30_000 });
+	await expect(pane.locator(".x-test-result")).toContainText("Connected: cluster kalemTestCluster00000A, 1 broker", { timeout: 30_000 });
 	await pane.getByRole("button", { name: "Save", exact: true }).click();
 
 	const connection = pane.locator(".kf-connection");
@@ -318,6 +318,7 @@ test("the Kafka extension shows the cluster, its brokers and ACLs, reads and wri
 	await topic.getByRole("tab", { name: "Partitions" }).click();
 	await topic.getByLabel("New number of partitions").fill("3");
 	await topic.getByRole("button", { name: "Add partitions" }).click();
+	await topic.getByRole("button", { name: "It cannot be undone. Add?" }).click();
 	await expect(topic.locator(".x-toolbar")).toContainText("3 partitions");
 
 	await pane.locator('.kf-view[data-view="connect"]').click();

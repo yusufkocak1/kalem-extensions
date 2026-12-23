@@ -1,3 +1,5 @@
+import { counted } from "./plural.js";
+
 const TR = {
 	"{0} is larger than {1}: use Upload files… for it.": "{0}, {1} boyutundan büyük: onun için Dosya yükle… komutunu kullanın.",
 	"{0} is read-only.": "{0} salt okunur.",
@@ -68,7 +70,10 @@ const TR = {
 	"Renamed": "Yeniden adlandırıldı",
 	"S3 connections": "S3 bağlantıları",
 	"Save": "Kaydet",
-	"Save the secret key (kept with Kalem's data, not encrypted)": "Secret key'i kaydet (Kalem'in verileriyle, şifrelenmeden tutulur)",
+	"Save and connect": "Kaydet ve bağlan",
+	"Kept encrypted on this computer": "Bu bilgisayarda şifreli tutulur",
+	"Kept with Kalem's data, not encrypted": "Kalem'in verileriyle, şifrelenmeden tutulur",
+	"Save the secret key": "Secret key'i kaydet",
 	"Saved": "Kaydedildi",
 	"Secret key": "Secret key",
 	"Session token (temporary credentials, optional)": "Session token (geçici kimlik bilgileri, isteğe bağlı)",
@@ -95,5 +100,5 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) => (index < values.length ? String(values[index]) : match));
 }

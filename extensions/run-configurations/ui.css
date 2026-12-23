@@ -530,7 +530,7 @@ body.k-app {
 	height: 26px;
 	border-radius: 7px;
 	background: color-mix(in srgb, var(--type) 16%, transparent);
-	color: var(--type);
+	color: color-mix(in srgb, var(--type) 45%, var(--k-text));
 	font-family: var(--k-mono);
 	font-size: 12px;
 	font-weight: 800;
@@ -1319,4 +1319,33 @@ body.k-app {
 	.tab {
 		padding-left: 8px;
 	}
+}
+
+.suggested {
+	display: grid;
+	gap: 2px;
+	width: min(380px, 100%);
+	margin-top: 8px;
+	text-align: left;
+}
+
+.suggested[hidden] {
+	display: none;
+}
+
+.suggestion {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	border: 0;
+	background: transparent;
+	color: var(--k-text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.suggestion .k-grow {
+	text-align: left;
 }

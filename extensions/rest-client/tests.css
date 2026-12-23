@@ -831,3 +831,14 @@
 		padding: 0;
 	}
 }
+
+/* Small to see, large enough to click. */
+.rt-caret {
+	position: relative;
+}
+
+.rt-caret::before {
+	position: absolute;
+	inset: calc(50% - 12px);
+	content: "";
+}

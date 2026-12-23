@@ -1,5 +1,6 @@
 import { canonicalLines, sideBySide, summary } from "./compare.js";
 import { el, icon } from "./highlight.js";
+import { fillCounts } from "./plural.js";
 
 const CONTEXT = 3;
 
@@ -28,7 +29,7 @@ export function createCompare(t) {
 			if (skipped === 0) return;
 			body.append(
 				el("tr", { class: "soap-diff-gap" }, [
-					el("td", { colspan: "4", text: t("{n} same lines").replace("{n}", String(skipped)) }),
+					el("td", { colspan: "4", text: fillCounts(t("{n} same lines"), { n: String(skipped) }) }),
 				]),
 			);
 			skipped = 0;
@@ -55,7 +56,7 @@ export function createCompare(t) {
 				...[
 				changed + removed + added === 0
 					? el("span", { class: "k-badge ok", text: t("Same") })
-					: el("span", { class: "k-badge warn", text: t("{n} lines differ").replace("{n}", String(changed + removed + added)) }),
+					: el("span", { class: "k-badge warn", text: fillCounts(t("{n} lines differ"), { n: String(changed + removed + added) }) }),
 				changed ? el("span", { class: "soap-diff-count change", text: `~${changed}` }) : null,
 				removed ? el("span", { class: "soap-diff-count del", text: `−${removed}` }) : null,
 				added ? el("span", { class: "soap-diff-count add", text: `+${added}` }) : null,

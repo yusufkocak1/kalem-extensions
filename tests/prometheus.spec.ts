@@ -12,7 +12,7 @@ test("the Prometheus extension charts PromQL over time, shows values now, and li
 	const { app, page, errors } = await launch();
 	await page.setViewportSize({ width: 1500, height: 950 });
 	await installExtension(app, page, "prometheus", { permissions: ["any address"] });
-	const pane = await openPane(page, "prometheus", "sources", "Metrics");
+	const pane = await openPane(page, "prometheus", "sources", "Prometheus & Grafana");
 	await expect(pane.locator(".k-empty")).toContainText("Connect to Prometheus or Grafana");
 	await pane.getByRole("button", { name: "New connection" }).last().click();
 	await pane.getByLabel("Connection name").fill("Monitoring");
@@ -35,7 +35,7 @@ test("the Prometheus extension charts PromQL over time, shows values now, and li
 	await expr.fill("rate(http_requests_total[5m])");
 	await expr.press("Enter");
 	await expect(query.locator(".pm-line")).toHaveCount(2);
-	await expect(query.locator(".pm-legend-item")).toHaveText(['{code="200", job="api"}', '{code="500", job="api"}']);
+	await expect(query.locator(".pm-toggle td:first-child")).toHaveText(['{code="200", job="api"}', '{code="500", job="api"}']);
 	await expect(query.locator(".x-status")).toContainText("2 series");
 	await expect(query.locator(".x-status")).toContainText("step 14s");
 	const plot = query.locator(".pm-plot svg");
@@ -43,7 +43,7 @@ test("the Prometheus extension charts PromQL over time, shows values now, and li
 	await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + 100);
 	await expect(query.locator(".pm-tooltip")).toBeVisible();
 	await expect(query.locator(".pm-tooltip-row")).toHaveCount(2);
-	await query.locator(".pm-legend-item").last().click();
+	await query.locator(".pm-toggle").last().click();
 	await expect(query.locator(".pm-line")).toHaveCount(1);
 	await expectFitsSidePanel(query, "Prometheus query");
 
@@ -88,7 +88,7 @@ test("through Grafana, the extension queries its Prometheus data source and find
 	const { app, page } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
 	await page.setViewportSize({ width: 1500, height: 950 });
 	await installExtension(app, page, "prometheus");
-	const pane = await openPane(page, "prometheus", "sources", "Metrics");
+	const pane = await openPane(page, "prometheus", "sources", "Prometheus & Grafana");
 	await pane.getByRole("button", { name: "New connection" }).last().click();
 	await pane.getByLabel("Connection name").fill("Grafana");
 	await pane.getByLabel("Kind").selectOption("grafana");

@@ -18,7 +18,7 @@ test("the SOAP client imports a call copied as cURL, into the loaded WSDL's oper
 	const curl = (a: number, b: number) =>
 		`curl '${endpoint}' -H 'Content-Type: text/xml; charset=utf-8' -H 'SOAPAction: "http://acme.example/calc/Add"' -H 'Authorization: Basic YWRtaW46cHc=' -H 'X-Correlation-Id: 7' --data-raw '${envelope(a, b)}'`;
 
-	await client.getByRole("button", { name: "Import" }).click();
+	await client.getByRole("button", { name: "Import", exact: true }).click();
 	const dialog = client.locator(".soap-dialog");
 	await dialog.getByLabel("Text to import").fill(curl(4, 5));
 	await expect(dialog.locator(".soap-import-found")).toContainText("Kept under Imported requests");
@@ -36,7 +36,7 @@ test("the SOAP client imports a call copied as cURL, into the loaded WSDL's oper
 	await client.getByLabel("WSDL address").fill(soap.wsdl);
 	await client.getByRole("button", { name: "Load", exact: true }).click();
 	await expect(client.locator(".soap-wsdl-head")).toContainText("Calculator");
-	await client.getByRole("button", { name: "Import" }).click();
+	await client.getByRole("button", { name: "Import", exact: true }).click();
 	await dialog.getByLabel("Text to import").fill(curl(10, 20));
 	await expect(dialog.locator(".soap-import-found")).toContainText(
 		"Opens in the loaded WSDL's Add operation",
@@ -51,7 +51,7 @@ test("the SOAP client imports a call copied as cURL, into the loaded WSDL's oper
 
 	const file = join(await tempDir("wsdl"), "Calculator.wsdl");
 	await writeFile(file, calculatorWsdl(endpoint));
-	await client.getByRole("button", { name: "Import" }).click();
+	await client.getByRole("button", { name: "Import", exact: true }).click();
 	await dialog.getByLabel("Choose a file").setInputFiles(file);
 	await expect(dialog.locator(".soap-import-found")).toContainText("WSDL");
 	await dialog.getByRole("button", { name: "Open the WSDL" }).click();

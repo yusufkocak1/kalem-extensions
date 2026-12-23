@@ -3,6 +3,9 @@ import { translator } from "./i18n.js";
 import { startPane } from "./pane.js";
 import { startQuery } from "./query.js";
 import { startStatus } from "./status.js";
+import { keyboardRows } from "./keys.js";
+
+keyboardRows('[role="treeitem"], .x-row.clickable, tr.clickable');
 
 const kalem = window.kalem;
 plainErrors(kalem);

@@ -1,4 +1,7 @@
+import { counted } from "./plural.js";
+
 const TR = {
+	"Open settings": "Ayarları aç",
 	"(as analysed)": "(analiz edildiği hâliyle)",
 	"(this folder)": "(bu klasörden)",
 	"Assess the risk": "Riski değerlendirin",
@@ -79,7 +82,7 @@ const TR = {
 export function translator(language) {
 	const words = language === "tr" ? TR : {};
 	return (text, ...values) =>
-		(words[text] ?? text).replace(/\{(\d+)\}/g, (match, index) =>
+		(words[text] ?? counted(text, values)).replace(/\{(\d+)\}/g, (match, index) =>
 			index < values.length ? String(values[index]) : match,
 		);
 }

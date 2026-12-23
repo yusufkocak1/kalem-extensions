@@ -1,7 +1,7 @@
 {
   "id": "kalem.prometheus",
   "name": "Prometheus & Grafana",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "Chart PromQL queries and see firing alerts and targets that are down, from Prometheus or through Grafana. Finds Grafana dashboards too.",
   "descriptions": { "tr": "PromQL sorgularını grafikte görün; çalan alarmları ve çöken hedefleri Prometheus'tan ya da Grafana üzerinden izleyin. Grafana dashboard'larını da bulur." },
   "publisher": "Kalem",
@@ -19,7 +19,7 @@
     "panes": [
       {
         "id": "sources",
-        "title": "Metrics",
+        "title": "Prometheus & Grafana",
         "dock": "left",
         "icon": ["M4 4v16h16", "M8 16v-4", "M12 16V8", "M16 16v-6"]
       }

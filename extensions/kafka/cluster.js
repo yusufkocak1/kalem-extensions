@@ -208,9 +208,10 @@ export function startCluster(kalem, t, app) {
 	}
 
 	function aclForm() {
+		const named = (label, control) => el("label", { class: "kf-named" }, [el("span", { text: label }), control]);
 		const select = (key, label, options) =>
-			el("select", { class: "k-select", "aria-label": label, onchange: (event) => ((draft[key] = event.target.value), render()) }, options.map((value) => el("option", { value, text: value, selected: draft[key] === value })));
-		const input = (key, label, extra = {}) => el("input", { class: "k-input k-mono", "aria-label": label, placeholder: label, value: draft[key], oninput: (event) => (draft[key] = event.target.value), ...extra });
+			named(label, el("select", { class: "k-select", "aria-label": label, onchange: (event) => ((draft[key] = event.target.value), render()) }, options.map((value) => el("option", { value, text: value, selected: draft[key] === value }))));
+		const input = (key, label, example = "", extra = {}) => named(label, el("input", { class: "k-input k-mono", "aria-label": label, placeholder: example, value: draft[key], oninput: (event) => (draft[key] = event.target.value), ...extra }));
 		return el("div", { class: "kf-controls kf-acl-form" }, [
 			input("principal", t("Principal (User:alice)")),
 			select("permission", t("Permission"), ["ALLOW", "DENY"]),
@@ -218,7 +219,7 @@ export function startCluster(kalem, t, app) {
 			select("resourceType", t("Resource type"), RESOURCES),
 			draft.resourceType === "CLUSTER" ? null : input("name", t("Resource name (* for all)")),
 			draft.resourceType === "CLUSTER" ? null : select("patternType", t("Pattern"), ["LITERAL", "PREFIXED"]),
-			input("host", t("Host"), { class: "k-input k-mono kf-host" }),
+			input("host", t("Host"), "*", { class: "k-input k-mono kf-host" }),
 			button(t("Add"), () =>
 				attempt(async () => {
 					await kalem.call("createAcl", { id: target.id, ...draft });

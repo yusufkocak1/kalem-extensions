@@ -15,6 +15,10 @@ import { createImport } from "./import-ui.js";
 import { resizer } from "./resize.js";
 import { defaultAssertion } from "./testing.js";
 import { createTests } from "./tests-ui.js";
+import { keyboardRows } from "./keys.js";
+import { fillCounts } from "./plural.js";
+
+keyboardRows("li.k-list-item:has(> .k-name), .soap-step-row");
 
 const kalem = window.kalem;
 const t = translator(kalem.language);
@@ -312,15 +316,6 @@ function drawTree() {
 function fillTree() {
 	if (wsdl === null) {
 		tree.replaceChildren(
-			recent.length > 0 ? "" : el("div", { class: "k-empty soap-side-empty" }, [
-				el("span", { class: "k-empty-icon" }, [icon("file")]),
-				el("strong", { text: t("Load a WSDL") }),
-				el("p", {
-					text: t(
-						"Its services and operations show here, each with a sample request made from its schema.",
-					),
-				}),
-			]),
 			...(recent.length === 0
 				? []
 				: [
@@ -430,7 +425,7 @@ function fillTree() {
 			el("strong", { text: nameOf(wsdl) }),
 			el("span", {
 				class: "k-muted k-small",
-				text: `${wsdl.services.reduce((n, service) => n + service.ports.reduce((m, port) => m + port.operations.length, 0), 0)} ${t("operations")}`,
+				text: `${fillCounts(`{n} ${t("operations")}`, { n: wsdl.services.reduce((n, service) => n + service.ports.reduce((m, port) => m + port.operations.length, 0), 0) })}`,
 			}),
 		]),
 		...(wsdl.changes ? [changesBanner(wsdl.changes)] : []),
@@ -458,7 +453,7 @@ function changesSummary(changes) {
 		[changes.changed.length, "{n} changed"],
 	]
 		.filter(([n]) => n > 0)
-		.map(([n, text]) => t(text).replace("{n}", n))
+		.map(([n, text]) => fillCounts(t(text), { n }))
 		.join(" · ");
 }
 
@@ -576,6 +571,8 @@ const resetButton = el(
 	},
 	[icon("refresh"), document.createTextNode(t("Reset to sample"))],
 );
+/** An envelope written on one line is laid out; one laid out by hand is left as it is. */
+const unfolded = (text) => (text.trim().includes("\n") ? text : (prettyXml(text) ?? text));
 const formatButton = el(
 	"button",
 	{
@@ -632,6 +629,15 @@ const editor = el("textarea", {
 const shade = el("pre", { class: "k-code soap-editor-shade", "aria-hidden": "true" });
 const marksInner = el("div", { class: "soap-editor-marks-inner" });
 const marks = el("div", { class: "soap-editor-marks", "aria-hidden": "true" }, [marksInner]);
+editor.addEventListener("paste", () =>
+	setTimeout(() => {
+		const laidOut = unfolded(editor.value);
+		if (laidOut === editor.value) return;
+		editor.value = laidOut;
+		keep();
+		drawRequest();
+	}),
+);
 const editorBox = el("div", { class: "soap-editor" }, [marks, shade, editor]);
 const syncScroll = () => {
 	shade.scrollTop = editor.scrollTop;
@@ -709,10 +715,10 @@ function drawIssues() {
 			: [
 					icon("alert"),
 					errors > 0
-						? el("span", { class: "soap-issues-errors", text: (errors === 1 ? t("1 error") : t("{n} errors").replace("{n}", String(errors))) })
+						? el("span", { class: "soap-issues-errors", text: (errors === 1 ? t("1 error") : fillCounts(t("{n} errors"), { n: String(errors) })) })
 						: null,
 					warnings > 0
-						? el("span", { class: "soap-issues-warnings", text: (warnings === 1 ? t("1 warning") : t("{n} warnings").replace("{n}", String(warnings))) })
+						? el("span", { class: "soap-issues-warnings", text: (warnings === 1 ? t("1 warning") : fillCounts(t("{n} warnings"), { n: String(warnings) })) })
 						: null,
 					el("span", { class: "k-spacer" }),
 					icon(issuesOpen ? "down" : "up"),
@@ -1209,7 +1215,7 @@ async function openMock() {
 	};
 	const serverSelect = el("select", { class: "k-select", "aria-label": t("Mock server") }, [
 		...servers.map((each) =>
-			el("option", { value: each.id, text: `${each.name} · :${each.port} · ${t("{n} routes").replace("{n}", each.routes)}` }),
+			el("option", { value: each.id, text: `${each.name} · :${each.port} · ${fillCounts(t("{n} routes"), { n: each.routes })}` }),
 		),
 		el("option", { value: "", text: t("New mock server…") }),
 	]);
@@ -1303,10 +1309,14 @@ const toaster = el("div", { class: "soap-toast", role: "status", hidden: true })
 let toastTimer = 0;
 function toast(text, kind = "ok") {
 	toaster.dataset.kind = kind;
-	toaster.replaceChildren(icon(kind === "error" ? "alert" : "check"), el("span", { text }));
+	toaster.replaceChildren(
+		icon(kind === "error" ? "alert" : "check"),
+		el("span", { text }),
+		el("button", { class: "k-button ghost icon small", type: "button", title: t("Close"), "aria-label": t("Close"), onclick: () => (toaster.hidden = true) }, [icon("close")]),
+	);
 	toaster.hidden = false;
 	clearTimeout(toastTimer);
-	toastTimer = setTimeout(() => (toaster.hidden = true), kind === "error" ? 12_000 : 6000);
+	if (kind !== "error") toastTimer = setTimeout(() => (toaster.hidden = true), 3000);
 }
 
 const pathFromEndpoint = (endpoint) => {
@@ -1826,6 +1836,17 @@ const nothing = el("div", { class: "k-empty" }, [
 	el("p", { text: t("Its request opens here, ready to fill in and send.") }),
 ]);
 
+/** Without a service there is no operation to pick: the ways to get one. */
+const welcome = el("div", { class: "k-empty" }, [
+	el("span", { class: "k-empty-icon" }, [icon("file")]),
+	el("strong", { text: t("Load a WSDL") }),
+	el("p", { text: t("Its services and operations are listed at the left, each with a sample request made from its schema.") }),
+	el("div", { class: "soap-welcome-actions" }, [
+		el("button", { class: "k-button primary", onclick: () => (view = "services", draw(), wsdlInput.focus()) }, [icon("plus"), document.createTextNode(t("Type its address"))]),
+		el("button", { class: "k-button", onclick: () => importer.open() }, [icon("download"), document.createTextNode(t("Import a project or a file"))]),
+	]),
+]);
+
 function drawSwitch() {
 	viewSwitch.replaceChildren(
 		...[
@@ -1875,7 +1896,7 @@ function draw() {
 	}
 	drawTree();
 	if (chosen === null) {
-		main.replaceChildren(nothing);
+		main.replaceChildren(wsdl === null && !loading ? welcome : nothing);
 		return;
 	}
 	main.replaceChildren(workspace);
@@ -1890,7 +1911,7 @@ function draw() {
 	versionSelect.value = target?.version ?? chosen.port.version;
 	endpointInput.value = target?.endpoint ?? chosen.port.endpoint;
 	drawActionLine();
-	editor.value = envelopes[keyOf(chosen)] ?? chosen.operation.sample;
+	editor.value = unfolded(envelopes[keyOf(chosen)] ?? chosen.operation.sample);
 	drawRequest();
 	validate();
 	drawResponse();

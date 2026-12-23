@@ -7,6 +7,9 @@ import { startKsql } from "./ksql.js";
 import { startPane } from "./pane.js";
 import { startRegistry } from "./registry.js";
 import { startTopic } from "./topic.js";
+import { keyboardRows } from "./keys.js";
+
+keyboardRows('[role="treeitem"], .x-row.clickable, tr.clickable');
 
 const kalem = window.kalem;
 plainErrors(kalem);

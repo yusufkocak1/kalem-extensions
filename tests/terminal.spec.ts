@@ -21,8 +21,6 @@ test("the Terminal extension runs the shell in a real terminal: commands, cd, co
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await installExtension(app, page, "terminal", { permissions: ["Run programs on this computer"], settings: { "Shell (empty": "/bin/bash" } });
 	const pane = await openPane(page, "terminal", "terminals", "Terminal");
-	await expect(pane.locator(".k-empty")).toContainText("No terminal is open");
-	await pane.getByRole("button", { name: "New terminal", exact: true }).last().click();
 	await expect(pane.locator(".tm-tab")).toHaveCount(1);
 	await expect(pane.locator(".tm-tab")).toHaveAttribute("title", /· pty$/);
 	await expect(pane.locator(".xterm-helper-textarea")).toBeFocused();
@@ -87,7 +85,6 @@ test("without a real terminal, each line runs on Enter; and the assistant reads 
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await installExtension(app, page, "terminal", { settings: { "Shell (empty": "/bin/bash", "How the terminal is made": "pipe" } });
 	const pane = await openPane(page, "terminal", "terminals", "Terminal");
-	await pane.getByRole("button", { name: "New terminal", exact: true }).last().click();
 	await expect(screen(pane)).toContainText("No real terminal is available here");
 	await expect(screen(pane)).toContainText("$");
 	await pane.locator(".xterm-helper-textarea").focus();

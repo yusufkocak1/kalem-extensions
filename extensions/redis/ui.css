@@ -84,7 +84,7 @@
 }
 
 .rd-type-filter {
-	flex: 1;
+	flex: 1 0 116px;
 	width: auto;
 }
 

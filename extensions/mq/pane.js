@@ -79,7 +79,7 @@ export function startPane(kalem, t, app) {
 		{ key: "broker", label: (values) => (values.kind === "ibmmq" ? t("Queue manager") : t("Broker name (empty: any)")), mono: true, show: (values) => values.kind !== "rabbitmq" },
 		{ key: "user", label: t("User"), mono: true },
 		{ key: "password", label: t("Password"), type: "password" },
-		{ key: "savePassword", label: t("Save the password (kept with Kalem's data, not encrypted)"), type: "check" },
+		{ key: "savePassword", label: t("Save the password"), type: "check" },
 		{ key: "readOnly", label: t("Read-only: messages are only looked at, never sent, moved or deleted"), type: "check" },
 	];
 
@@ -92,10 +92,14 @@ export function startPane(kalem, t, app) {
 			values,
 			onTest: async (input) => t("Connected: {0}", await kalem.call("test", input)),
 			onSave: async (input) => {
-				await kalem.call("save", { ...input, id: editing.id });
+				const id = await kalem.call("save", { ...input, id: editing.id });
 				views.delete(editing.id);
 				editing = null;
 				render();
+				return id;
+			},
+			onConnect: (id) => {
+				void toggle(state.connections.find((each) => each.id === id));
 			},
 			onCancel: () => {
 				editing = null;
@@ -182,7 +186,7 @@ export function startPane(kalem, t, app) {
 		if (held(render)) return;
 		mount(
 			app,
-			el("div", { class: "k-toolbar x-toolbar" }, [el("span", { class: "x-title", text: t("Message queues") }), el("span", { class: "k-spacer" }), iconButton("plus", t("New connection"), () => ((editing = {}), render()))]),
+			el("div", { class: "k-toolbar x-toolbar" }, [button(t("New connection"), () => ((editing = {}), render()), "small ghost", "plus")]),
 			el("div", { class: "x-scroll" }, [
 				editing
 					? (editing.form ??= form())

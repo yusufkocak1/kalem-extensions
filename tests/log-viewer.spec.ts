@@ -30,7 +30,7 @@ test("the Log Viewer follows a log as it grows, colours and counts levels, keeps
 	await writeFile(gcLog, "2026-11-25 10:00:00 INFO gc started\n");
 	const { app, page, errors } = await launch();
 	await page.setViewportSize({ width: 1400, height: 900 });
-	const logs = await installSample(app, page, "log-viewer", "logs", "Logs");
+	const logs = await installSample(app, page, "log-viewer", "logs", "Log Viewer");
 
 	await expect(logs.locator(".lv-empty")).toContainText("Open a log file");
 	await logs.getByLabel("Log file path").fill(appLog);
@@ -103,7 +103,7 @@ test("the assistant reads a log's last errors and searches it through the Log Vi
 		settings: { assistant: true },
 		env: { KALEM_CLAUDE: claude.path },
 	});
-	const logs = await installSample(app, page, "log-viewer", "logs", "Logs");
+	const logs = await installSample(app, page, "log-viewer", "logs", "Log Viewer");
 	await logs.getByLabel("Log file path").fill(appLog);
 	await logs.getByRole("button", { name: "Open", exact: true }).click();
 	await expect(logs.locator(".lv-entry")).toHaveCount(5);
