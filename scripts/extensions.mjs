@@ -23,7 +23,9 @@ const TESTING = ["rest-client", "soap-client"];
 export const SHARED = {
 	"dom.js": DATA,
 	"common.css": [...DATA, "helm", "kubernetes"],
-	...Object.fromEntries(["groovy", "groovy-dates", "groovy-library", "groovy-parser", "groovy-values", "store"].map((name) => [`${name}.js`, TESTING])),
+	...Object.fromEntries(
+		["groovy.js", "groovy-dates.js", "groovy-library.js", "groovy-parser.js", "groovy-values.js", "store.js", "soapui-project.js", "case-file.js", "case-save.js", "case-share-ui.js", "case-share-i18n.js", "case-share.css"].map((name) => [name, TESTING]),
+	),
 };
 
 /** The repository as the functions below read it: its extensions and the text of what is in tests/. */

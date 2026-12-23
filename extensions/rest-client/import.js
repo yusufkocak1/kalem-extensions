@@ -56,7 +56,8 @@ function fromJson(json) {
 		return {
 			format: "postman",
 			name: String(json.info?.name ?? ""),
-			requests: postmanItems(json.item ?? []),
+			requests: postmanItems(json.item ?? [], [json.auth]),
+			collection: json,
 			variables: (json.variable ?? [])
 				.filter((each) => each && each.key)
 				.map((each) => ({ key: String(each.key), value: String(each.value ?? "") })),
@@ -614,59 +615,64 @@ function fromHar(entry) {
 
 // --- Postman ---------------------------------------------------------------------------
 
-function postmanItems(items, folder = "") {
+function postmanItems(items, auths, folder = "") {
 	const found = [];
 	for (const item of items) {
 		if (Array.isArray(item?.item)) {
-			found.push(
-				...postmanItems(item.item, folder ? `${folder} / ${item.name}` : String(item.name ?? "")),
-			);
+			found.push(...postmanItems(item.item, [...auths, item.auth], folder ? `${folder} / ${item.name}` : String(item.name ?? "")));
 			continue;
 		}
-		if (!item?.request) continue;
-		const source = typeof item.request === "string" ? { url: item.request } : item.request;
-		const url =
-			typeof source.url === "string"
-				? source.url
-				: (source.url?.raw ??
-					`${source.url?.protocol ? `${source.url.protocol}://` : ""}${[].concat(source.url?.host ?? []).join(".")}/${[].concat(source.url?.path ?? []).join("/")}`);
-		const headers = (Array.isArray(source.header) ? source.header : [])
-			.filter((row) => row && !row.disabled)
-			.map((row) => ({ key: String(row.key ?? ""), value: String(row.value ?? "") }));
-		let body = null;
-		let form = [];
-		let mode = null;
-		const raw = source.body;
-		if (raw?.mode === "raw" && typeof raw.raw === "string") {
-			body = raw.raw;
-			mode = raw.options?.raw?.language ?? null;
-		} else if (raw?.mode === "urlencoded") {
-			body = (raw.urlencoded ?? [])
-				.filter((row) => !row.disabled)
-				.map((row) => `${encodeURIComponent(row.key)}=${encodeURIComponent(row.value ?? "")}`)
-				.join("&");
-			if (headerOf(headers, "content-type") === undefined)
-				headers.push({ key: "Content-Type", value: "application/x-www-form-urlencoded" });
-		} else if (raw?.mode === "formdata") {
-			form = (raw.formdata ?? [])
-				.filter((row) => !row.disabled)
-				.map((row) => ({ key: String(row.key ?? ""), value: String(row.value ?? row.src ?? "") }));
-		} else if (raw?.mode === "graphql" && raw.graphql) {
-			body = JSON.stringify({
-				query: raw.graphql.query ?? "",
-				variables: tryJson(raw.graphql.variables ?? "") ?? {},
-			});
-			mode = "json";
-		}
-		const result = request(source.method ?? "GET", url, headers, body, { language: mode });
-		result.form = form;
-		result.auth = postmanAuth(source.auth);
-		result.name = folder
-			? `${folder} / ${item.name ?? result.name}`
-			: String(item.name ?? result.name);
+		const result = postmanRequest(item, auths);
+		if (result === null) continue;
+		if (folder) result.name = `${folder} / ${result.name}`;
 		found.push(result);
 	}
 	return found;
+}
+
+/** One request of a collection; without auth of its own it has that of its folders (`auths`, outermost first). */
+export function postmanRequest(item, auths = []) {
+	if (!item?.request) return null;
+	const source = typeof item.request === "string" ? { url: item.request } : item.request;
+	const url =
+		typeof source.url === "string"
+			? source.url
+			: (source.url?.raw ??
+				`${source.url?.protocol ? `${source.url.protocol}://` : ""}${[].concat(source.url?.host ?? []).join(".")}/${[].concat(source.url?.path ?? []).join("/")}`);
+	const headers = (Array.isArray(source.header) ? source.header : [])
+		.filter((row) => row && !row.disabled)
+		.map((row) => ({ key: String(row.key ?? ""), value: String(row.value ?? "") }));
+	let body = null;
+	let form = [];
+	let mode = null;
+	const raw = source.body;
+	if (raw?.mode === "raw" && typeof raw.raw === "string") {
+		body = raw.raw;
+		mode = raw.options?.raw?.language ?? null;
+	} else if (raw?.mode === "urlencoded") {
+		body = (raw.urlencoded ?? [])
+			.filter((row) => !row.disabled)
+			.map((row) => `${encodeURIComponent(row.key)}=${encodeURIComponent(row.value ?? "")}`)
+			.join("&");
+		if (headerOf(headers, "content-type") === undefined)
+			headers.push({ key: "Content-Type", value: "application/x-www-form-urlencoded" });
+	} else if (raw?.mode === "formdata") {
+		form = (raw.formdata ?? [])
+			.filter((row) => !row.disabled)
+			.map((row) => ({ key: String(row.key ?? ""), value: String(row.value ?? row.src ?? "") }));
+	} else if (raw?.mode === "graphql" && raw.graphql) {
+		body = JSON.stringify({
+			query: raw.graphql.query ?? "",
+			variables: tryJson(raw.graphql.variables ?? "") ?? {},
+		});
+		mode = "json";
+	}
+	const result = request(source.method ?? "GET", url, headers, body, { language: mode });
+	result.form = form;
+	const own = [source.auth, ...auths.toReversed()].find((each) => each?.type);
+	result.auth = postmanAuth(own);
+	result.name = String(item.name ?? result.name);
+	return result;
 }
 
 function postmanAuth(auth) {

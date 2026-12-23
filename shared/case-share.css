@@ -1,0 +1,139 @@
+/* The windows of case-share-ui.js. */
+.share-dialog {
+	width: min(760px, calc(100vw - 24px));
+	max-width: none;
+	height: fit-content;
+	max-height: calc(100vh - 24px);
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--k-line);
+	border-radius: 14px;
+	background: var(--k-panel);
+	color: var(--k-text);
+	box-shadow: 0 18px 50px rgb(0 0 0 / 22%);
+}
+
+.share-dialog[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.share-dialog::backdrop {
+	background: rgb(0 0 0 / 30%);
+}
+
+.share-head {
+	display: grid;
+	flex: none;
+	gap: 2px;
+	padding: 12px 18px 10px;
+	border-bottom: 1px solid var(--k-soft-line);
+	overflow-wrap: anywhere;
+}
+
+.share-body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 12px;
+	min-height: 0;
+	padding: 14px 18px;
+}
+
+.share-body > * {
+	flex: none;
+}
+
+.share-body p {
+	margin: 0;
+}
+
+.share-body .k-notice {
+	overflow-wrap: anywhere;
+}
+
+.share-foot {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 10px 16px;
+	border-top: 1px solid var(--k-soft-line);
+}
+
+.share-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.share-cases,
+.share-case {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.share-case + .share-case {
+	padding-top: 14px;
+	border-top: 1px solid var(--k-soft-line);
+}
+
+.share-case-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+}
+
+.share-case-head .k-select {
+	flex: 0 1 auto;
+	width: auto;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.share-group > ul {
+	display: grid;
+	gap: 6px;
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.share-change {
+	min-width: 0;
+	padding: 8px 12px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: var(--k-radius);
+	background: var(--k-bg);
+}
+
+.share-change-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	overflow-wrap: anywhere;
+}
+
+.share-lines {
+	max-height: 180px;
+	margin-top: 6px;
+	overflow: auto;
+	font-size: 12px;
+}
+
+.share-line {
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.share-line.added {
+	color: var(--k-ok);
+}
+
+.share-line.removed {
+	color: var(--k-error);
+}

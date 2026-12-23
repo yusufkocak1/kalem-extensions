@@ -1,6 +1,7 @@
 import { applyAuth, authHeaders, normalizeAuth, splitCredentials } from "./auth.js";
 import { diffSnapshots, snapshotOf } from "./changes.js";
 import { inEnvironment, normalizeEnvironments, valuesOfEnvironment } from "./env.js";
+import { saveCaseFile } from "./case-save.js";
 import { translator } from "./i18n.js";
 import { normalizePlan, runLoad } from "./loadtest.js";
 import { mockRoute, upsertRoute } from "./mock.js";
@@ -693,6 +694,7 @@ export async function activate(kalem) {
 		if (state) state.stopped = true;
 		return null;
 	});
+	await kalem.ui.handle("saveCaseFile", (input) => saveCaseFile(kalem, t, input ?? {}));
 	await kalem.ui.handle("stopTests", (runId) => {
 		const state = runs.get(runId);
 		if (state) state.stopped = true;

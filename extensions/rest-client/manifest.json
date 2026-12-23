@@ -1,8 +1,8 @@
 {
   "id": "kalem.rest-client",
   "name": "REST Client",
-  "version": "1.2.0",
-  "description": "Sends HTTP requests: a saved collection, environments with {{variables}}, parameters, headers, JSON, XML and form bodies, Bearer, Basic and API key auth, and the response pretty and coloured. The assistant can send requests too, when you allow each one. Import a request copied from the browser (cURL, fetch, PowerShell, HAR), a raw HTTP request or a Postman collection; pasting a cURL command into the address opens it. Test suites as in the SOAP client: test cases of request, property transfer, Groovy script and delay steps, properties used as {{name}}, values taken with JSONPath, XPath or from a header, assertions (HTTP status, value, header, contains, SLA, Groovy script) added from a response's tree in a click; run one step, a case or the whole suite. The assistant can read, change and run them when you allow it.",
+  "version": "1.3.0",
+  "description": "Sends HTTP requests: a saved collection, environments with {{variables}}, parameters, headers, JSON, XML and form bodies, Bearer, Basic and API key auth, and the response pretty and coloured. The assistant can send requests too, when you allow each one. Import a request copied from the browser (cURL, fetch, PowerShell, HAR), a raw HTTP request or a Postman collection; pasting a cURL command into the address opens it. Test suites as in the SOAP client: test cases of request, property transfer, Groovy script and delay steps, properties used as {{name}}, values taken with JSONPath, XPath or from a header, assertions (HTTP status, value, header, contains, SLA, Groovy script) added from a response's tree in a click; run one step, a case or the whole suite. The tests of a SoapUI project or of a Postman collection's scripts can be imported. Share a test case as a file (passwords and tokens left out): on the other side it comes as a new test case or as a patch, each difference to be taken or left. The assistant can read, change and run them when you allow it.",
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": { "kalem": ">=3.36.0" },
@@ -10,6 +10,7 @@
   "ui": "ui.html",
   "permissions": {
     "http": ["*"],
+    "files": true,
     "assistantTools": true
   },
   "contributes": {

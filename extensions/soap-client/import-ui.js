@@ -1,3 +1,4 @@
+import { isCaseFile } from "./case-file.js";
 import { el, formatSize, icon } from "./highlight.js";
 import { parseSoapImport } from "./import.js";
 import { isSoapUiProject, parseSoapUiProject } from "./soapui.js";
@@ -16,7 +17,7 @@ const BROWSER = new Set(["curl", "fetch", "powershell", "http", "har"]);
 const LONG_TEXT = 100_000;
 
 /** The import window: a file or pasted text, what was found in it, and one button to take it. */
-export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onProject }) {
+export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onProject, onCases }) {
 	const dialog = el("dialog", { class: "soap-dialog soap-import-dialog" });
 	let source = { text: "", name: "" };
 	let browserHeaders = false;
@@ -83,6 +84,11 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 	const openButton = el("button", { class: "k-button primary", onclick: () => void run() });
 
 	function take(text, name = "") {
+		if (isCaseFile(text)) {
+			dialog.close();
+			onCases(text);
+			return;
+		}
 		source = { text, name };
 		input.value = text.length > LONG_TEXT ? "" : text;
 		update();
@@ -315,7 +321,7 @@ export function createImport({ t, matchingOperation, known, onWsdl, onCalls, onP
 			el("span", {
 				class: "k-muted k-small",
 				text: t(
-					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL, an envelope or a SoapUI project.",
+					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL, an envelope, a SoapUI project or a test case shared from Kalem.",
 				),
 			}),
 		]),

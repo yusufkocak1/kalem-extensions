@@ -1,10 +1,11 @@
+import { createSharing } from "./case-share-ui.js";
 import { askFirst } from "./confirm.js";
 import { el, formatSize, highlightGroovy, highlightJson, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
 import { BODY_MODES, METHODS, newId, paramsOf, statusKind, withParams } from "./requests.js";
 import { valueTree } from "./value-tree.js";
 import { scriptProblems } from "./script-step.js";
 import { editSuites, requestFields } from "./test-edits.js";
-import { ASSERTION_TYPES, defaultAssertion } from "./testing.js";
+import { ASSERTION_TYPES, STEP_TYPES, defaultAssertion } from "./testing.js";
 
 const STEP_LABELS = {
 	request: "HTTP request",
@@ -39,6 +40,7 @@ export function createTests({
 	saved,
 	authEditor,
 	reveal,
+	openImport,
 	onSelect = () => {},
 	onError = () => {},
 }) {
@@ -138,6 +140,27 @@ export function createTests({
 		properties: [],
 		stopOnFailure: true,
 		steps: [],
+	});
+	const sharing = createSharing({
+		kalem,
+		t,
+		client: "rest",
+		types: { stepTypes: STEP_TYPES, assertionTypes: ASSERTION_TYPES },
+		newId,
+		suites: () => suites,
+		newSuite: (name) => {
+			const suite = newSuite(name);
+			suites.push(suite);
+			return suite;
+		},
+		uniqueName,
+		done: (changed, at) => {
+			for (const suite of changed) save(suite);
+			selected = at ?? selected;
+			if (at) for (const id of [at.suiteId, at.caseId]) collapsed.delete(id);
+			onSelect(selected);
+			reveal();
+		},
 	});
 	const blankStep = (type, testCase) => {
 		const name = uniqueName(t(STEP_LABELS[type]), testCase.steps);
@@ -355,6 +378,7 @@ export function createTests({
 		const head = el("div", { class: "rt-tests-head" }, [
 			el("strong", { text: t("Test suites") }),
 			el("span", { class: "k-spacer" }),
+			iconButton("download", t("Import tests or a shared test case"), () => openImport()),
 			el(
 				"button",
 				{
@@ -620,6 +644,7 @@ export function createTests({
 				nameInput(suite, t("Test suite name")),
 				el("span", { class: "k-spacer" }),
 				runButton(t("Run suite"), () => void start(suite, {})),
+				iconButton("share", t("Share"), () => sharing.share(suite)),
 				remove,
 			]),
 			el("div", { class: "k-scroll k-grow rt-test-body" }, [
@@ -787,6 +812,7 @@ export function createTests({
 					el("span", { text: t("Stop on failure") }),
 				]),
 				runButton(t("Run test case"), () => void start(suite, { caseId: testCase.id })),
+				iconButton("share", t("Share"), () => sharing.share(suite, testCase)),
 				remove,
 			]),
 			el("div", { class: "k-scroll k-grow rt-test-body" }, [
@@ -1804,10 +1830,21 @@ export function createTests({
 	return {
 		side,
 		main,
-		dialog,
+		dialogs: [dialog, sharing.dialog],
+		takeFile: sharing.take,
 		draw,
 		addToCase,
 		flush,
+		/** Shows the suites as they are after a project came in. */
+		show(next, suiteId) {
+			suites = next;
+			unsaved.clear();
+			selected = suiteId === null ? null : { suiteId };
+			fold();
+			onSelect(selected);
+			reveal();
+		},
+		projects: () => new Set(suites.map((each) => each.project).filter(Boolean)),
 		async load(at = null) {
 			suites = await kalem.call("suites");
 			selected = at;

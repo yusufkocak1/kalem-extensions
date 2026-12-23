@@ -59,7 +59,7 @@ Bir test dosyası, adının başındaki eklentinindir: `soap-client-import.spec.
 eklentinin kullandığı sahte sunucu da (`fake-mq.ts` gibi) onunla birlikte sayılır.
 
 Birkaç eklentide aynı olan dosyalar (`dom.js`, `common.css`; REST ve SOAP
-istemcilerinin Groovy motoru `groovy*.js` ile `store.js`) `shared/` altındadır. Orada değiştirip `npm run share` ile eklentilere kopyalayın.
+istemcilerinin Groovy motoru, SoapUI okuyucusu ve test paylaşma ekranı) `shared/` altındadır. Orada değiştirip `npm run share` ile eklentilere kopyalayın.
 
 Linux'ta ekransız ortamda `xvfb-run -a npx playwright test`. Tomcat testi
 yalnızca `KALEM_TEST_TOMCAT` bir Tomcat klasörünü gösterdiğinde çalışır.

@@ -1,3 +1,4 @@
+import { isCaseFile } from "./case-file.js";
 import { askFirst } from "./confirm.js";
 import { el, formatSize, icon, renderBody } from "./highlight.js";
 import { translator } from "./i18n.js";
@@ -17,6 +18,8 @@ import {
 	variablesOf,
 	withParams,
 } from "./requests.js";
+import { parsePostmanTests } from "./postman.js";
+import { isSoapUiProject, parseSoapUiProject } from "./soapui.js";
 import { requestFields } from "./test-edits.js";
 import { defaultAssertion } from "./testing.js";
 import { createTests } from "./tests-ui.js";
@@ -900,10 +903,27 @@ const FORMATS = {
 	http: "HTTP",
 	har: "HAR",
 	postman: "Postman",
+	soapui: "SoapUI",
 	url: "URL",
 };
 
 const BODY_LABELS = { json: "JSON", xml: "XML", text: "Text", form: "Form" };
+
+const LONG_TEXT = 100_000;
+
+/** What of a project's tests is left out or cannot run as it is, folded. */
+const foldedList = (heading, hint, lines) =>
+	lines.length === 0
+		? null
+		: el("details", { class: "rest-import-skipped" }, [
+				el("summary", {}, [
+					icon("chevron"),
+					el("strong", { text: heading }),
+					el("span", { class: "k-badge warn", text: String(lines.length) }),
+					el("span", { class: "k-muted k-small", text: hint }),
+				]),
+				el("ul", {}, lines.map((each) => el("li", { class: "k-small", text: each }))),
+			]);
 
 function openImport(initial = "") {
 	dialog.className = "rest-dialog rest-import";
@@ -914,22 +934,26 @@ function openImport(initial = "") {
 		"aria-label": t("Text to import"),
 		placeholder: "curl 'https://api.example.com/users' -H 'accept: application/json'",
 	});
-	input.value = initial;
-	const preview = el("div", { class: "rest-import-preview k-scroll" });
+	let source = "";
+	const take = (text) => {
+		source = text;
+		input.value = text.length > LONG_TEXT ? "" : text;
+		update();
+	};
+	const preview = el("div", { class: "rest-import-preview" });
 	const openButton = el("button", { class: "k-button primary" });
 	const addButton = el("button", { class: "k-button" });
 	const fileInput = el("input", {
 		type: "file",
 		hidden: true,
-		accept: ".har,.json,.txt,.sh,.http,.curl",
+		accept: ".har,.json,.xml,.txt,.sh,.http,.curl",
 		"aria-label": t("Choose a file"),
 	});
 	const readFile = async (file) => {
-		input.value = await file.text();
-		update();
+		take(await file.text());
 	};
 	fileInput.addEventListener("change", () => {
-		if (fileInput.files?.[0]) void readFile(fileInput.files[0]);
+		if (fileInput.files?.[0]) void readFile(fileInput.files[0]).finally(() => (fileInput.value = ""));
 	});
 	input.addEventListener("dragover", (event) => event.preventDefault());
 	input.addEventListener("drop", (event) => {
@@ -946,25 +970,84 @@ function openImport(initial = "") {
 
 	let found = { format: null, requests: [] };
 	let requests = [];
+	/** The suites in it, with what is left out of them; null when it has none. */
+	let project = null;
+	let withTests = true;
+	function read() {
+		project = null;
+		if (isSoapUiProject(source)) {
+			const read_ = parseSoapUiProject(source, t);
+			found = { format: "soapui", name: read_.name, requests: read_.requests ?? [], error: read_.error && t(read_.error) };
+			requests = found.requests;
+			if (read_.suites?.length > 0) project = read_;
+			return;
+		}
+		found = parseImport(source);
+		requests = found.requests.map((each) => fromImported(each, { browserHeaders, isBrowserHeader }));
+		if (found.format !== "postman") return;
+		const tests_ = parsePostmanTests(found.collection, t);
+		if (tests_.suites.length > 0) project = { ...tests_, name: tests_.suites[0].name, groovy: [] };
+	}
+	function projectPreview() {
+		if (project === null) return [];
+		const cases = project.suites.flatMap((each) => each.cases);
+		const steps = cases.flatMap((each) => each.steps);
+		const box = el("input", { type: "checkbox" });
+		box.checked = withTests;
+		box.addEventListener("change", () => {
+			withTests = box.checked;
+			update();
+		});
+		const values = { suites: project.suites.length, cases: cases.length, steps: steps.length, checks: steps.reduce((n, each) => n + (each.assertions?.length ?? 0), 0) };
+		return [
+			el("label", { class: "rest-import-check rest-import-tests" }, [
+				box,
+				el("strong", { text: t("Its tests too") }),
+				el("span", {
+					class: "k-muted k-small",
+					text: Object.entries(values).reduce((text, [key, value]) => text.replace(`{${key}}`, String(value)), t("{suites} test suites, {cases} test cases, {steps} steps, {checks} assertions")),
+				}),
+			]),
+			...(withTests
+				? [
+						tests.projects().has(project.name)
+							? el("div", { class: "k-notice warn" }, [
+									icon("alert"),
+									el("span", { text: t("Its tests were imported before: importing them again replaces its suites, with the changes made to them here.") }),
+								])
+							: null,
+						foldedList(t("Groovy scripts"), t("imported, but Kalem cannot run these as they are"), project.groovy),
+						foldedList(t("Other parts"), t(found.format === "postman" ? "of its scripts, not understood: they are not checked" : "left out, each with its reason"), project.skipped),
+					]
+				: []),
+		].filter(Boolean);
+	}
 	function update() {
-		found = parseImport(input.value);
-		requests = found.requests.map((each) =>
-			fromImported(each, { browserHeaders, isBrowserHeader }),
-		);
+		if (isCaseFile(source)) {
+			dialog.close();
+			tests.takeFile(source);
+			return;
+		}
+		read();
+		const taking = project !== null && withTests;
 		const count = requests.length;
-		openButton.hidden = count !== 1;
-		addButton.hidden = count === 0;
-		addButton.className = `k-button${count > 1 ? " primary" : ""}`;
+		openButton.hidden = count !== 1 || taking;
+		addButton.hidden = count === 0 && !taking;
+		addButton.className = `k-button${count > 1 || taking ? " primary" : ""}`;
 		addButton.replaceChildren(
 			icon("plus"),
 			document.createTextNode(
-				count > 1
+				taking
+					? count === 0
+						? t("Add the tests")
+						: t("Add {n} requests and the tests").replace("{n}", String(count))
+					: count > 1
 					? t("Add {n} to the collection").replace("{n}", String(count))
 					: t("Add to collection"),
 			),
 		);
 		openButton.replaceChildren(document.createTextNode(t("Open")));
-		if (input.value.trim() === "") {
+		if (source.trim() === "") {
 			preview.replaceChildren(
 				el("p", {
 					class: "k-muted k-small",
@@ -975,7 +1058,7 @@ function openImport(initial = "") {
 			);
 			return;
 		}
-		if (count === 0) {
+		if (count === 0 && project === null) {
 			preview.replaceChildren(
 				el("div", { class: "k-notice warn" }, [
 					icon("alert"),
@@ -1005,6 +1088,7 @@ function openImport(initial = "") {
 						]
 					: []),
 			]),
+			...projectPreview(),
 			el(
 				"ul",
 				{ class: "k-list rest-import-list" },
@@ -1031,7 +1115,16 @@ function openImport(initial = "") {
 			),
 		);
 	}
-	input.addEventListener("input", update);
+	input.addEventListener("input", () => {
+		source = input.value;
+		update();
+	});
+	input.addEventListener("paste", (event) => {
+		const text = event.clipboardData?.getData("text/plain") ?? "";
+		if (text.length <= LONG_TEXT) return;
+		event.preventDefault();
+		take(text);
+	});
 
 	openButton.addEventListener("click", () => {
 		request = requests[0];
@@ -1041,6 +1134,16 @@ function openImport(initial = "") {
 		draw();
 	});
 	addButton.addEventListener("click", async () => {
+		if (project !== null && withTests) {
+			await tests.flush();
+			try {
+				const { suites, first } = await kalem.call("importTests", { name: project.name, suites: project.suites });
+				tests.show(suites, first);
+			} catch (error) {
+				preview.prepend(el("div", { class: "k-notice error", role: "alert" }, [icon("alert"), el("span", { text: t(error.message) })]));
+				return;
+			}
+		}
 		data = await kalem.call("import", {
 			requests,
 			environment: found.variables?.length
@@ -1050,7 +1153,7 @@ function openImport(initial = "") {
 					}
 				: null,
 		});
-		side = "collection";
+		if (project === null || !withTests) side = "collection";
 		dialog.close();
 		if (requests.length === 1) request = requests[0];
 		draw();
@@ -1062,7 +1165,7 @@ function openImport(initial = "") {
 			el("span", {
 				class: "k-muted k-small",
 				text: t(
-					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR or a Postman collection.",
+					"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a Postman collection, a SoapUI project or a test case shared from Kalem.",
 				),
 			}),
 		]),
@@ -1089,8 +1192,8 @@ function openImport(initial = "") {
 			openButton,
 		]),
 	);
-	update();
 	if (!dialog.open) dialog.showModal();
+	take(initial);
 	input.focus();
 }
 
@@ -1113,6 +1216,7 @@ const tests = createTests({
 	t,
 	saved: () => data.collection,
 	authEditor,
+	openImport: () => openImport(),
 	onSelect: (at) => {
 		testAt = at;
 		void kalem.call("keepSession", { side, test: at });
@@ -1195,7 +1299,7 @@ app.append(
 		tests.main,
 	]),
 	dialog,
-	tests.dialog,
+	...tests.dialogs,
 	notice,
 );
 

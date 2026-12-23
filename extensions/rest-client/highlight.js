@@ -166,6 +166,7 @@ const PATHS = {
 	refresh: "M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5",
 	list: "M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1",
 	alert: "M12 3l10 18H2zM12 10v5M12 18h.01",
+	share: "M4 12v8h16v-8M12 15V3M8 7l4-4 4 4",
 	upload: "M12 16V4M6 10l6-6 6 6M4 20h16",
 	download: "M12 4v12M6 10l6 6 6-6M4 20h16",
 	chevron: "M9 6l6 6-6 6",
