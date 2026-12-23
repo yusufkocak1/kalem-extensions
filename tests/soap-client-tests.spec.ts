@@ -926,3 +926,46 @@ test("the assistant reads the SOAP client's test cases and changes them, asking 
 	await expect.poll(() => keeps(userData, ["fareTransfer", "<ns1:intB>5<", '"name":"New"', '"key":"currency"'])).toBe(true);
 	expect(errors).toEqual([]);
 });
+
+test("what a run by the assistant writes into a step it has just added shows in the open pane", async () => {
+	test.skip(process.platform === "win32", "The stand-in CLI is a Unix script.");
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const at = { suite: "New", testCase: "Sums" };
+	const envelope = (a: string) =>
+		`<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:c="http://acme.example/calc"><soapenv:Body><c:Add><c:intA>${a}</c:intA><c:intB>1</c:intB></c:Add></soapenv:Body></soapenv:Envelope>`;
+	const add = (name: string, a: string) => ({
+		action: "add_step",
+		values: { type: "request", name, endpoint: soap.wsdl.replace("?wsdl", ""), soapAction: "http://acme.example/calc/Add", envelope: envelope(a) },
+	});
+	const ns = "declare namespace c='http://acme.example/calc';";
+	const claude = await fakeClaude(await tempDir("soap-new"), "Bitti.", [
+		{
+			name: "soap_edit_tests",
+			input: {
+				...at,
+				create: true,
+				edits: [
+					add("One", "4"),
+					add("Two", "0"),
+					{ action: "add_step", after: "One", values: { type: "transfer", name: "Pass on", transfers: [{ source: "One", expression: `${ns} //c:AddResult`, target: "Request", targetStep: "Two", targetPath: `${ns} //c:intA` }] } },
+				],
+			},
+		},
+		{ name: "soap_run_tests", input: { suite: "New" } },
+	]);
+	const { app, page, errors } = await launch({ settings: { assistant: true }, env: { KALEM_CLAUDE: claude.path } });
+	await page.setViewportSize({ width: 1500, height: 950 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	await client.getByRole("button", { name: "Tests" }).click();
+	const assistant = await showAssistant(page);
+	await assistant.locator(".assistant-input").fill("Test yaz ve çalıştır");
+	await assistant.locator(".assistant-input").press("Enter");
+	for (const text of ["Pass on", "soap_run_tests"])
+		await assistant.locator(".assistant-approval", { hasText: text }).getByRole("button", { name: "Allow", exact: true }).click();
+	await expect(assistant.locator(".assistant-assistant").last().locator(".assistant-markdown")).toContainText("Bitti.", { timeout: 40_000 });
+	expect(soap.seen.at(-1)?.body).toContain("<c:intA>5</c:intA>");
+	await client.locator('.soap-test-tree [data-step="Two"]').click();
+	await expect(client.getByLabel("Envelope", { exact: true })).toHaveValue(/<c:intA>5</);
+	expect(errors).toEqual([]);
+});

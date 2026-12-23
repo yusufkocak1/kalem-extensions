@@ -1,3 +1,5 @@
+import { TESTS_TR } from "./tests-i18n.js";
+
 const TR = {
 	"Delete?": "Silinsin mi?",
 	Collection: "Koleksiyon",
@@ -76,6 +78,6 @@ const TR = {
 };
 
 export function translator(language) {
-	const words = language === "tr" ? TR : {};
+	const words = language === "tr" ? { ...TESTS_TR, ...TR } : {};
 	return (text) => words[text] ?? text;
 }

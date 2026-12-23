@@ -18,8 +18,13 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DATA = ["elasticsearch", "kafka", "mq", "nosql", "prometheus", "redis", "s3", "ssh", "terminal"];
+const TESTING = ["rest-client", "soap-client"];
 /** The files of shared/ and the extensions with a copy, as each is packed and published on its own. */
-export const SHARED = { "dom.js": DATA, "common.css": [...DATA, "helm", "kubernetes"] };
+export const SHARED = {
+	"dom.js": DATA,
+	"common.css": [...DATA, "helm", "kubernetes"],
+	...Object.fromEntries(["groovy", "groovy-dates", "groovy-library", "groovy-parser", "groovy-values", "store"].map((name) => [`${name}.js`, TESTING])),
+};
 
 /** The repository as the functions below read it: its extensions and the text of what is in tests/. */
 export function readRepository(root) {

@@ -341,11 +341,13 @@
 
 @media (max-width: 720px) {
 	.rest-layout {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(150px, 38%) minmax(0, 1fr);
 	}
 
 	.rest-side {
-		display: none;
+		border-right: 0;
+		border-bottom: 1px solid var(--k-line);
 	}
 
 	.rest-split {
@@ -434,4 +436,36 @@
 		flex: 1 1 100%;
 		max-width: none;
 	}
+}
+
+.rest-side-part {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.rest-side-part[hidden],
+.rest-main[hidden] {
+	display: none;
+}
+
+.rest-side-head .k-segmented {
+	min-width: 0;
+}
+
+.rest-side-head .k-segmented button {
+	padding-inline: 7px;
+}
+
+.rest-notice {
+	position: fixed;
+	right: 16px;
+	bottom: 16px;
+	z-index: 5;
+	max-width: min(420px, calc(100vw - 32px));
+}
+
+.rest-notice[hidden] {
+	display: none;
 }
