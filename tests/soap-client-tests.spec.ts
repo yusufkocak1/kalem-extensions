@@ -434,7 +434,7 @@ test("the SOAP client asks for a protected WSDL's credentials, in the one window
 	await expect(client.locator(".soap-credentials-button")).toHaveText("Basic");
 });
 
-const bigProject = (endpoint: string): string => {
+const bigProject = (endpoint: string, big = 8): string => {
 	const NS = 'xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="http://acme.example/calc"';
 	const envelope = (body: string) =>
 		`<![CDATA[<soapenv:Envelope ${NS}><soapenv:Body>${body}</soapenv:Body></soapenv:Envelope>]]>`;
@@ -445,7 +445,7 @@ const bigProject = (endpoint: string): string => {
 	const declare = "declare namespace ns='http://acme.example/calc';";
 	const flow = `<con:testSuite name="Flow"><con:testCase name="Sum of sums">${step("First", "Add", "<ns1:Add><ns1:intA>2</ns1:intA><ns1:intB>3</ns1:intB></ns1:Add>")}<con:testStep type="transfer" name="Pass on"><con:config><con:transfers><con:name>sum</con:name><con:sourceType>Response</con:sourceType><con:sourceStep>First</con:sourceStep><con:sourcePath>${declare} //ns:AddResult</con:sourcePath><con:targetType>Request</con:targetType><con:targetStep>Second</con:targetStep><con:targetPath>${declare} //ns:intA</con:targetPath></con:transfers></con:config></con:testStep>${step("Second", "Add", "<ns1:Add><ns1:intA>?</ns1:intA><ns1:intB>10</ns1:intB></ns1:Add>")}</con:testCase></con:testSuite>`;
 	const suites = Array.from(
-		{ length: 8 },
+		{ length: big },
 		(_, s) =>
 			`<con:testSuite name="Big ${s}">${Array.from({ length: 10 }, (_, c) => `<con:testCase name="Case ${c}">${[0, 1, 2, 3].map((n) => step(`Step ${n}`, "Add", `<ns1:Add>${filler(s * 100 + c * 10 + n)}</ns1:Add>`)).join("")}</con:testCase>`).join("")}</con:testSuite>`,
 	).join("");
@@ -816,5 +816,37 @@ test("the SOAP client says why it leaves a part of a SoapUI project out", async 
 		"S › C › Query: Kalem has no jdbc step",
 		"S › C › T › nowhere: its target step “Old name” is not in the test case",
 	]);
+	expect(errors).toEqual([]);
+});
+
+test("the SOAP client shows and keeps what a transfer wrote into another step's request", async () => {
+	const soap = await fakeSoap();
+	cleanup.push(soap.close);
+	const { app, page, errors, userData } = await launch();
+	await page.setViewportSize({ width: 1500, height: 950 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	await client.getByRole("button", { name: "Tests" }).click();
+	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
+	const dialog = client.locator(".soap-import-dialog");
+	await dialog.getByLabel("Text to import").fill(bigProject(soap.wsdl.replace("?wsdl", ""), 0));
+	await dialog.getByRole("button", { name: "Import the project" }).click();
+	await expect(dialog).toBeHidden();
+
+	const tree = client.locator(".soap-test-tree");
+	const envelope = client.getByLabel("Envelope", { exact: true });
+	await tree.locator('[data-step="Second"]').click();
+	await expect(envelope).toHaveValue(/<ns1:intA>\?</);
+	await tree.locator("[data-suite]").first().click();
+	await client.getByRole("button", { name: "Run suite" }).click();
+	await expect(client.locator(".soap-test-verdict")).toHaveText("Passed");
+	await tree.locator('[data-step="Second"]').click();
+	await expect(envelope).toHaveValue(/<ns1:intA>5</);
+
+	// Run alone, the step sends what is shown.
+	const sent = soap.seen.length;
+	await client.getByRole("button", { name: "Run step" }).click();
+	await expect.poll(() => soap.seen.length).toBe(sent + 1);
+	expect(soap.seen.at(-1)?.body).toContain("<ns1:intA>5</ns1:intA>");
+	await expect.poll(() => keeps(userData, ["<ns1:intA>5<"])).toBe(true);
 	expect(errors).toEqual([]);
 });

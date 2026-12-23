@@ -482,17 +482,34 @@ export function createTests({
 		for (const step of caseResult.steps) results.set(step.stepId, step);
 	}
 
+	/** What a step wrote into other steps' requests stays in them, as in SoapUI; one edited since is left as it is. */
+	function takeEnvelopes(caseId, result) {
+		const steps = run.suite.cases.find((each) => each.id === caseId)?.steps ?? [];
+		let taken = false;
+		for (const [id, envelope] of Object.entries(result.envelopes ?? {})) {
+			const step = steps.find((each) => each.id === id);
+			if (!step || step.envelope === envelope || step.envelope !== run.envelopes.get(id)) continue;
+			step.envelope = envelope;
+			run.envelopes.set(id, envelope);
+			taken = true;
+		}
+		if (taken) save(run.suite);
+		return taken;
+	}
+
 	async function start(suite, only) {
 		if (run !== null) return;
 		if (!(await confirmRun())) return;
 		notice = "";
 		const runId = newId();
-		run = { runId, active: null, stepOnly: Boolean(only.stepId) };
+		const envelopes = new Map(suite.cases.flatMap((each) => each.steps.map((step) => [step.id, step.envelope])));
+		run = { runId, active: null, stepOnly: Boolean(only.stepId), suite, envelopes };
 		draw();
 		try {
 			await flush();
 			const result = await kalem.call("runTests", { suite, only, runId });
 			for (const caseResult of result.cases) {
+				for (const step of caseResult.steps) takeEnvelopes(caseResult.caseId, step);
 				if (only.stepId) for (const step of caseResult.steps) results.set(step.stepId, step);
 				else absorb(caseResult);
 			}
@@ -508,13 +525,15 @@ export function createTests({
 	kalem.onMessage((message) => {
 		if (message?.type !== "test-progress" || message.runId !== run?.runId) return;
 		if (message.event === "start") run.active = message.stepId;
+		let taken = false;
 		if (message.event === "step") {
 			results.set(message.step.stepId, message.step);
+			taken = takeEnvelopes(message.caseId, message.step);
 			run.active = null;
 		}
 		if (message.event === "case" && !run.stepOnly) absorb(message.result);
 		drawSide();
-		if (find().step && redrawResult) redrawResult();
+		if (find().step && redrawResult && !taken) redrawResult();
 		else drawMain();
 	});
 
