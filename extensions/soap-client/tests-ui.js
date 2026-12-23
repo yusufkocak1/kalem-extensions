@@ -3,6 +3,7 @@ import { askFirst } from "./confirm.js";
 import { el, formatSize, highlightGroovy, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
 import { xmlTree } from "./xml-tree.js";
 import { scriptProblems } from "./script-step.js";
+import { editSuites } from "./test-edits.js";
 import { ASSERTION_TYPES, defaultAssertion, newId } from "./testing.js";
 import { declarations } from "./xpath.js";
 
@@ -482,17 +483,35 @@ export function createTests({
 		for (const step of caseResult.steps) results.set(step.stepId, step);
 	}
 
+	/** What a step wrote into other steps' requests stays in them, as in SoapUI; one edited since is left as it is. */
+	function takeEnvelopes(caseId, result) {
+		const suite = suites.find((each) => each.id === run.suiteId);
+		const steps = suite?.cases.find((each) => each.id === caseId)?.steps ?? [];
+		let taken = false;
+		for (const [id, envelope] of Object.entries(result.envelopes ?? {})) {
+			const step = steps.find((each) => each.id === id);
+			if (!step || step.envelope === envelope || step.envelope !== run.envelopes.get(id)) continue;
+			step.envelope = envelope;
+			run.envelopes.set(id, envelope);
+			taken = true;
+		}
+		if (taken) save(suite);
+		return taken;
+	}
+
 	async function start(suite, only) {
 		if (run !== null) return;
 		if (!(await confirmRun())) return;
 		notice = "";
 		const runId = newId();
-		run = { runId, active: null, stepOnly: Boolean(only.stepId) };
+		const envelopes = new Map(suite.cases.flatMap((each) => each.steps.map((step) => [step.id, step.envelope])));
+		run = { runId, active: null, stepOnly: Boolean(only.stepId), suiteId: suite.id, envelopes };
 		draw();
 		try {
 			await flush();
 			const result = await kalem.call("runTests", { suite, only, runId });
 			for (const caseResult of result.cases) {
+				for (const step of caseResult.steps) takeEnvelopes(caseResult.caseId, step);
 				if (only.stepId) for (const step of caseResult.steps) results.set(step.stepId, step);
 				else absorb(caseResult);
 			}
@@ -505,16 +524,34 @@ export function createTests({
 		}
 	}
 
+	/** The assistant's edits, made on what is here too, so that neither is lost. */
+	async function takeEdits(input) {
+		try {
+			const result = editSuites(suites, input);
+			for (const each of unsaved)
+				if (each.id === result.suite.id) unsaved.delete(each);
+			suites = result.suites;
+			save(result.suite);
+		} catch {
+			await flush();
+			suites = await kalem.call("suites");
+		}
+		draw();
+	}
+
 	kalem.onMessage((message) => {
+		if (message?.type === "tests-edited") return void takeEdits(message.input);
 		if (message?.type !== "test-progress" || message.runId !== run?.runId) return;
 		if (message.event === "start") run.active = message.stepId;
+		let taken = false;
 		if (message.event === "step") {
 			results.set(message.step.stepId, message.step);
+			taken = takeEnvelopes(message.caseId, message.step);
 			run.active = null;
 		}
 		if (message.event === "case" && !run.stepOnly) absorb(message.result);
 		drawSide();
-		if (find().step && redrawResult) redrawResult();
+		if (find().step && redrawResult && !taken) redrawResult();
 		else drawMain();
 	});
 

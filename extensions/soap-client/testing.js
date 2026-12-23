@@ -362,6 +362,7 @@ async function runCase(testCase, suite, suiteScope, caseValues, options) {
 	async function perform(step) {
 		onProgress({ event: "start", caseId: testCase.id, stepId: step.id });
 		const stepStarted = performance.now();
+		const earlier = new Map(run.envelopes);
 		depth += 1;
 		const result =
 			depth > MAX_DEPTH || steps.length >= MAX_RUNS
@@ -372,6 +373,8 @@ async function runCase(testCase, suite, suiteScope, caseValues, options) {
 					});
 		depth -= 1;
 		result.time = elapsed(stepStarted);
+		const changed = [...run.envelopes].filter(([id, envelope]) => envelope !== earlier.get(id));
+		if (changed.length > 0) result.envelopes = Object.fromEntries(changed);
 		return finish(step, result);
 	}
 	function finish(step, result) {
