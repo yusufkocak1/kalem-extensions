@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"name": "Kalem Eklentileri",
-	"updated": "2026-12-23T10:45:23.267Z",
+	"updated": "2026-12-23T11:20:47.155Z",
 	"extensions": [
 		{
 			"id": "kalem.database",
@@ -140,6 +140,23 @@
 			"size": 47230
 		},
 		{
+			"id": "kalem.database",
+			"name": "Database",
+			"version": "1.3.0",
+			"description": "Browse a database's tables and run SQL beside your documents: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite or any JDBC driver. Connections can be read-only; needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.database-1.3.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkRhdGFiYXNlPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZjgwYzQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzNmNzMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxlbGxpcHNlIGN4PSIzMiIgY3k9IjE3IiByeD0iMTUiIHJ5PSI2IiBmaWxsPSIjZTNmMGZiIi8+PHBhdGggZD0iTTE3IDE3djMwYzAgMy4zIDYuNyA2IDE1IDZzMTUtMi43IDE1LTZWMTciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2UzZjBmYiIgc3Ryb2tlLXdpZHRoPSIzLjUiLz48cGF0aCBkPSJNMTcgMjdjMCAzLjMgNi43IDYgMTUgNnMxNS0yLjcgMTUtNk0xNyAzN2MwIDMuMyA2LjcgNiAxNSA2czE1LTIuNyAxNS02IiBmaWxsPSJub25lIiBzdHJva2U9IiNlM2YwZmIiIHN0cm9rZS13aWR0aD0iMyIgb3BhY2l0eT0iLjc1Ii8+PGNpcmNsZSBjeD0iNDciIGN5PSI0NyIgcj0iOSIgZmlsbD0iI2ZmZDE2NiIvPjxwYXRoIGQ9Ik00NCA0N2g2TTQ3IDQ0djYiIHN0cm9rZT0iIzE3M2Y3MyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "473c5957dc1a8cf6f93ad5aaeaeac0a4754150487ea23067e7475a50f7a8fc59",
+			"size": 51495
+		},
+		{
 			"id": "kalem.dev-tools",
 			"name": "Developer Tools",
 			"version": "1.0.0",
@@ -183,6 +200,21 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkRldmVsb3BlciBUb29sczwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjU5ZTBiIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYjQ1MzA5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMjIgMjJsLTkgMTAgOSAxME00MiAyMmw5IDEwLTkgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZjdlNiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzYgMTdsLTggMzAiIHN0cm9rZT0iI2ZmZjdlNiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii44NSIvPjwvc3ZnPgo=",
 			"sha256": "83bbb275abe5a74d80fbf2769bac7296b92091e40881470669c56af72b199e44",
 			"size": 27027
+		},
+		{
+			"id": "kalem.dev-tools",
+			"name": "Developer Tools",
+			"version": "1.2.0",
+			"description": "Everyday developer tools that work on this computer only: read and verify JWTs, Base64, JSON ↔ XML, timestamps and UUIDs.",
+			"publisher": "Kalem",
+			"engine": ">=3.37.0",
+			"permissions": {
+				"assistantTools": true
+			},
+			"url": "kalem.dev-tools-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkRldmVsb3BlciBUb29sczwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjU5ZTBiIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYjQ1MzA5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMjIgMjJsLTkgMTAgOSAxME00MiAyMmw5IDEwLTkgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZjdlNiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzYgMTdsLTggMzAiIHN0cm9rZT0iI2ZmZjdlNiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii44NSIvPjwvc3ZnPgo=",
+			"sha256": "7c591f5d998e740bc41fce295e929437187f59a66eda75a505e160acaa118bd4",
+			"size": 27715
 		},
 		{
 			"id": "kalem.elasticsearch",
@@ -273,6 +305,24 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkVsYXN0aWNzZWFyY2g8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzBiN2ZhYiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3NGE2YiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMjgiIGN5PSIyOCIgcj0iMTMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0Ii8+PHBhdGggZD0iTTM3LjUgMzcuNUw0OSA0OSIgc3Ryb2tlPSIjZmVkMTBhIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yMSAyOGgxNE0yMSAyM2gxME0yMSAzM2gxMiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuODUiLz48L3N2Zz4K",
 			"sha256": "feff2ff3747bf203fd3f14dde66f6fd24834882c6425408fd4d6e2292ad1f938",
 			"size": 29396
+		},
+		{
+			"id": "kalem.elasticsearch",
+			"name": "Elasticsearch",
+			"version": "1.1.0",
+			"description": "Search and edit Elasticsearch and OpenSearch documents, directly or through Kibana, with mappings and a console like Dev Tools. Connections can be read-only.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.elasticsearch-1.1.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkVsYXN0aWNzZWFyY2g8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzBiN2ZhYiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3NGE2YiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMjgiIGN5PSIyOCIgcj0iMTMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0Ii8+PHBhdGggZD0iTTM3LjUgMzcuNUw0OSA0OSIgc3Ryb2tlPSIjZmVkMTBhIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yMSAyOGgxNE0yMSAyM2gxME0yMSAzM2gxMiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuODUiLz48L3N2Zz4K",
+			"sha256": "23ff7502d6c6990c4202bd223089da9c6f01b13944e1a2fafef777790123fcef",
+			"size": 32711
 		},
 		{
 			"id": "kalem.git",
@@ -394,6 +444,23 @@
 			"size": 57636
 		},
 		{
+			"id": "kalem.git",
+			"name": "Git",
+			"version": "1.3.0",
+			"description": "Commit, shelve, stash and browse the log with its branch graph. Diffs open side by side as tabs; the assistant can write the commit message.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.git-1.3.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InQiPjx0aXRsZSBpZD0idCI+R2l0PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlMjU4M2UiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM5YTJmMWMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0yMiAxNnYzMk0yMiAyNmMwIDggMjAgNCAyMCAxNHY4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iMjIiIGN5PSIxNiIgcj0iNSIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjIyIiBjeT0iNDgiIHI9IjUiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSI0MiIgY3k9IjQ4IiByPSI1IiBmaWxsPSIjZmZkOWNmIi8+PC9zdmc+Cg==",
+			"sha256": "abcd4b5f0dae75bb925376075e8ed61070c4c7b256756624be09e38150f3e7ad",
+			"size": 58371
+		},
+		{
 			"id": "kalem.graylog",
 			"name": "Graylog",
 			"version": "1.0.0",
@@ -502,6 +569,24 @@
 			"size": 25092
 		},
 		{
+			"id": "kalem.graylog",
+			"name": "Graylog",
+			"version": "1.2.0",
+			"description": "Search Graylog (5, 6 and 7) and read its logs, with any field as a column, a trend chart and saved searches. The assistant can search and count too.",
+			"publisher": "Kalem",
+			"engine": ">=3.34.0",
+			"permissions": {
+				"httpFromSettings": [
+					"url"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.graylog-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkdyYXlsb2c8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmNmI0YSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Q5MzYzZSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTE2IDIyaDMyIi8+PHBhdGggZD0iTTE2IDMyaDIyIi8+PHBhdGggZD0iTTE2IDQyaDI4Ii8+PC9nPjxjaXJjbGUgY3g9IjQ2IiBjeT0iMzIiIHI9IjMuNSIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
+			"sha256": "b0cbe529cdd15c13d45a933490a7c4d57147cf1b092312df782359a56ecea9e3",
+			"size": 28188
+		},
+		{
 			"id": "kalem.helm",
 			"name": "Helm",
 			"version": "1.0.0",
@@ -568,6 +653,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkhlbG08L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzJiNmZkNiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBmMmI2NiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMTIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjUiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIzLjUiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMzIgMTJ2OE0zMiA0NHY4TTEyIDMyaDhNNDQgMzJoOE0xNy45IDE3LjlsNS43IDUuN000MC40IDQwLjRsNS43IDUuN00xNy45IDQ2LjFsNS43LTUuN000MC40IDIzLjZsNS43LTUuNyIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==",
 			"sha256": "b437ebf70d9a5e6dd712f894d1820eea72d293012f885627697ee10985fa3ba0",
 			"size": 33220
+		},
+		{
+			"id": "kalem.helm",
+			"name": "Helm",
+			"version": "1.1.0",
+			"description": "See the releases of a cluster, compare and change their values, upgrade and roll back, and install charts after a dry run. Uses your own helm and kubeconfig.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.helm-1.1.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkhlbG08L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzJiNmZkNiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBmMmI2NiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMTIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjUiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIzLjUiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMzIgMTJ2OE0zMiA0NHY4TTEyIDMyaDhNNDQgMzJoOE0xNy45IDE3LjlsNS43IDUuN000MC40IDQwLjRsNS43IDUuN00xNy45IDQ2LjFsNS43LTUuN000MC40IDIzLjZsNS43LTUuNyIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==",
+			"sha256": "f0908ed2b187794cde25a0a409d75f08dac4b629d7c1ced9313d5bcd7beadd4d",
+			"size": 36483
 		},
 		{
 			"id": "kalem.jenkins",
@@ -694,6 +796,24 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkplbmtpbnM8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2QzMzgzMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzljMWYxYiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxOCIgY3k9IjMyIiByPSI1Ii8+PGNpcmNsZSBjeD0iNDYiIGN5PSIyMCIgcj0iNSIvPjxjaXJjbGUgY3g9IjQ2IiBjeT0iNDQiIHI9IjUiLz48cGF0aCBkPSJNMjMgMzBsMTgtOE0yMyAzNGwxOCA4Ii8+PC9nPjwvc3ZnPgo=",
 			"sha256": "8ed34dae55fa40b13b01c516e84d401390c50b6073f753630f89d40aa2ddbf9a",
 			"size": 37342
+		},
+		{
+			"id": "kalem.jenkins",
+			"name": "Jenkins",
+			"version": "1.2.0",
+			"description": "Run Jenkins pipelines on one target or a whole group, follow the builds and read their consoles. Imports QuickPipeline's config.json; the assistant can find why a build failed.",
+			"publisher": "Kalem",
+			"engine": ">=3.37.0",
+			"permissions": {
+				"httpFromSettings": [
+					"url"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.jenkins-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkplbmtpbnM8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2QzMzgzMyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzljMWYxYiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxOCIgY3k9IjMyIiByPSI1Ii8+PGNpcmNsZSBjeD0iNDYiIGN5PSIyMCIgcj0iNSIvPjxjaXJjbGUgY3g9IjQ2IiBjeT0iNDQiIHI9IjUiLz48cGF0aCBkPSJNMjMgMzBsMTgtOE0yMyAzNGwxOCA4Ii8+PC9nPjwvc3ZnPgo=",
+			"sha256": "a3c9aaf230d814871307948f4dc76dc2600484bb997fb2fa531b78245869d29b",
+			"size": 38630
 		},
 		{
 			"id": "kalem.kafka",
@@ -830,6 +950,26 @@
 			"size": 83042
 		},
 		{
+			"id": "kalem.kafka",
+			"name": "Kafka",
+			"version": "1.3.0",
+			"description": "Browse topics, partitions and consumer group lag; read, follow and send messages, JSON, Avro or Protobuf. Also Schema Registry, Kafka Connect, ksqlDB and ACLs; needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"http": [
+					"*"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.kafka-1.3.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkthZmthPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzYjNiM2IiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwZDBkMGQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2YyZjJmMiIgc3Ryb2tlLXdpZHRoPSIzLjIiPjxjaXJjbGUgY3g9IjI0IiBjeT0iMTUiIHI9IjUiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjMyIiByPSI2LjUiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjQ5IiByPSI1Ii8+PGNpcmNsZSBjeD0iNDMiIGN5PSIyMiIgcj0iNSIvPjxjaXJjbGUgY3g9IjQzIiBjeT0iNDIiIHI9IjUiLz48cGF0aCBkPSJNMjQgMjB2NS41TTI0IDM4LjVWNDRNMjkuNSAyOWw5LTQuNU0yOS41IDM1bDkgNC41Ii8+PC9nPjwvc3ZnPgo=",
+			"sha256": "5534ce8da3daa63f10c73f5460b92e844eb4ebc73008fbe44b914c705241ba95",
+			"size": 86473
+		},
+		{
 			"id": "kalem.kubernetes",
 			"name": "Kubernetes",
 			"version": "1.0.1",
@@ -898,6 +1038,23 @@
 			"size": 112545
 		},
 		{
+			"id": "kalem.kubernetes",
+			"name": "Kubernetes",
+			"version": "1.1.0",
+			"description": "See what runs in a Kubernetes or OpenShift cluster and what is failing; follow logs, open a shell, edit YAML, scale and restart. Uses your own kubectl or oc.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.kubernetes-1.1.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPkt1YmVybmV0ZXM8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzRmN2ZlMCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzIzNDM5YyIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PHBhdGggZD0iTTMyIDExbDE3IDguMiA0LjIgMTguNEw0MS40IDUySDIyLjZMMTAuOCAzNy42IDE1IDE5LjJ6IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzMiIHI9IjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0iTTMyIDE4djlNMzIgMzl2OE0xOSAyN2w4IDMuNU00NSAyN2wtOCAzLjVNMjMgNDRsNS41LTYuNU00MSA0NGwtNS41LTYuNSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "84c0c97d5c3dfc1cb7e543edfff9931d425ce4e61046e5c56741aad874c92a91",
+			"size": 115666
+		},
+		{
 			"id": "kalem.log-viewer",
 			"name": "Log Viewer",
 			"version": "1.0.0",
@@ -960,6 +1117,22 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InQiPjx0aXRsZSBpZD0idCI+TG9nIFZpZXdlcjwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmY2ZjhmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTczODRkIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxNCIgeT0iMTYiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIHJ4PSIxLjUiIGZpbGw9IiM3ZmQ2YTQiLz48cmVjdCB4PSIyMyIgeT0iMTciIHdpZHRoPSIyNyIgaGVpZ2h0PSIzIiByeD0iMS41IiBmaWxsPSIjZTZmMWY2Ii8+PHJlY3QgeD0iMTQiIHk9IjI2IiB3aWR0aD0iNSIgaGVpZ2h0PSI1IiByeD0iMS41IiBmaWxsPSIjZjRjMzVlIi8+PHJlY3QgeD0iMjMiIHk9IjI3IiB3aWR0aD0iMjAiIGhlaWdodD0iMyIgcng9IjEuNSIgZmlsbD0iI2U2ZjFmNiIvPjxyZWN0IHg9IjE0IiB5PSIzNiIgd2lkdGg9IjUiIGhlaWdodD0iNSIgcng9IjEuNSIgZmlsbD0iI2YyNzk2YiIvPjxyZWN0IHg9IjIzIiB5PSIzNyIgd2lkdGg9IjI0IiBoZWlnaHQ9IjMiIHJ4PSIxLjUiIGZpbGw9IiNlNmYxZjYiLz48cmVjdCB4PSIyMyIgeT0iNDQiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyLjUiIHJ4PSIxLjI1IiBmaWxsPSIjOWZiZmQwIi8+PGNpcmNsZSBjeD0iNDYiIGN5PSI0NiIgcj0iNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMiLz48cGF0aCBkPSJNNTEgNTFsNSA1IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==",
 			"sha256": "ac2f0b2549ed8f44b193d9dbc29c4fb5311c009f6b896f840ff86045a743b6c7",
 			"size": 15866
+		},
+		{
+			"id": "kalem.log-viewer",
+			"name": "Log Viewer",
+			"version": "1.2.0",
+			"description": "Follow log files as they grow, with levels coloured and counted and stack traces kept together. Search and filter them; the assistant can read them too.",
+			"publisher": "Kalem",
+			"engine": ">=3.37.0",
+			"permissions": {
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.log-viewer-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InQiPjx0aXRsZSBpZD0idCI+TG9nIFZpZXdlcjwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmY2ZjhmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTczODRkIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxNCIgeT0iMTYiIHdpZHRoPSI1IiBoZWlnaHQ9IjUiIHJ4PSIxLjUiIGZpbGw9IiM3ZmQ2YTQiLz48cmVjdCB4PSIyMyIgeT0iMTciIHdpZHRoPSIyNyIgaGVpZ2h0PSIzIiByeD0iMS41IiBmaWxsPSIjZTZmMWY2Ii8+PHJlY3QgeD0iMTQiIHk9IjI2IiB3aWR0aD0iNSIgaGVpZ2h0PSI1IiByeD0iMS41IiBmaWxsPSIjZjRjMzVlIi8+PHJlY3QgeD0iMjMiIHk9IjI3IiB3aWR0aD0iMjAiIGhlaWdodD0iMyIgcng9IjEuNSIgZmlsbD0iI2U2ZjFmNiIvPjxyZWN0IHg9IjE0IiB5PSIzNiIgd2lkdGg9IjUiIGhlaWdodD0iNSIgcng9IjEuNSIgZmlsbD0iI2YyNzk2YiIvPjxyZWN0IHg9IjIzIiB5PSIzNyIgd2lkdGg9IjI0IiBoZWlnaHQ9IjMiIHJ4PSIxLjUiIGZpbGw9IiNlNmYxZjYiLz48cmVjdCB4PSIyMyIgeT0iNDQiIHdpZHRoPSIxNiIgaGVpZ2h0PSIyLjUiIHJ4PSIxLjI1IiBmaWxsPSIjOWZiZmQwIi8+PGNpcmNsZSBjeD0iNDYiIGN5PSI0NiIgcj0iNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMiLz48cGF0aCBkPSJNNTEgNTFsNSA1IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==",
+			"sha256": "578e97ccfce74eb0965636b8c2686f05b7e3b07d80057c94a325172bed816762",
+			"size": 16739
 		},
 		{
 			"id": "kalem.mock-server",
@@ -1045,6 +1218,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPk1vY2sgU2VydmVyPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4YjVjZjYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0YzFkOTUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjEzIiB5PSIxNCIgd2lkdGg9IjM4IiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iI2VkZTlmZSIvPjxyZWN0IHg9IjEzIiB5PSIzNiIgd2lkdGg9IjM4IiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWRlOWZlIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1kYXNoYXJyYXk9IjUgNCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjEiIHI9IjIuNSIgZmlsbD0iIzdjM2FlZCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iNDMiIHI9IjIuNSIgZmlsbD0iI2VkZTlmZSIvPjxwYXRoIGQ9Ik0yNyAyMWgxN00yNyA0M2gxNyIgc3Ryb2tlPSIjN2MzYWVkIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yNyA0M2gxNyIgc3Ryb2tlPSIjZWRlOWZlIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "627420ae31be2f68cda1acb026006463112c5084f1505325abbdd41f7d01b48c",
 			"size": 37245
+		},
+		{
+			"id": "kalem.mock-server",
+			"name": "Mock Server",
+			"version": "1.2.0",
+			"description": "A local server that answers as the real service would, with templates, conditions and delays; the rest can go to the real service. Routes can be imported from OpenAPI; needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.37.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.mock-server-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPk1vY2sgU2VydmVyPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4YjVjZjYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0YzFkOTUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjEzIiB5PSIxNCIgd2lkdGg9IjM4IiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iI2VkZTlmZSIvPjxyZWN0IHg9IjEzIiB5PSIzNiIgd2lkdGg9IjM4IiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWRlOWZlIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1kYXNoYXJyYXk9IjUgNCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjEiIHI9IjIuNSIgZmlsbD0iIzdjM2FlZCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iNDMiIHI9IjIuNSIgZmlsbD0iI2VkZTlmZSIvPjxwYXRoIGQ9Ik0yNyAyMWgxN00yNyA0M2gxNyIgc3Ryb2tlPSIjN2MzYWVkIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yNyA0M2gxNyIgc3Ryb2tlPSIjZWRlOWZlIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "44f8784b9aeeef4feb60dfeb589303a1c5245c0f0c6ff3df442885d76b9db09e",
+			"size": 37894
 		},
 		{
 			"id": "kalem.mq",
@@ -1135,6 +1325,24 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPk1lc3NhZ2UgcXVldWVzPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZjdhMWEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNjMjQxMGMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjEyIiB5PSIyNCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjE2IiByeD0iMi41IiBmaWxsPSIjZmZmIi8+PHJlY3QgeD0iMjciIHk9IjI0IiB3aWR0aD0iMTAiIGhlaWdodD0iMTYiIHJ4PSIyLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii44NSIvPjxyZWN0IHg9IjQyIiB5PSIyNCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjE2IiByeD0iMi41IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuNjUiLz48cGF0aCBkPSJNMTIgNDhoMzZsLTUtNE0xMiAxNmgzNiIgc3Ryb2tlPSIjZmZmM2U2IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "37c213081b8761ebd6e59d3c3cb4efb3d715dbf0ea0d3a6d2805bb0e01d92a35",
 			"size": 28825
+		},
+		{
+			"id": "kalem.mq",
+			"name": "Message Queues",
+			"version": "1.1.0",
+			"description": "See the queues of RabbitMQ, ActiveMQ, Artemis and IBM MQ, look at their messages, send new ones and replay a dead-letter queue. Works through the brokers' web APIs.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.mq-1.1.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPk1lc3NhZ2UgcXVldWVzPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZjdhMWEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNjMjQxMGMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjEyIiB5PSIyNCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjE2IiByeD0iMi41IiBmaWxsPSIjZmZmIi8+PHJlY3QgeD0iMjciIHk9IjI0IiB3aWR0aD0iMTAiIGhlaWdodD0iMTYiIHJ4PSIyLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii44NSIvPjxyZWN0IHg9IjQyIiB5PSIyNCIgd2lkdGg9IjEwIiBoZWlnaHQ9IjE2IiByeD0iMi41IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuNjUiLz48cGF0aCBkPSJNMTIgNDhoMzZsLTUtNE0xMiAxNmgzNiIgc3Ryb2tlPSIjZmZmM2U2IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "21a9cb6e00df8f49c63f173f4948db22712fe59b178c093e35e81ed006cea9bb",
+			"size": 32331
 		},
 		{
 			"id": "kalem.nosql",
@@ -1257,6 +1465,26 @@
 			"size": 48784
 		},
 		{
+			"id": "kalem.nosql",
+			"name": "NoSQL",
+			"version": "1.2.0",
+			"description": "Find, edit and aggregate documents in MongoDB and Couchbase, with their indexes and a SQL++ console. Connections can be read-only; MongoDB needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"http": [
+					"*"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.nosql-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPk5vU1FMPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZTllNmUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNDVhM2YiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xOSAxN2MtNSAwLTUgMy01IDd2M2MwIDMtMiA1LTQgNSAyIDAgNCAyIDQgNXYzYzAgNCAwIDcgNSA3TTQ1IDE3YzUgMCA1IDMgNSA3djNjMCAzIDIgNSA0IDUtMiAwLTQgMi00IDV2M2MwIDQgMCA3LTUgNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWFmYWYyIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTMyIDE4YzUgNSA2IDEwIDYgMTRzLTIgMTAtNiAxNGMtNC00LTYtOS02LTE0czEtOSA2LTE0eiIgZmlsbD0iI2VhZmFmMiIvPjxwYXRoIGQ9Ik0zMiAyMnYyNCIgc3Ryb2tlPSIjMTQ1YTNmIiBzdHJva2Utd2lkdGg9IjEuOCIvPjwvc3ZnPgo=",
+			"sha256": "528887d5ccb0be3a528cdce1fc5116a99d4e500126ecf9e50ac5daf7642e82fb",
+			"size": 52090
+		},
+		{
 			"id": "kalem.prometheus",
 			"name": "Prometheus & Grafana",
 			"version": "1.0.0",
@@ -1327,6 +1555,24 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlByb21ldGhldXMgYW5kIEdyYWZhbmE8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2U2NTIyYyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2E4MzExYSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PHBhdGggZD0iTTEyIDQ2VjE0TTEyIDQ2aDQwIiBzdHJva2U9IiNmZGU3ZGYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTE2IDM4bDktMTAgNyA2IDktMTQgNyA2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI0MSIgY3k9IjIwIiByPSIzLjUiIGZpbGw9IiNmYmNhMDQiLz48L3N2Zz4K",
 			"sha256": "b018dc63fe03e7ccaf448912ec05b0b402216e64554c43ddc0d5a5f4d8b3d645",
 			"size": 30309
+		},
+		{
+			"id": "kalem.prometheus",
+			"name": "Prometheus & Grafana",
+			"version": "1.1.0",
+			"description": "Chart PromQL queries and see firing alerts and targets that are down, from Prometheus or through Grafana. Finds Grafana dashboards too.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"assistantTools": true
+			},
+			"url": "kalem.prometheus-1.1.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlByb21ldGhldXMgYW5kIEdyYWZhbmE8L3RpdGxlPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2U2NTIyYyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2E4MzExYSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSJ1cmwoI2cpIi8+PHBhdGggZD0iTTEyIDQ2VjE0TTEyIDQ2aDQwIiBzdHJva2U9IiNmZGU3ZGYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTE2IDM4bDktMTAgNyA2IDktMTQgNyA2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI0MSIgY3k9IjIwIiByPSIzLjUiIGZpbGw9IiNmYmNhMDQiLz48L3N2Zz4K",
+			"sha256": "e32ef54cea191dc477497c44da71f6a4ab521e20825cb169e015a3d49c950fd0",
+			"size": 33639
 		},
 		{
 			"id": "kalem.redis",
@@ -1446,6 +1692,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJlZGlzPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlNTQ4M2MiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM5YzFmMTciLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNCAyNGwxOC04IDE4IDgtMTggOHoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTQgMzJsMTggOCAxOC04IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBvcGFjaXR5PSIuODUiLz48cGF0aCBkPSJNMTQgNDBsMTggOCAxOC04IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBvcGFjaXR5PSIuNiIvPjxjaXJjbGUgY3g9IjI1IiBjeT0iMjQiIHI9IjIuMiIgZmlsbD0iIzljMWYxNyIvPjxwYXRoIGQ9Ik0zNCAyMmw3IDItNyAyeiIgZmlsbD0iIzljMWYxNyIvPjwvc3ZnPgo=",
 			"sha256": "fa8bb84dfaf9b114077c53c5571d42c3d9e13ae129b2eda2961f3cc0e86cb266",
 			"size": 41787
+		},
+		{
+			"id": "kalem.redis",
+			"name": "Redis",
+			"version": "1.2.0",
+			"description": "Browse Redis and Valkey keys by prefix, see and change values of every type, and type commands in a console. Connections can be read-only; needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.redis-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJlZGlzPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlNTQ4M2MiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM5YzFmMTciLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNCAyNGwxOC04IDE4IDgtMTggOHoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTQgMzJsMTggOCAxOC04IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBvcGFjaXR5PSIuODUiLz48cGF0aCBkPSJNMTQgNDBsMTggOCAxOC04IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBvcGFjaXR5PSIuNiIvPjxjaXJjbGUgY3g9IjI1IiBjeT0iMjQiIHI9IjIuMiIgZmlsbD0iIzljMWYxNyIvPjxwYXRoIGQ9Ik0zNCAyMmw3IDItNyAyeiIgZmlsbD0iIzljMWYxNyIvPjwvc3ZnPgo=",
+			"sha256": "ec2d410d1c5b32dcb386b9f3926d30700cc482707c8c1ad6ab0e897ac2418625",
+			"size": 45097
 		},
 		{
 			"id": "kalem.rest-client",
@@ -1592,6 +1855,25 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJFU1QgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZjhhM2QiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNlMjUzMWMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNCAzNGwzNC0xNS05IDI3LTYtMTEtMTktMXoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMzMgMzVsMTUtMTYiIHN0cm9rZT0iI2UyNTMxYyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "7b7e0dfc2460be4f1969df38a6c9877ee2d071f69950a9818581b4bc239f1ee6",
 			"size": 153669
+		},
+		{
+			"id": "kalem.rest-client",
+			"name": "REST Client",
+			"version": "1.4.0",
+			"description": "Send HTTP requests from a collection with environments, and test them with suites, assertions and Groovy scripts. Imports cURL, Postman, HAR and SoapUI.",
+			"publisher": "Kalem",
+			"engine": ">=3.36.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.rest-client-1.4.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJFU1QgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZjhhM2QiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNlMjUzMWMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNCAzNGwzNC0xNS05IDI3LTYtMTEtMTktMXoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMzMgMzVsMTUtMTYiIHN0cm9rZT0iI2UyNTMxYyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "4b855bc86d538f32250af888aaa2c1ba19a8a9297c9af2e0735e385499f23642",
+			"size": 156961
 		},
 		{
 			"id": "kalem.run-configurations",
@@ -1798,6 +2080,23 @@
 			"size": 46512
 		},
 		{
+			"id": "kalem.run-configurations",
+			"name": "Run Configurations",
+			"version": "1.5.0",
+			"description": "Run Tomcat, Java, Maven, Gradle, npm or any command, with hot swap for Java. The configurations are kept in the folder, to share with the team.",
+			"publisher": "Kalem",
+			"engine": ">=3.35.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.run-configurations-1.5.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJ1biBDb25maWd1cmF0aW9uczwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMzRjMzhmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTI3YTViIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMjUgMTkuNXYyNWEyIDIgMCAwIDAgMy4wNSAxLjdsMjAtMTIuNWEyIDIgMCAwIDAgMC0zLjRsLTIwLTEyLjVBMiAyIDAgMCAwIDI1IDE5LjV6IiBmaWxsPSIjZmZmIi8+PC9zdmc+Cg==",
+			"sha256": "4d14d773552342fdbd94cd87e1b0458bed0965ae1c3a8293cce29139ecf51881",
+			"size": 48544
+		},
+		{
 			"id": "kalem.s3",
 			"name": "S3",
 			"version": "1.0.0",
@@ -1898,6 +2197,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlMzPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzZjhmM2EiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxZDVhMmEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNiAyMGgzMmwtNCAyOEgyMHoiIGZpbGw9IiNlOGY1ZTEiLz48ZWxsaXBzZSBjeD0iMzIiIGN5PSIyMCIgcng9IjE2IiByeT0iNSIgZmlsbD0iI2JmZTNiMCIvPjxwYXRoIGQ9Ik0yNCAzMmgxNk0yNSAzOWgxNCIgc3Ryb2tlPSIjMWQ1YTJhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "e6af79efcc6eb13a41980e25c6f00fb0ada9d867bb54fe67fd699f9d675dc18c",
 			"size": 38201
+		},
+		{
+			"id": "kalem.s3",
+			"name": "S3",
+			"version": "1.2.0",
+			"description": "A file manager for AWS S3, MinIO and the like: open and edit text files, upload, download and copy links that work for a week. Connections can be read-only; needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.s3-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlMzPC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzZjhmM2EiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxZDVhMmEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNiAyMGgzMmwtNCAyOEgyMHoiIGZpbGw9IiNlOGY1ZTEiLz48ZWxsaXBzZSBjeD0iMzIiIGN5PSIyMCIgcng9IjE2IiByeT0iNSIgZmlsbD0iI2JmZTNiMCIvPjxwYXRoIGQ9Ik0yNCAzMmgxNk0yNSAzOWgxNCIgc3Ryb2tlPSIjMWQ1YTJhIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "534cc627c1f04dcad514f64113395a28931bcfa79a69858c37e6ee0d3481d921",
+			"size": 41532
 		},
 		{
 			"id": "kalem.soap-client",
@@ -2200,6 +2516,25 @@
 			"size": 200128
 		},
 		{
+			"id": "kalem.soap-client",
+			"name": "SOAP Client",
+			"version": "1.10.0",
+			"description": "Call SOAP services from their WSDL, with sample requests, environments and WS-Security, and test them with suites and Groovy scripts. Imports SoapUI projects.",
+			"publisher": "Kalem",
+			"engine": ">=3.36.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.soap-client-1.10.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
+			"sha256": "d1ab116514d1ae88f75c21ee7440bbd4327cfc2680b066162923f2abe829d6bc",
+			"size": 202974
+		},
+		{
 			"id": "kalem.sonarqube",
 			"name": "SonarQube",
 			"version": "1.0.0",
@@ -2333,6 +2668,25 @@
 			"size": 23069
 		},
 		{
+			"id": "kalem.sonarqube",
+			"name": "SonarQube",
+			"version": "1.2.0",
+			"description": "The quality gate in the status bar, with the open issues, coverage and security hotspots of your project. An issue opens with its code and its rule; the assistant can fix it.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"httpFromSettings": [
+					"url"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.sonarqube-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNvbmFyUXViZTwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMWY4ZWEzIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMGQ0NTUyIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cGF0aCBkPSJNMTQgNDhjMTYgMCAzMC0xMiAzMi0zMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTZmN2ZhIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xNCAzOGMxMCAwIDIwLTggMjItMjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U2ZjdmYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii44Ii8+PHBhdGggZD0iTTE0IDI4YzUgMCAxMC00IDExLTEwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlNmY3ZmEiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuNiIvPjxjaXJjbGUgY3g9IjQ2IiBjeT0iNDYiIHI9IjgiIGZpbGw9IiM3ZmQ2YTQiLz48cGF0aCBkPSJNNDIuNSA0NmwyLjUgMi41IDQuNS01IiBmaWxsPSJub25lIiBzdHJva2U9IiMwZDQ1NTIiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K",
+			"sha256": "e0df9056f6c96b7db1a7e9f634b317bd384b0d6039e7ab26a51b123c96815f74",
+			"size": 24238
+		},
+		{
 			"id": "kalem.ssh",
 			"name": "SSH",
 			"version": "1.0.0",
@@ -2433,6 +2787,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNTSDwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMzc0MTUxIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTExODI3Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxMSIgeT0iMTQiIHdpZHRoPSI0MiIgaGVpZ2h0PSIzMiIgcng9IjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzljYTNhZiIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0iTTE5IDI2bDcgNS03IDUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM0ZDM5OSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yOSAzN2gxMiIgc3Ryb2tlPSIjZTVlN2ViIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTIyIDUyaDIwIiBzdHJva2U9IiM5Y2EzYWYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==",
 			"sha256": "ed253a11c5d09dc5c52c70864880a1b86b6a560c37777fb4c4b8129509962162",
 			"size": 45666
+		},
+		{
+			"id": "kalem.ssh",
+			"name": "SSH",
+			"version": "1.2.0",
+			"description": "A file manager for servers over SSH: open and edit files, upload, download and run commands. Connections can be read-only; needs Java 17 or later.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.ssh-1.2.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNTSDwvdGl0bGU+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMzc0MTUxIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTExODI3Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIxMSIgeT0iMTQiIHdpZHRoPSI0MiIgaGVpZ2h0PSIzMiIgcng9IjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzljYTNhZiIgc3Ryb2tlLXdpZHRoPSIzIi8+PHBhdGggZD0iTTE5IDI2bDcgNS03IDUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM0ZDM5OSIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yOSAzN2gxMiIgc3Ryb2tlPSIjZTVlN2ViIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTIyIDUyaDIwIiBzdHJva2U9IiM5Y2EzYWYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==",
+			"sha256": "ad482bc6ae99a75349999b59c81795c3ead7d2c6483880787a3cb5c4f5eb9121",
+			"size": 49339
 		},
 		{
 			"id": "kalem.terminal",
@@ -2552,6 +2923,23 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlRlcm1pbmFsPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFlMjQzMCIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iNDYiIGhlaWdodD0iMzgiIHJ4PSI1IiBmaWxsPSIjMGYxNDFjIiBzdHJva2U9IiMzYTQ1NTgiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0xOCAyNmw4IDYtOCA2IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZWVhZDQiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgMzloMTQiIHN0cm9rZT0iI2U1ZTdlYiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
 			"sha256": "1c1d6b340987ad15f0fc9ec1dda0097272a1d47cbd486a5af46972c0061eb159",
 			"size": 90060
+		},
+		{
+			"id": "kalem.terminal",
+			"name": "Terminal",
+			"version": "1.3.0",
+			"description": "Your own shell in tabs, in the open folder or any other, with colours, completion and full-screen programs. The assistant can read its output to explain an error.",
+			"publisher": "Kalem",
+			"engine": ">=3.41.0",
+			"permissions": {
+				"process": true,
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.terminal-1.3.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlRlcm1pbmFsPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFlMjQzMCIvPjxyZWN0IHg9IjkiIHk9IjEzIiB3aWR0aD0iNDYiIGhlaWdodD0iMzgiIHJ4PSI1IiBmaWxsPSIjMGYxNDFjIiBzdHJva2U9IiMzYTQ1NTgiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIGQ9Ik0xOCAyNmw4IDYtOCA2IiBmaWxsPSJub25lIiBzdHJva2U9IiM1ZWVhZDQiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAgMzloMTQiIHN0cm9rZT0iI2U1ZTdlYiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "a7518412c7155464d3c92081c58ffe340d6e290e5fc15769694b98161e3e1a50",
+			"size": 91084
 		}
 	],
 	"blocked": []
