@@ -9,17 +9,17 @@
 	display: inline-grid;
 	flex: none;
 	place-items: center;
-	width: 16px;
-	height: 16px;
+	width: 18px;
+	height: 18px;
 	border-radius: 4px;
-	background: #2e9e6e;
+	background: #1f7a53;
 	color: #fff;
-	font-size: 10px;
+	font-size: 11px;
 	font-weight: 700;
 }
 
 .ns-kind[data-kind="couchbase"] {
-	background: #d63a3a;
+	background: #b92f2f;
 }
 
 .ns-head {
