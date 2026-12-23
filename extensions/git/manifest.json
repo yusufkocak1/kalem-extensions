@@ -1,8 +1,9 @@
 {
   "id": "kalem.git",
   "name": "Git",
-  "version": "1.2.2",
-  "description": "Git in a window of its own: Local Changes with a commit box (amend, commit and push, a message written by the assistant), Shelf, Stash, a Log with the branch graph and every commit action (cherry-pick, revert, reset, edit message, fixup, squash, drop, new branch or tag), branches, and a Console of the git commands run. Diffs open as tabs in the documents' place, side by side.",
+  "version": "1.2.3",
+  "description": "Commit, shelve, stash and browse the log with its branch graph. Diffs open side by side as tabs; the assistant can write the commit message.",
+  "descriptions": { "tr": "Commit, raf, stash ve dal grafiğiyle geçmiş. Farklar yan yana sekmelerde açılır; commit mesajını asistan yazabilir." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": { "kalem": ">=3.41.0" },
@@ -15,7 +16,7 @@
     "assistantTools": true
   },
   "contributes": {
-    "panes": [{ "id": "git", "title": "Git", "dock": "bottom" }],
+    "panes": [{ "id": "git", "title": "Git", "dock": "bottom", "icon": ["M6 3v12", "M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", "M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M18 9c0 6-12 3-12 6"] }],
     "editors": [{ "id": "diff", "title": "Diff" }],
     "commands": [
       { "id": "open", "title": "Open Git" },

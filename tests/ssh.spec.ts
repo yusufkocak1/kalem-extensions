@@ -111,6 +111,7 @@ test("the SSH extension browses a server's files, edits them, uploads, downloads
 	expect(await readFile(join(downloads, "logs", "app.log"), "utf8")).toContain("ERROR disk full");
 
 	await files.getByRole("button", { name: "New folder" }).click();
+	expect((await files.locator(".fb-create").boundingBox())?.height).toBeLessThan(60);
 	await files.getByLabel("Folder name").fill("backup");
 	await files.getByLabel("Folder name").press("Enter");
 	await expect(rows.locator(".fb-name")).toHaveText(["backup", "docs", "etc", "logs", "deploy.sh", "todo.txt"]);

@@ -1,8 +1,9 @@
 {
   "id": "kalem.mq",
   "name": "Message Queues",
-  "version": "1.0.4",
-  "description": "A client for message brokers through their web APIs, nothing to install on the broker: RabbitMQ (management plugin), ActiveMQ Classic and ActiveMQ Artemis (the web console's Jolokia) and IBM MQ (the mqweb REST API). See every queue with the messages waiting and its consumers; look at the messages with their headers, formatted when they are JSON, filtered by text; send a message with headers; delete one, move one or all to another queue (to replay a dead-letter queue) and purge a queue. Read-only connections for production. The assistant can list queues and look at messages; sending one is asked first.",
+  "version": "1.0.5",
+  "description": "See the queues of RabbitMQ, ActiveMQ, Artemis and IBM MQ, look at their messages, send new ones and replay a dead-letter queue. Works through the brokers' web APIs.",
+  "descriptions": { "tr": "RabbitMQ, ActiveMQ, Artemis ve IBM MQ kuyruklarını görün, mesajlarına bakın, yenilerini gönderin, dead-letter kuyruğunu geri taşıyın. Broker'ların web API'leri üzerinden çalışır." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": {
@@ -19,7 +20,8 @@
       {
         "id": "brokers",
         "title": "Queues",
-        "dock": "right"
+        "dock": "right",
+        "icon": ["M4 13l3-8h10l3 8v6H4z", "M4 13h5l1 2h4l1-2h5"]
       }
     ],
     "editors": [

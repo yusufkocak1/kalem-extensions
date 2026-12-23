@@ -38,6 +38,7 @@ async function installJenkins(
 
 async function importQuickPipeline(pane: FrameLocator, url: string): Promise<void> {
 	await pane.getByRole("button", { name: "Import QuickPipeline" }).click();
+	await expect(pane.locator(".jk-dialog").getByRole("button", { name: "Choose file…" })).toBeVisible();
 	const dialog = pane.locator(".jk-dialog");
 	await dialog.locator(".jk-import-text").fill(JSON.stringify(quickPipelineConfig(url)));
 	await dialog.locator(".jk-dialog-actions").getByRole("button", { name: "Import" }).click();

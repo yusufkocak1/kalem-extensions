@@ -1,8 +1,9 @@
 {
   "id": "kalem.kafka",
   "name": "Kafka",
-  "version": "1.2.5",
-  "description": "A Kafka client: the cluster at a glance (brokers, controller, under-replicated and offline partitions, broker settings); topics with their partitions, offsets, settings and the consumer groups that read them; consumer groups with their members and lag; messages read from the end, the beginning, an offset or a time (without joining a group, nothing is committed), filtered by key, value or header, shown as JSON and followed live; Avro, Protobuf and JSON Schema messages read and sent with Schema Registry; sending messages with a key and headers; creating topics, adding partitions, changing settings, emptying and deleting them; moving a group's offsets; ACLs; Schema Registry (subjects, versions, compatibility checks, registering); Kafka Connect (connectors, tasks, pause, resume, restart, config); ksqlDB (streams, tables, queries and a console). PLAINTEXT, SSL and SASL (PLAIN, SCRAM) with any extra client property. Read-only connections for production. The assistant can list topics, read messages, check lag, brokers, schemas and connectors and run ksqlDB queries that read; sending one is asked first. Needs Java 17 or later (the Kafka client is downloaded from Maven the first time).",
+  "version": "1.2.6",
+  "description": "Browse topics, partitions and consumer group lag; read, follow and send messages, JSON, Avro or Protobuf. Also Schema Registry, Kafka Connect, ksqlDB and ACLs; needs Java 17 or later.",
+  "descriptions": { "tr": "Topic'leri, partition'ları ve consumer group lag'ini görün; JSON, Avro ya da Protobuf mesajları okuyun, izleyin, gönderin. Schema Registry, Kafka Connect, ksqlDB ve ACL'ler de var; Java 17 veya üstü gerekir." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": {
@@ -23,7 +24,8 @@
       {
         "id": "clusters",
         "title": "Kafka",
-        "dock": "right"
+        "dock": "right",
+        "icon": ["M8 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", "M8 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", "M8 17.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", "M17 5.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", "M17 14.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", "M8 6.5v3", "M8 14.5v3", "M10.3 11l4.9-2.6", "M10.3 13l4.9 2.6"]
       }
     ],
     "editors": [
@@ -68,7 +70,8 @@
       {
         "key": "mavenRepository",
         "type": "string",
-        "title": "Maven repository the Kafka client is downloaded from (e.g. your Nexus or Artifactory)",
+        "title": "Maven repository the Kafka client is downloaded from",
+        "description": "Your Nexus or Artifactory, for example.",
         "default": "https://repo1.maven.org/maven2"
       }
     ]

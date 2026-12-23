@@ -1,8 +1,9 @@
 {
   "id": "kalem.s3",
   "name": "S3",
-  "version": "1.1.3",
-  "description": "A file manager for AWS S3 and the servers that speak its API (MinIO, Ceph, Wasabi, Cloudflare R2…): browse buckets like folders, sort and filter, open text files (JSON, CSV, logs, configuration) in a tab and save them back, upload files and folders (or drop them in), download, rename, delete, see an object's metadata and copy a link that works for a week. Read-only connections, temporary credentials, path-style addresses. The assistant can list and read objects; writing one is asked first. Needs Java 17 or later.",
+  "version": "1.1.4",
+  "description": "A file manager for AWS S3, MinIO and the like: open and edit text files, upload, download and copy links that work for a week. Connections can be read-only; needs Java 17 or later.",
+  "descriptions": { "tr": "AWS S3, MinIO ve benzerleri için dosya yöneticisi: metin dosyalarını açıp düzenleyin, yükleyin, indirin, bir hafta geçerli bağlantı kopyalayın. Bağlantılar salt okunur olabilir; Java 17 veya üstü gerekir." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": {
@@ -20,7 +21,8 @@
       {
         "id": "buckets",
         "title": "S3",
-        "dock": "left"
+        "dock": "left",
+        "icon": ["M4 7h16l-2 13H6z", "M4 7c0-2 3.6-3 8-3s8 1 8 3"]
       }
     ],
     "editors": [

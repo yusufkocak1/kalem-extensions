@@ -1,8 +1,9 @@
 {
   "id": "kalem.nosql",
   "name": "NoSQL",
-  "version": "1.1.3",
-  "description": "MongoDB and Couchbase in Kalem. MongoDB through its official Java driver (downloaded from Maven, or your own repository, the first time; needs Java 17 or later): databases and collections, documents found with a filter, projection and sort in Extended JSON and paged, shown as documents or a table; insert, edit and delete; aggregation pipelines; indexes made and dropped. Couchbase Server or Capella through its REST and query services: buckets, scopes and collections; documents read by key or a SQL++ condition, written and deleted; a SQL++ console; indexes and a primary index when one is needed. Connections can be read-only for production. The assistant can see the structure, find documents, aggregate and run SQL++ that reads.",
+  "version": "1.1.4",
+  "description": "Find, edit and aggregate documents in MongoDB and Couchbase, with their indexes and a SQL++ console. Connections can be read-only; MongoDB needs Java 17 or later.",
+  "descriptions": { "tr": "MongoDB ve Couchbase'de belge bulun, düzenleyin, aggregation çalıştırın; index'leri ve SQL++ konsolu da var. Bağlantılar salt okunur olabilir; MongoDB için Java 17 veya üstü gerekir." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": { "kalem": ">=3.41.0" },
@@ -15,7 +16,7 @@
     "assistantTools": true
   },
   "contributes": {
-    "panes": [{ "id": "nosql", "title": "NoSQL", "dock": "right" }],
+    "panes": [{ "id": "nosql", "title": "NoSQL", "dock": "right", "icon": ["M9 4c-2 0-3 1-3 3v2.5C6 11 5.2 12 4 12c1.2 0 2 1 2 2.500V17c0 2 1 3 3 3", "M15 4c2 0 3 1 3 3v2.500c0 1.5.8 2.5 2 2.5-1.2 0-2 1-2 2.500V17c0 2-1 3-3 3", "M12 9h.01", "M12 15h.01"] }],
     "editors": [
       { "id": "mongo", "title": "MongoDB Collection" },
       { "id": "couchbase", "title": "Couchbase Collection" }
@@ -26,7 +27,8 @@
       {
         "key": "mavenRepository",
         "type": "string",
-        "title": "Maven repository the MongoDB driver is downloaded from (e.g. your Nexus or Artifactory)",
+        "title": "Maven repository the MongoDB driver is downloaded from",
+        "description": "Your Nexus or Artifactory, for example.",
         "default": "https://repo1.maven.org/maven2"
       }
     ]

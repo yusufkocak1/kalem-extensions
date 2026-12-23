@@ -191,10 +191,12 @@ export function startBrowser(kalem, t, app) {
 		return at === -1 ? "" : trimmed.slice(0, at + 1);
 	}
 
+	const named = (props, children) => el("td", { class: "fb-name", ...props }, [el("div", { class: "fb-label" }, children)]);
+
 	function row(entry, list) {
 		const isRenaming = renaming === entry.path;
 		const nameCell = isRenaming
-			? el("td", { class: "fb-name" }, [
+			? named({}, [
 					icon(entry.dir ? "folder" : "file"),
 					el("input", {
 						class: "k-input k-mono fb-rename",
@@ -214,7 +216,7 @@ export function startBrowser(kalem, t, app) {
 						},
 					}),
 				])
-			: el("td", { class: "fb-name", title: entry.path }, [icon(entry.dir ? "folder" : entry.link ? "link" : "file"), el("span", { text: entry.name })]);
+			: named({ title: entry.path }, [icon(entry.dir ? "folder" : entry.link ? "link" : "file"), el("span", { text: entry.name })]);
 		return el(
 			"tr",
 			{

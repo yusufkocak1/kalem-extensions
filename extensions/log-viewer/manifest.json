@@ -1,8 +1,9 @@
 {
   "id": "kalem.log-viewer",
   "name": "Log Viewer",
-  "version": "1.1.1",
-  "description": "Follow log files as they grow: several files in tabs, levels coloured and counted, stack traces kept with their line, search and filter by text or pattern, earlier parts loaded on demand. Rotated files are noticed. The assistant can read a log's last lines and search it.",
+  "version": "1.1.2",
+  "description": "Follow log files as they grow, with levels coloured and counted and stack traces kept together. Search and filter them; the assistant can read them too.",
+  "descriptions": { "tr": "Log dosyalarını büyüdükçe izleyin: seviyeler renklenir ve sayılır, stack trace'ler bir arada kalır. Arayıp süzebilirsiniz; asistan da okuyabilir." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": { "kalem": ">=3.37.0" },
@@ -13,7 +14,7 @@
     "assistantTools": true
   },
   "contributes": {
-    "panes": [{ "id": "logs", "title": "Logs", "dock": "bottom" }],
+    "panes": [{ "id": "logs", "title": "Logs", "dock": "bottom", "icon": ["M6 3h8l4 4v14H6z", "M14 3v4h4", "M9 11h6", "M9 14h6", "M9 17h3"] }],
     "commands": [
       { "id": "open", "title": "Open Logs" },
       { "id": "openFile", "title": "Open a Log File…" }

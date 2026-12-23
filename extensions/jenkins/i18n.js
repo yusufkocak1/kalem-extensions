@@ -100,6 +100,8 @@ const TR = {
 	Folder: "Klasör",
 	Import: "İçe aktar",
 	Export: "Dışa aktar",
+	"Choose a file": "Dosya seçin",
+	"Choose file…": "Dosya seç…",
 	"Choose QuickPipeline's config.json, or paste it below.":
 		"QuickPipeline'ın config.json dosyasını seçin ya da aşağıya yapıştırın.",
 	Replace: "Değiştir",

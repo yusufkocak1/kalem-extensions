@@ -438,6 +438,13 @@ body.k-app {
 	font-size: 13px;
 }
 
+.output .k-empty {
+	font-family: system-ui, sans-serif;
+	font-size: 13px;
+	white-space: normal;
+	word-break: normal;
+}
+
 /* --- The configurations' editor -------------------------------------------------- */
 
 #editor {
@@ -459,13 +466,14 @@ body.k-app {
 }
 
 .list-foot {
+	flex-wrap: wrap;
 	justify-content: flex-end;
 	border-top: 1px solid var(--k-soft-line);
 }
 
 #copy-to {
-	min-width: 0;
-	max-width: 9rem;
+	flex: 1 0 100%;
+	order: 1;
 }
 
 .danger {

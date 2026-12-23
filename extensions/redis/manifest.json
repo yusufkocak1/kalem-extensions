@@ -1,8 +1,9 @@
 {
   "id": "kalem.redis",
   "name": "Redis",
-  "version": "1.1.5",
-  "description": "A Redis client (Redis, Valkey, KeyDB, managed Redis over TLS): browse keys by their prefix with SCAN, filter by pattern and type, see and change strings, hashes, lists, sets, sorted sets, streams and JSON values, set and clear time to live, rename and delete keys, and type commands in a redis-cli console beside your documents. Read-only connections for production. The assistant can find keys and read values; a change it wants to make is asked first. Needs Java 17 or later.",
+  "version": "1.1.6",
+  "description": "Browse Redis and Valkey keys by prefix, see and change values of every type, and type commands in a console. Connections can be read-only; needs Java 17 or later.",
+  "descriptions": { "tr": "Redis ve Valkey anahtarlarını ön eke göre gezin, her tipte değeri görüp değiştirin, konsolda komut yazın. Bağlantılar salt okunur olabilir; Java 17 veya üstü gerekir." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": {
@@ -20,7 +21,8 @@
       {
         "id": "keys",
         "title": "Redis",
-        "dock": "right"
+        "dock": "right",
+        "icon": ["M12 3l9 4.5-9 4.5-9-4.500z", "M3 12l9 4.5 9-4.5", "M3 16.500l9 4.5 9-4.5"]
       }
     ],
     "editors": [
