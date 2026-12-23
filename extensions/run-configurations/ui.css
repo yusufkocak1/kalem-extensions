@@ -685,30 +685,38 @@ body.k-app {
 
 .ij-tabs {
 	display: flex;
-	gap: 4px;
-	padding-bottom: 8px;
+	gap: 2px;
+	margin-bottom: 10px;
+	border-bottom: 1px solid var(--k-soft-line);
 }
 
 .ij-tab {
-	height: 30px;
-	padding: 0 14px;
-	border: 1px solid transparent;
-	border-radius: 7px;
+	position: relative;
+	height: 34px;
+	padding: 0 10px;
+	border: 0;
 	background: none;
-	color: var(--k-text);
+	color: var(--k-muted);
 	font: inherit;
 	font-size: 13px;
 	font-weight: 500;
 	cursor: pointer;
 }
 
-.ij-tab:hover {
-	background: var(--k-hover, color-mix(in srgb, var(--k-text) 7%, transparent));
+.ij-tab:hover,
+.ij-tab[aria-selected="true"] {
+	color: var(--k-text);
 }
 
-.ij-tab[aria-selected="true"] {
+.ij-tab[aria-selected="true"]::after {
+	position: absolute;
+	right: 10px;
+	bottom: 0;
+	left: 10px;
+	height: 2px;
+	border-radius: 2px 2px 0 0;
 	background: var(--k-accent);
-	color: var(--k-on-accent, #fff);
+	content: "";
 }
 
 .ij-panel {
