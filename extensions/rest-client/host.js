@@ -1,7 +1,12 @@
-import { normalize, resolveRequest, variablesOf } from "./requests.js";
+import { translator } from "./i18n.js";
+import { newId, normalize, resolveRequest, variablesOf } from "./requests.js";
+import { createStore } from "./store.js";
+import { describeCase, doubts, editSuites, pick } from "./test-edits.js";
+import { report, runSuite } from "./testing.js";
 
 const MAX_HISTORY = 50;
 const MAX_TOOL_BODY = 30_000;
+const SUITE = "suite:";
 
 export async function activate(kalem) {
 	const read = async (key, fallback) => (await kalem.storage.get(key)) ?? fallback;
@@ -21,10 +26,7 @@ export async function activate(kalem) {
 		return variablesOf(environments.find((each) => each.id === chosen || each.name === chosen));
 	}
 
-	async function send(raw, environment) {
-		const request = normalize(raw);
-		const resolved = resolveRequest(request, await environmentVars(environment));
-		if (resolved.url === "") throw new Error("Give the request an address.");
+	async function fetchTimed(resolved) {
 		const started = performance.now();
 		const response = await kalem.http.fetch(resolved.url, {
 			method: resolved.method,
@@ -33,7 +35,14 @@ export async function activate(kalem) {
 			timeoutMs: 120_000,
 		});
 		const time = Math.round(performance.now() - started);
-		const size = new TextEncoder().encode(response.body).byteLength;
+		return { response, time, size: new TextEncoder().encode(response.body).byteLength };
+	}
+
+	async function send(raw, environment) {
+		const request = normalize(raw);
+		const resolved = resolveRequest(request, await environmentVars(environment));
+		if (resolved.url === "") throw new Error("Give the request an address.");
+		const { response, time, size } = await fetchTimed(resolved);
 		const history = await read("history", []);
 		history.unshift({
 			id: `${Date.now()}`,
@@ -98,6 +107,96 @@ export async function activate(kalem) {
 		await kalem.storage.set("environment", input?.environment ?? null);
 		return state();
 	});
+	const store = createStore(kalem.storage);
+	async function readSuites() {
+		const index = await store.read("suites", []);
+		return (await Promise.all(index.map((id) => store.read(`${SUITE}${id}`, null)))).filter((each) => each !== null);
+	}
+	/** `order`: every suite's id; `changed`: those to write. */
+	async function saveSuites({ order, changed }) {
+		const before = await readSuites();
+		const added = [];
+		try {
+			for (const suite of changed) {
+				if (!before.some((each) => each.id === suite.id)) added.push(suite.id);
+				await store.set(`${SUITE}${suite.id}`, suite);
+			}
+			await store.set("suites", order);
+		} catch (error) {
+			for (const id of added) await store.remove(`${SUITE}${id}`);
+			throw error;
+		}
+		for (const suite of before)
+			if (!order.includes(suite.id)) await store.remove(`${SUITE}${suite.id}`);
+	}
+
+
+	const t = translator(kalem.language);
+	const runs = new Map();
+	const memory = new Map();
+	async function runTests(suite, only = {}, runId = newId()) {
+		const state = { stopped: false };
+		runs.set(runId, state);
+		try {
+			return await runSuite(suite, {
+				call: async (request) => {
+					if (request.url === "") throw new Error(t("Give the request an address."));
+					const { response, time, size } = await fetchTimed(request);
+					return { ...response, time, size };
+				},
+				envValues: await environmentVars(null),
+				only,
+				t,
+				memory,
+				stopped: () => state.stopped,
+				onProgress: (event) => void kalem.ui.post({ type: "test-progress", runId, ...event }),
+			});
+		} finally {
+			runs.delete(runId);
+		}
+	}
+	let editing = Promise.resolve();
+	/** Changes a test case and has the pane make the same edits on its own copy, which may be newer. */
+	const editTests = (edits) => {
+		const input = { ...edits, seed: newId() };
+		const task = editing.then(async () => {
+			const result = editSuites(await readSuites(), input);
+			await saveSuites({ order: result.suites.map((each) => each.id), changed: [result.suite] });
+			void kalem.ui.post({ type: "tests-edited", input });
+			return result;
+		});
+		editing = task.catch(() => {});
+		return task;
+	};
+	/** What a run wrote into requests stays in them, as after a run in the pane. */
+	async function keepSent(suite, result) {
+		for (const each of result.cases) {
+			const bodies = Object.assign({}, ...each.steps.map((step) => step.bodies));
+			const steps = suite.cases.find((one) => one.id === each.caseId)?.steps ?? [];
+			const edits = steps
+				.filter((step) => bodies[step.id] !== undefined && bodies[step.id] !== step.body?.text)
+				.map((step) => ({ action: "keep_sent", step: step.id, was: step.body?.text, body: bodies[step.id] }));
+			if (edits.length > 0) await editTests({ suite: suite.id, testCase: each.caseId, edits });
+		}
+	}
+	/** Where the pane was left, to open there again. */
+	await kalem.ui.handle("session", () => read("session", {}));
+	await kalem.ui.handle("keepSession", async (session) => {
+		await kalem.storage.set("session", session ?? {});
+		return null;
+	});
+	await kalem.ui.handle("suites", readSuites);
+	await kalem.ui.handle("saveSuites", async (input) => {
+		await saveSuites({ order: input?.order ?? [], changed: input?.changed ?? [] });
+		return null;
+	});
+	await kalem.ui.handle("runTests", (input) => runTests(input?.suite ?? {}, input?.only ?? {}, String(input?.runId ?? newId())));
+	await kalem.ui.handle("stopTests", (runId) => {
+		const state = runs.get(runId);
+		if (state) state.stopped = true;
+		return null;
+	});
+
 	await kalem.commands.register("open", () => kalem.ui.showPane("client"));
 
 	const describe = (result) => {
@@ -178,6 +277,166 @@ export async function activate(kalem) {
 			const saved = (await state()).collection.find((each) => each.name === input?.name);
 			if (saved === undefined) return `There is no saved request named "${input?.name}".`;
 			return describe(await send(saved));
+		},
+	);
+
+	/** The saved requests that edits name, for their steps to copy. */
+	async function withSaved(edits) {
+		const { collection } = await state();
+		return (Array.isArray(edits) ? edits : []).map(({ saved, base: _base, ...edit }) => (saved === undefined ? edit : { ...edit, base: pick(collection, saved, "saved request") }));
+	}
+	await kalem.assistant.registerTool(
+		{
+			name: "rest_test_suites",
+			description:
+				"Lists the REST client's test suites, as in SoapUI: each suite's test cases and their steps (HTTP requests with their assertions, property transfers, Groovy scripts, delays).",
+			parameters: { type: "object", properties: {} },
+		},
+		async () => {
+			const suites = await readSuites();
+			if (suites.length === 0) return "There are no test suites yet.";
+			return suites
+				.map(
+					(suite) =>
+						`${suite.name}\n${(suite.cases ?? [])
+							.map(
+								(testCase) =>
+									`  ${testCase.name}${testCase.disabled ? " (disabled)" : ""}\n${(
+										testCase.steps ?? []
+									)
+										.map(
+											(step) =>
+												`    - ${step.name} [${step.type}]${step.disabled ? " (disabled)" : ""}${step.type === "request" ? ` ${step.method} ${step.url}, ${(step.assertions ?? []).length} assertions` : ""}`,
+										)
+										.join("\n")}`,
+							)
+							.join("\n")}`,
+				)
+				.join("\n\n");
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "rest_run_tests",
+			description:
+				"Runs one of the REST client's test suites, or one test case of it, and reports each step and failed assertion. Its requests call the services, so the user is asked first.",
+			parameters: {
+				type: "object",
+				properties: {
+					suite: { type: "string", description: "The test suite's name." },
+					testCase: { type: "string", description: "Only this test case of it." },
+				},
+				required: ["suite"],
+			},
+			writes: true,
+		},
+		async (input) => {
+			const suite = (await readSuites()).find((each) => each.name === input?.suite);
+			if (!suite) return `There is no test suite named ${input?.suite}.`;
+			const only = {};
+			if (input?.testCase) {
+				const testCase = (suite.cases ?? []).find((each) => each.name === input.testCase);
+				if (!testCase) return `${suite.name} has no test case named ${input.testCase}.`;
+				only.caseId = testCase.id;
+			}
+			const result = await runTests(suite, only);
+			await keepSent(suite, result);
+			return report(result);
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "rest_test_case",
+			description:
+				"Reads a test case of the REST client's test suites: its properties and its steps in order, with their assertions and property transfers. With a step, that step whole: its body or its Groovy script. Read a step before changing it with rest_edit_tests. ••• stands for a secret.",
+			parameters: {
+				type: "object",
+				properties: {
+					suite: { type: "string", description: "The test suite's name." },
+					testCase: { type: "string", description: "The test case's name." },
+					step: { type: "string", description: "Only this step, whole: its name, or its place from 1." },
+				},
+				required: ["suite", "testCase"],
+			},
+		},
+		async (input) => {
+			const suite = pick(await readSuites(), input?.suite, "test suite");
+			const testCase = pick(suite.cases ?? [], input?.testCase, "test case");
+			const steps = testCase.steps ?? [];
+			return describeCase(suite, { ...testCase, steps }, input?.step === undefined || input.step === "" ? undefined : pick(steps, input.step, "step"));
+		},
+	);
+	await kalem.assistant.registerTool(
+		{
+			name: "rest_edit_tests",
+			description: `Changes a test case of the REST client's test suites, open or not: its steps, assertions, transfers and properties. The user is asked first. All the edits are made, in order, or none. Steps are named by their name, or their place from 1.
+Actions:
+- add_step: values {type: request | transfer | groovy | delay, name, …the step's fields}, and after or before: a step (last without them); saved: the name of a saved request to copy, with its auth, for a request
+- update_step: step, values {the fields to change}
+- replace_text: step, find, replace; field body (default), url or script; all: true for every place. Prefer it to sending a whole body.
+- move_step: step, after or before; remove_step: step
+- add_assertion: step, values {type, …}; update_assertion: step, assertion (its place from 1), values; remove_assertion: step, assertion
+- set_property: name, value (null removes it), level TestCase (default) or TestSuite
+- update_case: values {name, enabled, stopOnFailure}
+Fields of a step: name, enabled; request: method, url, headers {name: value, null removes}, bodyMode (none, json, xml, text, form), body (text or JSON), form {name: value}, assertions [replaces all]; groovy: script; delay: ms; transfer: transfers [replaces all], each {source: a step before it, expression: what to take of its response, target: Request | TestCase | TestSuite, with targetStep and targetPath (a place in that step's body) for Request, else property}.
+Assertions: status {codes: "200, 201" or "2xx"}, path {expression, expected}, exists {expression}, header {name, expected}, contains or notContains {token, ignoreCase}, sla {ms}, script {script}.
+An expression is a JSONPath ($.users[0].id, $..id, $.users[?(@.name == 'Ada')].id), header:Name for a response's header, or else an XPath. {{name}} in a url, header or body takes a property's or the environment's value. Credentials are set by the user in the REST pane.`,
+			parameters: {
+				type: "object",
+				properties: {
+					suite: { type: "string", description: "The test suite's name." },
+					testCase: { type: "string", description: "The test case's name." },
+					create: { type: "boolean", description: "Make the suite and the test case when there are none of that name." },
+					edits: {
+						type: "array",
+						items: {
+							type: "object",
+							properties: {
+								action: {
+									type: "string",
+									enum: [
+										"add_step",
+										"update_step",
+										"replace_text",
+										"move_step",
+										"remove_step",
+										"add_assertion",
+										"update_assertion",
+										"remove_assertion",
+										"set_property",
+										"update_case",
+									],
+								},
+								step: { type: "string" },
+								saved: { type: "string" },
+								after: { type: "string" },
+								before: { type: "string" },
+								values: { type: "object" },
+								field: { type: "string", enum: ["body", "url", "script"] },
+								find: { type: "string" },
+								replace: { type: "string" },
+								all: { type: "boolean" },
+								assertion: { type: "number" },
+								name: { type: "string" },
+								value: { type: ["string", "null"] },
+								level: { type: "string", enum: ["TestCase", "TestSuite"] },
+							},
+							required: ["action"],
+						},
+					},
+				},
+				required: ["suite", "testCase", "edits"],
+			},
+			writes: true,
+		},
+		async (input) => {
+			const { suite, testCase, done } = await editTests({
+				suite: input?.suite,
+				testCase: input?.testCase,
+				create: input?.create === true,
+				edits: await withSaved(input?.edits),
+			});
+			return [`${suite.name} › ${testCase.name}: ${done.join("; ")}.`, ...doubts(testCase)].join("\n");
 		},
 	);
 }

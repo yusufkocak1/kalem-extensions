@@ -17,6 +17,9 @@ import {
 	variablesOf,
 	withParams,
 } from "./requests.js";
+import { requestFields } from "./test-edits.js";
+import { defaultAssertion } from "./testing.js";
+import { createTests } from "./tests-ui.js";
 
 const kalem = window.kalem;
 const t = translator(kalem.language);
@@ -136,6 +139,7 @@ sideSearch.addEventListener("input", () => {
 const sideTabs = el("div", { class: "k-segmented", role: "tablist" });
 for (const [id, label] of [
 	["collection", t("Collection")],
+	["tests", t("Tests")],
 	["history", t("History")],
 ]) {
 	sideTabs.append(
@@ -148,6 +152,7 @@ for (const [id, label] of [
 				onclick: () => {
 					side = id;
 					drawSide();
+					void kalem.call("keepSession", { side, test: testAt });
 				},
 			},
 			[document.createTextNode(label)],
@@ -176,6 +181,16 @@ const envButton = el(
 function drawSide() {
 	for (const button of sideTabs.children)
 		button.setAttribute("aria-pressed", String(button.dataset.side === side));
+	requestsSide.hidden = side === "tests";
+	tests.side.hidden = side !== "tests";
+	requestMain.hidden = side === "tests";
+	tests.main.hidden = side !== "tests";
+	newButton.hidden = side === "tests";
+	if (side === "tests") {
+		tests.draw();
+		drawEnvironments();
+		return;
+	}
 	const matches = (item) =>
 		filter === "" ||
 		`${item.name} ${item.url} ${item.method}`.toLocaleLowerCase(kalem.language).includes(filter);
@@ -248,6 +263,10 @@ function drawSide() {
 					)),
 		);
 	}
+	drawEnvironments();
+}
+
+function drawEnvironments() {
 	envSelect.replaceChildren(
 		el("option", { value: "", text: t("No environment") }),
 		...data.environments.map((each) => el("option", { value: each.id, text: each.name })),
@@ -323,6 +342,18 @@ const importButton = el("button", { class: "k-button ghost small", onclick: () =
 	icon("download"),
 	document.createTextNode(t("Import")),
 ]);
+const testButton = el(
+	"button",
+	{
+		class: "k-button ghost small",
+		title: t("Add to a test case"),
+		onclick: () => {
+			const name = request.name.trim() || `${request.method} ${request.url.split("?")[0].split("/").pop() || request.url}`.trim();
+			tests.addToCase({ type: "request", name, ...structuredClone(requestFields(request)), assertions: [defaultAssertion("status")] }, { suiteName: "TestSuite", caseName: "TestCase" });
+		},
+	},
+	[icon("check"), document.createTextNode(t("Add to test"))],
+);
 const curlButton = el(
 	"button",
 	{
@@ -409,6 +440,79 @@ function textInput(value, onInput, attrs = {}) {
 	return input;
 }
 
+/** The auth's type and fields; `redraw` after a choice, `changed` after typing. */
+function authEditor(auth, redraw, changed = () => {}) {
+	const set = (key) => (value) => {
+		auth[key] = value;
+		changed();
+	};
+	const fields =
+		auth.type === "bearer"
+			? [
+					labelled(
+						t("Token"),
+						textInput(auth.token, set("token"), {
+							placeholder: "{{token}}",
+						}),
+					),
+				]
+			: auth.type === "basic"
+				? [
+						labelled(
+							t("Username"),
+							textInput(auth.username, set("username")),
+						),
+						labelled(
+							t("Password"),
+							textInput(auth.password, set("password"), {
+								type: "password",
+							}),
+						),
+					]
+				: auth.type === "apikey"
+					? [
+							labelled(
+								t("Key"),
+								textInput(auth.key, set("key"), {
+									placeholder: "X-Api-Key",
+								}),
+							),
+							labelled(
+								t("Value"),
+								textInput(auth.value, set("value"), {
+									placeholder: "{{apiKey}}",
+								}),
+							),
+							labelled(
+								t("Add to"),
+								choice(
+									["header", "query"],
+									auth.in,
+									(where) => {
+										auth.in = where;
+										redraw();
+									},
+									{ header: t("Header"), query: t("Query") },
+								),
+							),
+						]
+					: [el("p", { class: "k-muted rest-hint", text: t("No auth") })];
+	return [
+		el("div", { class: "rest-body-modes" }, [
+			choice(
+				AUTH_TYPES,
+				auth.type,
+				(type) => {
+					auth.type = type;
+					redraw();
+				},
+				{ none: t("none"), bearer: "Bearer", basic: "Basic", apikey: "API Key" },
+			),
+		]),
+		el("div", { class: "rest-auth" }, fields),
+	];
+}
+
 function drawRequestTab(keep = false) {
 	for (const tab of requestTabs.children)
 		tab.setAttribute("aria-selected", String(tab.dataset.tab === requestTab));
@@ -477,72 +581,11 @@ function drawRequestTab(keep = false) {
 				editor,
 			);
 		} else {
-			const { auth } = request;
-			const fields =
-				auth.type === "bearer"
-					? [
-							labelled(
-								t("Token"),
-								textInput(auth.token, (value) => (auth.token = value), {
-									placeholder: "{{token}}",
-								}),
-							),
-						]
-					: auth.type === "basic"
-						? [
-								labelled(
-									t("Username"),
-									textInput(auth.username, (value) => (auth.username = value)),
-								),
-								labelled(
-									t("Password"),
-									textInput(auth.password, (value) => (auth.password = value), {
-										type: "password",
-									}),
-								),
-							]
-						: auth.type === "apikey"
-							? [
-									labelled(
-										t("Key"),
-										textInput(auth.key, (value) => (auth.key = value), {
-											placeholder: "X-Api-Key",
-										}),
-									),
-									labelled(
-										t("Value"),
-										textInput(auth.value, (value) => (auth.value = value), {
-											placeholder: "{{apiKey}}",
-										}),
-									),
-									labelled(
-										t("Add to"),
-										choice(
-											["header", "query"],
-											auth.in,
-											(where) => {
-												auth.in = where;
-												drawRequestTab();
-											},
-											{ header: t("Header"), query: t("Query") },
-										),
-									),
-								]
-							: [el("p", { class: "k-muted rest-hint", text: t("No auth") })];
 			requestBody.replaceChildren(
-				el("div", { class: "rest-body-modes" }, [
-					choice(
-						AUTH_TYPES,
-						auth.type,
-						(type) => {
-							auth.type = type;
-							updateCounts();
-							drawRequestTab();
-						},
-						{ none: t("none"), bearer: "Bearer", basic: "Basic", apikey: "API Key" },
-					),
-				]),
-				el("div", { class: "rest-auth" }, fields),
+				...authEditor(request.auth, () => {
+					updateCounts();
+					drawRequestTab();
+				}),
 			);
 		}
 	};
@@ -1064,59 +1107,101 @@ function draw() {
 	drawResponse();
 }
 
+let testAt = null;
+const tests = createTests({
+	kalem,
+	t,
+	saved: () => data.collection,
+	authEditor,
+	onSelect: (at) => {
+		testAt = at;
+		void kalem.call("keepSession", { side, test: at });
+	},
+	onError: (error) => showNotice(t(error.message)),
+	reveal: () => {
+		side = "tests";
+		drawSide();
+	},
+});
+window.addEventListener("pagehide", () => void tests.flush());
+
+const notice = el("div", { class: "k-notice error rest-notice", role: "alert", hidden: true });
+let noticeTimer;
+function showNotice(text) {
+	notice.replaceChildren(icon("alert"), el("span", { text }));
+	notice.hidden = false;
+	clearTimeout(noticeTimer);
+	noticeTimer = setTimeout(() => (notice.hidden = true), 8000);
+}
+
+const newButton = el(
+	"button",
+	{
+		class: "k-button ghost icon small",
+		title: t("New request"),
+		"aria-label": t("New request"),
+		onclick: () => {
+			request = newRequest();
+			response = null;
+			responseTab = "body";
+			draw();
+			urlInput.focus();
+		},
+	},
+	[icon("plus")],
+);
+const requestsSide = el("div", { class: "rest-side-part" }, [
+	el("div", { class: "rest-side-search k-search" }, [icon("search"), sideSearch]),
+	el("div", { class: "k-scroll k-grow" }, [sideList]),
+]);
+const requestMain = el("main", { class: "rest-main" }, [
+	el("div", { class: "k-toolbar rest-toolbar" }, [
+		nameInput,
+		el("span", { class: "k-spacer" }),
+		importButton,
+		curlButton,
+		testButton,
+		saveButton,
+	]),
+	el("div", { class: "rest-line" }, [
+		el("div", { class: "k-group" }, [methodSelect, urlInput, sendButton]),
+	]),
+	el("div", { class: "k-split rest-split" }, [
+		el("section", { class: "rest-pane" }, [requestTabs, requestBody]),
+		el("section", { class: "rest-pane rest-response-pane" }, [
+			responseHead,
+			responseTabs,
+			responseBody,
+		]),
+	]),
+]);
+
 app.append(
 	el("div", { class: "rest-layout" }, [
 		el("aside", { class: "k-sidebar rest-side" }, [
 			el("div", { class: "rest-side-head" }, [
 				sideTabs,
-				el(
-					"button",
-					{
-						class: "k-button ghost icon small",
-						title: t("New request"),
-						"aria-label": t("New request"),
-						onclick: () => {
-							request = newRequest();
-							response = null;
-							responseTab = "body";
-							draw();
-							urlInput.focus();
-						},
-					},
-					[icon("plus")],
-				),
+				newButton,
 			]),
-			el("div", { class: "rest-side-search k-search" }, [icon("search"), sideSearch]),
-			el("div", { class: "k-scroll k-grow" }, [sideList]),
+			requestsSide,
+			tests.side,
 			el("div", { class: "rest-side-foot" }, [
 				el("span", { class: "k-muted", title: t("Environment") }, [icon("globe")]),
 				envSelect,
 				envButton,
 			]),
 		]),
-		el("main", { class: "rest-main" }, [
-			el("div", { class: "k-toolbar rest-toolbar" }, [
-				nameInput,
-				el("span", { class: "k-spacer" }),
-				importButton,
-				curlButton,
-				saveButton,
-			]),
-			el("div", { class: "rest-line" }, [
-				el("div", { class: "k-group" }, [methodSelect, urlInput, sendButton]),
-			]),
-			el("div", { class: "k-split rest-split" }, [
-				el("section", { class: "rest-pane" }, [requestTabs, requestBody]),
-				el("section", { class: "rest-pane rest-response-pane" }, [
-					responseHead,
-					responseTabs,
-					responseBody,
-				]),
-			]),
-		]),
+		requestMain,
+		tests.main,
 	]),
 	dialog,
+	tests.dialog,
+	notice,
 );
 
 data = await kalem.call("state");
+const session = await kalem.call("session");
+testAt = session.test ?? null;
+await tests.load(testAt);
+if (["collection", "tests", "history"].includes(session.side)) side = session.side;
 draw();

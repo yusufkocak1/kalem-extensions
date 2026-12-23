@@ -617,7 +617,8 @@ export async function activate(kalem) {
 	}
 	let editing = Promise.resolve();
 	/** Changes a test case and has the pane make the same edits on its own copy, which may be newer. */
-	const editTests = (input) => {
+	const editTests = (edits) => {
+		const input = { ...edits, seed: newId() };
 		const task = editing.then(async () => {
 			const result = editSuites(await readSuites(), input);
 			await saveSuites({ order: result.suites.map((each) => each.id), changed: [result.suite] });

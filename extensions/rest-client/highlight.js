@@ -105,6 +105,22 @@ export function highlightXml(text) {
 	return fragment;
 }
 
+const GROOVY_TOKEN =
+	/(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|\b(def|if|else|for|while|do|in|switch|case|default|break|continue|return|try|catch|finally|throw|new|as|instanceof|import|assert|null|true|false|int|long|double|boolean|void)\b|\b(\d[\w.]*)/g;
+
+export function highlightGroovy(text) {
+	const fragment = document.createDocumentFragment();
+	let last = 0;
+	for (const match of text.matchAll(GROOVY_TOKEN)) {
+		if (match.index > last) fragment.append(text.slice(last, match.index));
+		const kind = ["comment", "string", "literal", "number"].find((_, index) => match[index + 1] !== undefined);
+		fragment.append(span(kind, match[0]));
+		last = match.index + match[0].length;
+	}
+	fragment.append(text.slice(last));
+	return fragment;
+}
+
 /** The body, pretty and coloured when it is JSON or XML. */
 export function renderBody(target, text, contentType = "") {
 	target.replaceChildren();
@@ -152,6 +168,9 @@ const PATHS = {
 	alert: "M12 3l10 18H2zM12 10v5M12 18h.01",
 	upload: "M12 16V4M6 10l6-6 6 6M4 20h16",
 	download: "M12 4v12M6 10l6 6 6-6M4 20h16",
+	chevron: "M9 6l6 6-6 6",
+	up: "M6 15l6-6 6 6",
+	down: "M6 9l6 6 6-6",
 	file: "M6 3h8l4 4v14H6zM14 3v4h4",
 };
 
@@ -185,4 +204,12 @@ export function el(tag, props = {}, children = []) {
 		...children.filter((child) => child !== null && child !== undefined && child !== false),
 	);
 	return element;
+}
+
+/** Redraws `box`, leaving its scrolling part (`selector`) where it was. */
+export function keepScroll(box, selector, redraw) {
+	const top = box.querySelector(selector)?.scrollTop ?? 0;
+	redraw();
+	const next = box.querySelector(selector);
+	if (next) next.scrollTop = top;
 }

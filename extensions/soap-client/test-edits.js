@@ -21,6 +21,9 @@ const ASSERTION_FIELDS = {
 	script: ["script"],
 };
 
+/** Ids made from the edits' seed: the host and the pane make the same edits, and must give the same ids. */
+let makeId = newId;
+
 const fail = (message, values = {}) => {
 	throw new Error(fill(message, values));
 };
@@ -72,7 +75,7 @@ function changeAssertion(assertion, values) {
 function newAssertion(values) {
 	const { type } = record(values);
 	if (!ASSERTION_TYPES.includes(type)) fail("An assertion's type is one of {types}.", { types: ASSERTION_TYPES.join(", ") });
-	return changeAssertion(defaultAssertion(type), values);
+	return changeAssertion({ ...defaultAssertion(type), id: makeId() }, values);
 }
 
 function newTransfer(values, testCase) {
@@ -80,7 +83,7 @@ function newTransfer(values, testCase) {
 	const from = pick(testCase.steps, source, "step");
 	if (!["request", "groovy"].includes(from.type)) fail("A transfer's source is a request or a Groovy step; “{name}” is not.", { name: from.name });
 	if (from.type === "request" && String(expression).trim() === "") fail("Give the transfer's expression: an XPath on the response of “{name}”.", { name: from.name });
-	const transfer = { id: newId(), source: from.id, expression: String(expression), target, property: "" };
+	const transfer = { id: makeId(), source: from.id, expression: String(expression), target, property: "" };
 	if (target === "Request") {
 		const to = pick(testCase.steps, targetStep, "step");
 		if (to.type !== "request") fail("A transfer's target step is a request; “{name}” is not.", { name: to.name });
@@ -118,11 +121,11 @@ function changeStep(step, values, testCase) {
 }
 
 const blank = (type) => ({
-	id: newId(),
+	id: makeId(),
 	type,
 	name: "",
 	...{
-		request: { version: "1.1", endpoint: "", action: "", envelope: "", headers: [], auth: { type: "none" }, assertions: [defaultAssertion("notFault")] },
+		request: { version: "1.1", endpoint: "", action: "", envelope: "", headers: [], auth: { type: "none" }, assertions: [{ ...defaultAssertion("notFault"), id: makeId() }] },
 		transfer: { transfers: [] },
 		groovy: { script: "" },
 		delay: { ms: 1000 },
@@ -260,17 +263,19 @@ function applyOne(suite, testCase, edit) {
  * The suites with one's test case changed: `{ suites, suite, testCase, done }`. The ones given are left
  * as they were, and an edit that cannot be made throws, so that all are made or none.
  */
-export function editSuites(suites, { suite: suiteName, testCase: caseName, create = false, edits }) {
+export function editSuites(suites, { suite: suiteName, testCase: caseName, create = false, seed = newId(), edits }) {
+	let made = 0;
+	makeId = () => `${seed}-${++made}`;
 	const known = suites.find((each) => each.id === suiteName || each.name === suiteName);
 	const suite =
 		!known && create
-			? { id: newId(), name: free(suites, suiteName, "test suite"), properties: [], cases: [] }
+			? { id: makeId(), name: free(suites, suiteName, "test suite"), properties: [], cases: [] }
 			: structuredClone(pick(suites, suiteName, "test suite"));
 	const done = known || !create ? [] : [`made the test suite ${suite.name}`];
 	suite.cases ??= [];
 	let testCase = suite.cases.find((each) => each.id === caseName || each.name === caseName);
 	if (!testCase && create) {
-		testCase = { id: newId(), name: free(suite.cases, caseName, "test case"), properties: [], stopOnFailure: true, steps: [] };
+		testCase = { id: makeId(), name: free(suite.cases, caseName, "test case"), properties: [], stopOnFailure: true, steps: [] };
 		suite.cases.push(testCase);
 		done.push(`made the test case ${testCase.name}`);
 	} else testCase = pick(suite.cases, caseName, "test case");
