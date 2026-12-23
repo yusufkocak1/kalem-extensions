@@ -31,8 +31,10 @@ const TR = {
 	"Run first": "Önce çalıştır",
 	"No other configurations.": "Başka konfigürasyon yok.",
 	"Add a configuration with + Add…": "+ Ekle… ile bir konfigürasyon ekleyin.",
-	"No run configurations yet: Edit Configurations… adds one.":
-		"Henüz konfigürasyon yok: Konfigürasyonları Düzenle… ile ekleyin.",
+	"No run configurations yet": "Henüz konfigürasyon yok",
+	"Nothing has run yet": "Henüz bir şey çalışmadı",
+	"Tomcat, Java, Maven, Gradle, npm or any command: set it up once, run it in a click.": "Tomcat, Java, Maven, Gradle, npm ya da herhangi bir komut: bir kez ayarlayın, tek tıkla çalıştırın.",
+	"Add a configuration": "Konfigürasyon ekle",
 	"Run a configuration: its output shows here.":
 		"Bir konfigürasyonu çalıştırın: çıktısı burada görünür.",
 	"Open a folder (File › Open Folder): its run configurations are kept in it, in .kalem/run.json.":

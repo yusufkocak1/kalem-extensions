@@ -1758,9 +1758,11 @@ function importExport(tab = "import") {
 	const file = el("input", {
 		type: "file",
 		accept: ".json,application/json",
-		class: "jk-file",
-		"aria-label": t("Import"),
+		hidden: true,
+		"aria-label": t("Choose a file"),
 	});
+	const chosen = el("span", { class: "k-muted k-small" });
+	const pick = el("button", { type: "button", class: "k-button", onclick: () => file.click() }, [icon("file"), document.createTextNode(t("Choose file…"))]);
 	const text = el("textarea", {
 		class: "k-textarea k-mono jk-import-text",
 		rows: "10",
@@ -1770,7 +1772,9 @@ function importExport(tab = "import") {
 	});
 	file.addEventListener("change", async () => {
 		const picked = file.files?.[0];
-		if (picked) text.value = await picked.text();
+		if (!picked) return;
+		text.value = await picked.text();
+		chosen.textContent = picked.name;
 	});
 	const modes = el(
 		"div",
@@ -1794,7 +1798,7 @@ function importExport(tab = "import") {
 			class: "k-muted",
 			text: t("Choose QuickPipeline's config.json, or paste it below."),
 		}),
-		el("div", { class: "k-row" }, [file, el("span", { class: "k-spacer" }), modes]),
+		el("div", { class: "k-row" }, [file, pick, chosen, el("span", { class: "k-spacer" }), modes]),
 		text,
 		result,
 	]);

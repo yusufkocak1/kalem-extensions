@@ -1,8 +1,9 @@
 {
   "id": "kalem.run-configurations",
   "name": "Run Configurations",
-  "version": "1.4.2",
-  "description": "Runs your applications: Tomcat, Java applications and JARs, Maven, Gradle, npm scripts (Vue, React, Angular…) and any command, with their output in a Run panel. The configurations are kept in the folder (.kalem/run.json), to share with the team. Tomcat is set up for you: the WAR and exploded artifacts of the folder's Maven and Gradle modules are found and built before launch, several deployed each at its own context. Hot swap: the changes are compiled when a file is saved and reloaded in the running Java application or Tomcat without a restart (with JetBrains Runtime, new and renamed methods and fields too).",
+  "version": "1.4.3",
+  "description": "Run Tomcat, Java, Maven, Gradle, npm or any command, with hot swap for Java. The configurations are kept in the folder, to share with the team.",
+  "descriptions": { "tr": "Tomcat, Java, Maven, Gradle, npm ya da herhangi bir komutu çalıştırın; Java için hot swap var. Konfigürasyonlar klasörde tutulur, ekiple paylaşılır." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": {
@@ -22,7 +23,8 @@
       {
         "id": "run",
         "title": "Run",
-        "dock": "bottom"
+        "dock": "bottom",
+        "icon": ["M7 4v16l13-8z"]
       }
     ],
     "commands": [

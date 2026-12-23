@@ -83,6 +83,7 @@ test("the S3 extension browses buckets like folders, edits text files, renames, 
 	expect(s3.object("reports", "2026/11/notes.md")?.body.toString()).toBe("# Notes\n");
 
 	await bucket.getByRole("button", { name: "New folder" }).click();
+	expect((await bucket.locator(".fb-create").boundingBox())?.height).toBeLessThan(60);
 	await bucket.getByLabel("Folder name").fill("drafts");
 	await bucket.getByLabel("Folder name").press("Enter");
 	await expect(rows.locator(".fb-name")).toHaveText(["drafts", "data.csv", "notes.md", "summary.json"]);

@@ -456,20 +456,20 @@ body {
 	background: var(--k-accent-soft);
 }
 
-.fb-table .fb-name {
+.fb-label {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 }
 
-.fb-table .fb-name svg {
+.fb-label svg {
 	flex: none;
 	width: 16px;
 	height: 16px;
 	color: var(--k-muted);
 }
 
-.fb-table tr .fb-name span {
+.fb-label span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }

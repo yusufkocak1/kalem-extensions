@@ -132,14 +132,16 @@ function showOutput() {
 	view.output.replaceChildren();
 	style = { color: null, bold: false };
 	if (current === null) {
+		const none = state.configurations.length === 0;
 		view.output.append(
-			el("span", {
-				class: "empty",
-				text:
-					state.configurations.length === 0
-						? t("No run configurations yet: Edit Configurations… adds one.")
-						: t("Run a configuration: its output shows here."),
-			}),
+			el("div", { class: "k-empty" }, [
+				el("span", { class: "k-empty-icon" }, [icon("play")]),
+				el("strong", { text: none ? t("No run configurations yet") : t("Nothing has run yet") }),
+				el("p", { text: none ? t("Tomcat, Java, Maven, Gradle, npm or any command: set it up once, run it in a click.") : t("Run a configuration: its output shows here.") }),
+				none && state.folder !== null
+					? el("button", { class: "k-button primary", type: "button", onclick: () => void openEditor() }, [icon("plus"), document.createTextNode(t("Add a configuration"))])
+					: null,
+			].filter(Boolean)),
 		);
 		return;
 	}
@@ -456,7 +458,7 @@ kalem.onMessage((message) => {
 		if (chunks === undefined) return;
 		chunks.push({ stream: message.stream, text: message.text });
 		if (message.session === current) {
-			if (view.output.querySelector(".empty")) view.output.replaceChildren();
+			if (view.output.querySelector(".k-empty")) view.output.replaceChildren();
 			appendText(view.output, message.stream, message.text);
 			if (follow) view.output.scrollTop = view.output.scrollHeight;
 		}

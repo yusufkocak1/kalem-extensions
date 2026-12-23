@@ -124,6 +124,7 @@ test("the Git extension: local changes with a diff in the documents' place, comm
 	await expect.poll(() => readFile(join(folder, "c.txt"), "utf8").catch(() => null)).toBeNull();
 	await pane.getByRole("tab", { name: /Shelf/ }).click();
 	await expect(pane.locator(".gp-shelf")).toContainText("Later");
+	expect((await pane.locator(".gp-shelf").boundingBox())?.height).toBeLessThan(40);
 	await pane.locator(".gp-file.added").dblclick();
 	const shelfDiff = page.frameLocator('iframe.ext-pane-frame[title="Shelf: Later"]');
 	await expect(shelfDiff.locator(".gd-row.insert")).toHaveCount(1);

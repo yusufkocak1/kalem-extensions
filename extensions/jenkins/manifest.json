@@ -1,8 +1,9 @@
 {
   "id": "kalem.jenkins",
   "name": "Jenkins",
-  "version": "1.1.3",
-  "description": "Jenkins in Kalem, with QuickPipeline inside: parameterized pipelines read from Jenkins, a tree of environments whose variables targets inherit, quick actions (Start, Stop, Restart…) run on one target or a whole group after a preview, and the builds followed to their result. Browse jobs and builds, read consoles and stages, and let the assistant find why a build failed. Imports QuickPipeline's config.json.",
+  "version": "1.1.4",
+  "description": "Run Jenkins pipelines on one target or a whole group, follow the builds and read their consoles. Imports QuickPipeline's config.json; the assistant can find why a build failed.",
+  "descriptions": { "tr": "Jenkins pipeline'larını tek hedefte ya da bütün grupta çalıştırın, build'leri izleyin, konsollarını okuyun. QuickPipeline'ın config.json dosyasını içe aktarır; asistan bir build'in neden başarısız olduğunu bulabilir." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": { "kalem": ">=3.37.0" },
@@ -14,7 +15,7 @@
     "assistantTools": true
   },
   "contributes": {
-    "panes": [{ "id": "jenkins", "title": "Jenkins", "dock": "bottom" }],
+    "panes": [{ "id": "jenkins", "title": "Jenkins", "dock": "bottom", "icon": ["M5 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", "M5 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", "M19 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z", "M7 5h3c3 0 2 7 7 7", "M7 19h3c3 0 2-7 7-7"] }],
     "commands": [{ "id": "open", "title": "Open Jenkins" }],
     "settings": [
       {

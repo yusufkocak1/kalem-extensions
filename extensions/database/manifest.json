@@ -1,8 +1,9 @@
 {
   "id": "kalem.database",
   "name": "Database",
-  "version": "1.2.3",
-  "description": "A database client: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite or any JDBC driver, downloaded from Maven (or your own repository) the first time. Browse schemas, tables, views and columns; write SQL in a console tab beside the documents and run the statement at the cursor (Ctrl+Enter) or the whole script; see the rows in a sortable table and copy them as CSV, TSV, JSON, Markdown or INSERT statements. Auto-commit or your own transactions, a history, and read-only connections for production. The assistant can see the structure and run queries that read; a change it wants to make is asked first. Needs Java 17 or later.",
+  "version": "1.2.4",
+  "description": "Browse a database's tables and run SQL beside your documents: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite or any JDBC driver. Connections can be read-only; needs Java 17 or later.",
+  "descriptions": { "tr": "Veritabanının tablolarını gezin, belgelerinizin yanında SQL çalıştırın: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, H2, SQLite ya da herhangi bir JDBC sürücüsü. Bağlantılar salt okunur olabilir; Java 17 veya üstü gerekir." },
   "publisher": "Kalem",
   "icon": "icon.svg",
   "engines": {
@@ -20,7 +21,8 @@
       {
         "id": "databases",
         "title": "Databases",
-        "dock": "right"
+        "dock": "right",
+        "icon": ["M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3z", "M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6", "M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"]
       }
     ],
     "editors": [
@@ -49,7 +51,8 @@
       {
         "key": "mavenRepository",
         "type": "string",
-        "title": "Maven repository the drivers are downloaded from (e.g. your Nexus or Artifactory)",
+        "title": "Maven repository the drivers are downloaded from",
+        "description": "Your Nexus or Artifactory, for example.",
         "default": "https://repo1.maven.org/maven2"
       },
       {

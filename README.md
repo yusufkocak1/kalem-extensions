@@ -118,6 +118,8 @@ node ../kalem/apps/desktop/scripts/extension-registry.mjs keygen keys
 - Yeni eklenti: `extensions/<ad>/` klasörü (`manifest.json`, `host.js`…) ve
   testi, `tests/<ad>.spec.ts`.
 - Güncelleme: `manifest.json` içindeki `version` değerini artırın.
+- `description` ve `descriptions.tr` en çok 300 karakter, ayar adları 80; her
+  panelin 24×24 çizim yollarından bir `icon`'u olmalı (`npm run test:scripts` bakar).
   Yayınlanmış bir sürüm asla değiştirilmez; aynı sürümle değişiklik
   yapılırsa o eklentinin testi düşer.
 - Kalem kataloğu açılışta ve 6 saatte bir kontrol eder: yeni sürümler
