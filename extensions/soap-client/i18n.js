@@ -1,3 +1,5 @@
+import { SHARE_TR } from "./case-share-i18n.js";
+
 const TR = {
 	"Delete?": "Silinsin mi?",
 	"Delete the suite?": "Suite silinsin mi?",
@@ -98,8 +100,8 @@ const TR = {
 	"Kept under Imported requests.": "İçe aktarılan istekler altında saklanır.",
 	"In the browser's DevTools, Network tab: right-click the call › Copy › Copy as cURL, then paste it here. A WSDL's text or a bare envelope works too.":
 		"Tarayıcının geliştirici araçlarında, Ağ (Network) sekmesinde çağrıya sağ tıklayın › Copy › Copy as cURL ve buraya yapıştırın. WSDL metni ya da yalnızca zarf da olur.",
-	"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL, an envelope or a SoapUI project.":
-		"cURL (bash ya da cmd), fetch, PowerShell, ham HTTP isteği, HAR, WSDL, zarf ya da SoapUI projesi.",
+	"cURL (bash or cmd), fetch, PowerShell, a raw HTTP request, HAR, a WSDL, an envelope, a SoapUI project or a test case shared from Kalem.":
+		"cURL (bash ya da cmd), fetch, PowerShell, ham HTTP isteği, HAR, WSDL, zarf, SoapUI projesi ya da Kalem'den paylaşılan bir test case.",
 	"Keep the browser's own headers (sec-*, user-agent…)":
 		"Tarayıcının kendi başlıklarını da al (sec-*, user-agent…)",
 	Tests: "Testler",
@@ -222,7 +224,7 @@ const TR = {
 	Disabled: "Devre dışı",
 	Stopped: "Durduruldu",
 	"Skipped after a failure": "Bir hatadan sonra atlandı",
-	"Import a SoapUI project": "SoapUI projesi içe aktar",
+	"Import a SoapUI project or a shared test case": "SoapUI projesi ya da paylaşılan bir test case içe aktar",
 	"Import the project": "Projeyi içe aktar",
 	"{suites} test suites, {cases} test cases, {steps} steps, {calls} requests":
 		"{suites} test suite, {cases} test case, {steps} adım, {calls} istek",
@@ -461,6 +463,6 @@ const TR = {
 };
 
 export function translator(language) {
-	const words = language === "tr" ? TR : {};
+	const words = language === "tr" ? { ...SHARE_TR, ...TR } : {};
 	return (text) => words[text] ?? text;
 }

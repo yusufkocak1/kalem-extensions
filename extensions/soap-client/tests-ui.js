@@ -1,10 +1,11 @@
 import { normalizeAuth } from "./auth.js";
+import { createSharing } from "./case-share-ui.js";
 import { askFirst } from "./confirm.js";
 import { el, formatSize, highlightGroovy, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
 import { xmlTree } from "./xml-tree.js";
 import { scriptProblems } from "./script-step.js";
 import { editSuites } from "./test-edits.js";
-import { ASSERTION_TYPES, defaultAssertion, newId } from "./testing.js";
+import { ASSERTION_TYPES, STEP_TYPES, defaultAssertion, newId } from "./testing.js";
 import { declarations } from "./xpath.js";
 
 const STEP_LABELS = {
@@ -142,6 +143,27 @@ export function createTests({
 		properties: [],
 		stopOnFailure: true,
 		steps: [],
+	});
+	const sharing = createSharing({
+		kalem,
+		t,
+		client: "soap",
+		types: { stepTypes: STEP_TYPES, assertionTypes: ASSERTION_TYPES },
+		newId,
+		suites: () => suites,
+		newSuite: (name) => {
+			const suite = newSuite(name);
+			suites.push(suite);
+			return suite;
+		},
+		uniqueName,
+		done: (changed, at) => {
+			for (const suite of changed) save(suite);
+			selected = at ?? selected;
+			if (at) for (const id of [at.suiteId, at.caseId]) collapsed.delete(id);
+			onSelect(selected);
+			reveal();
+		},
 	});
 	const blankStep = (type, testCase) => {
 		const name = uniqueName(t(STEP_LABELS[type]), testCase.steps);
@@ -377,7 +399,7 @@ export function createTests({
 				},
 				[icon("plus"), document.createTextNode(t("New suite"))],
 			),
-			iconButton("download", t("Import a SoapUI project"), () => openImport()),
+			iconButton("download", t("Import a SoapUI project or a shared test case"), () => openImport()),
 		]);
 		if (suites.length === 0) {
 			side.replaceChildren(
@@ -631,6 +653,7 @@ export function createTests({
 				nameInput(suite, t("Test suite name")),
 				el("span", { class: "k-spacer" }),
 				runButton(t("Run suite"), () => void start(suite, {})),
+				iconButton("share", t("Share"), () => sharing.share(suite)),
 				remove,
 			]),
 			el("div", { class: "k-scroll k-grow soap-test-body" }, [
@@ -798,6 +821,7 @@ export function createTests({
 					el("span", { text: t("Stop on failure") }),
 				]),
 				runButton(t("Run test case"), () => void start(suite, { caseId: testCase.id })),
+				iconButton("share", t("Share"), () => sharing.share(suite, testCase)),
 				remove,
 			]),
 			el("div", { class: "k-scroll k-grow soap-test-body" }, [
@@ -1796,7 +1820,8 @@ export function createTests({
 	return {
 		side,
 		main,
-		dialog,
+		dialogs: [dialog, sharing.dialog],
+		takeFile: sharing.take,
 		draw,
 		addToCase,
 		flush,

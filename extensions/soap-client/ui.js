@@ -1559,6 +1559,7 @@ const importer = createImport({
 		adding = false;
 		await useCalls(calls);
 	},
+	onCases: (text) => tests.takeFile(text),
 	onProject: async (project) => {
 		await tests.flush();
 		const { workspace, suites, first } = await kalem.call("importProject", {
@@ -1925,7 +1926,7 @@ app.append(
 	layout,
 	credentials.dialog,
 	importer.dialog,
-	tests.dialog,
+	...tests.dialogs,
 	...envs.dialogs,
 	compare.dialog,
 	codeDialog,

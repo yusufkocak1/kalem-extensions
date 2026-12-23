@@ -333,6 +333,7 @@
 
 .rest-dialog-foot {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: flex-end;
 	gap: 8px;
 	padding: 12px 16px;
@@ -358,10 +359,17 @@
 .rest-import-body {
 	display: grid;
 	flex: 1;
-	grid-template-rows: minmax(120px, 1fr) auto minmax(80px, 0.8fr);
+	grid-template-rows: minmax(120px, 1fr) auto auto;
 	gap: 10px;
 	min-height: 0;
 	padding: 14px 16px;
+	overflow-y: auto;
+}
+
+.rest-import-body > *,
+.rest-import-preview > * {
+	min-width: 0;
+	flex: none;
 }
 
 .rest-import-input {
@@ -395,6 +403,7 @@
 
 .rest-import-found {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
 }
@@ -468,4 +477,35 @@
 
 .rest-notice[hidden] {
 	display: none;
+}
+
+.rest-import-tests {
+	flex-wrap: wrap;
+	color: var(--k-text);
+}
+
+.rest-import-skipped summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	list-style: none;
+	cursor: pointer;
+}
+
+.rest-import-skipped summary svg {
+	width: 14px;
+	height: 14px;
+	color: var(--k-muted);
+	transition: transform 0.12s;
+}
+
+.rest-import-skipped[open] summary svg {
+	transform: rotate(90deg);
+}
+
+.rest-import-skipped ul {
+	margin: 6px 0 0;
+	padding-left: 24px;
+	overflow-wrap: anywhere;
 }

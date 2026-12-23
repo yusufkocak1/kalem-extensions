@@ -1,3 +1,4 @@
+import { saveCaseFile } from "./case-save.js";
 import { translator } from "./i18n.js";
 import { newId, normalize, resolveRequest, variablesOf } from "./requests.js";
 import { createStore } from "./store.js";
@@ -68,7 +69,9 @@ export async function activate(kalem) {
 	});
 	await kalem.ui.handle("import", async (input) => {
 		const collection = (await read("collection", [])).map(normalize);
-		collection.push(...(Array.isArray(input?.requests) ? input.requests : []).map(normalize));
+		const same = ({ id: _id, ...request }) => JSON.stringify(request);
+		const known = new Set(collection.map(same));
+		collection.push(...(Array.isArray(input?.requests) ? input.requests : []).map(normalize).filter((each) => !known.has(same(each))));
 		await kalem.storage.set("collection", collection);
 		const vars = Array.isArray(input?.environment?.vars) ? input.environment.vars : [];
 		if (vars.length > 0) {
@@ -191,6 +194,22 @@ export async function activate(kalem) {
 		return null;
 	});
 	await kalem.ui.handle("runTests", (input) => runTests(input?.suite ?? {}, input?.only ?? {}, String(input?.runId ?? newId())));
+	/** A project's suites; those imported before under the same name are replaced. */
+	await kalem.ui.handle("importTests", async (input) => {
+		const name = String(input?.name || "Imported");
+		const others = (await readSuites()).filter((each) => each.project !== name);
+		const taken = new Set(others.map((each) => each.name));
+		const changed = (Array.isArray(input?.suites) ? input.suites : []).map((suite) => {
+			let unique = suite.name;
+			for (let n = 2; taken.has(unique); n++) unique = `${suite.name} ${n}`;
+			taken.add(unique);
+			return { ...suite, name: unique, project: name };
+		});
+		const suites = [...others, ...changed];
+		await saveSuites({ order: suites.map((each) => each.id), changed });
+		return { suites, first: changed[0]?.id ?? null };
+	});
+	await kalem.ui.handle("saveCaseFile", (input) => saveCaseFile(kalem, t, input ?? {}));
 	await kalem.ui.handle("stopTests", (runId) => {
 		const state = runs.get(runId);
 		if (state) state.stopped = true;
