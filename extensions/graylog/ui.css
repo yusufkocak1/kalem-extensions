@@ -113,15 +113,34 @@ form.graylog-bar {
 	border-left: 3px solid var(--k-accent);
 }
 
+.graylog-detail-fields {
+	flex: 1;
+	min-width: 0;
+}
+
+.graylog-detail-note {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.graylog-text.cut {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 10;
+}
+
 .graylog-kv {
 	display: grid;
-	flex: 1;
-	grid-template-columns: max-content minmax(0, 1fr);
+	grid-template-columns: fit-content(40%) minmax(0, 1fr);
 	gap: 5px 18px;
 	margin: 0;
 }
 
 .graylog-kv dt {
+	overflow-wrap: anywhere;
 	color: var(--k-muted);
 	font-size: 12px;
 	font-weight: 600;

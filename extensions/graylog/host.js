@@ -7,6 +7,11 @@ const clamp = (value, low, high, fallback) => {
 	return Number.isFinite(number) ? Math.min(Math.max(Math.round(number), low), high) : fallback;
 };
 
+/** Tells a message from the others; asked for with every search, shown only as a column the user picked. */
+const MESSAGE_ID = "gl2_message_id";
+/** What Graylog answers for a field the message does not have. */
+const MISSING = "-";
+
 const fieldList = (text) =>
 	String(text ?? "")
 		.split(",")
@@ -98,7 +103,8 @@ export function createGraylog(kalem) {
 		const timerange = timerangeOf(options);
 		const started = Date.now();
 
-		const body = { query, timerange, fields: wanted, size, streams };
+		const asked = wanted.includes(MESSAGE_ID) ? wanted : [...wanted, MESSAGE_ID];
+		const body = { query, timerange, fields: asked, size, streams };
 		let answer = await request("/search/messages", {
 			method: "POST",
 			body: { ...body, sort: "timestamp", sort_order: "Descending" },
@@ -123,7 +129,7 @@ export function createGraylog(kalem) {
 		const params = new URLSearchParams({
 			query,
 			limit: String(size),
-			fields: wanted.join(","),
+			fields: asked.join(","),
 			sort: "timestamp:desc",
 		});
 		if (streams.length > 0) params.set("filter", `streams:${streams[0]}`);
@@ -138,7 +144,7 @@ export function createGraylog(kalem) {
 		const legacy = await request(`${path}?${params}`);
 		if (!legacy.ok) throw failure(legacy);
 		const rows = (legacy.json?.messages ?? []).map((each) =>
-			Object.fromEntries(wanted.map((field) => [field, each.message?.[field] ?? null])),
+			Object.fromEntries(asked.map((field) => [field, each.message?.[field] ?? null])),
 		);
 		return {
 			fields: wanted,
@@ -147,6 +153,61 @@ export function createGraylog(kalem) {
 			took: Date.now() - started,
 			api: "search/universal",
 		};
+	}
+
+	/** A message a search returned, with every field it has and not only the columns asked for. */
+	async function message(options = {}) {
+		const row = options.row ?? {};
+		const time = Date.parse(row.timestamp);
+		if (Number.isNaN(time)) throw new Error("The message has no time to find it by.");
+		const id = row[MESSAGE_ID] === MISSING ? null : row[MESSAGE_ID];
+		const query = id ? `${MESSAGE_ID}:"${id}"` : String(options.query ?? "").trim() || "*";
+		const limit = id ? 1 : 100;
+		const timerange = {
+			type: "absolute",
+			from: new Date(time - 1).toISOString(),
+			to: new Date(time + 1).toISOString(),
+		};
+		const answer = await runView(options, query, timerange, {
+			id: "message",
+			type: "messages",
+			limit,
+			offset: 0,
+			sort: [{ field: "timestamp", order: "DESC" }],
+		});
+		let found;
+		if (answer !== null) {
+			found = answer.messages ?? [];
+		} else {
+			const params = new URLSearchParams({
+				query,
+				limit: String(limit),
+				from: timerange.from,
+				to: timerange.to,
+			});
+			if (options.stream) params.set("filter", `streams:${options.stream}`);
+			const legacy = await request(`/search/universal/absolute?${params}`);
+			if (!legacy.ok) throw failure(legacy);
+			found = legacy.json?.messages ?? [];
+		}
+		const same = (each) =>
+			Object.entries(row).every(
+				([field, value]) =>
+					field === "timestamp" ||
+					value === null ||
+					value === MISSING ||
+					cellValue(each[field]) === cellValue(value),
+			);
+		const messages = found.map((each) => each.message ?? {});
+		const full = id ? messages[0] : messages.find(same);
+		if (full === undefined) throw new Error("Graylog did not find this message again.");
+		return Object.fromEntries(
+			Object.entries(full).filter(
+				([field, value]) =>
+					cellValue(value) !== "" &&
+					(Object.hasOwn(row, field) || (field !== "streams" && !internal(field))),
+			),
+		);
 	}
 
 	async function topValues(options = {}) {
@@ -212,6 +273,31 @@ export function createGraylog(kalem) {
 			.sort((a, b) => internal(a.name) - internal(b.name) || collator.compare(a.name, b.name));
 	}
 
+	/** Runs one search type as Graylog's own page does; `null` from a server without the views API. */
+	async function runView(options, query, timerange, searchType) {
+		const body = {
+			queries: [
+				{
+					id: "q",
+					timerange,
+					query: { type: "elasticsearch", query_string: query },
+					...(options.stream
+						? { filter: { type: "or", filters: [{ type: "stream", id: String(options.stream) }] } }
+						: {}),
+					search_types: [searchType],
+				},
+			],
+		};
+		const answer = await request("/views/search/sync", { method: "POST", body });
+		if ([404, 405].includes(answer.status)) return null;
+		if (!answer.ok) throw failure(answer);
+		const result = answer.json?.results?.q;
+		const problem = [...(answer.json?.errors ?? []), ...(result?.errors ?? [])][0];
+		if (problem)
+			throw new Error(`Graylog: ${problem.description ?? problem.message ?? "the search failed"}`);
+		return result?.search_types?.[searchType.id] ?? {};
+	}
+
 	/** Message counts over time, in about 60 bars; split by the top values of a field when one is given. */
 	async function histogram(options = {}) {
 		const query = String(options.query ?? "").trim() || "*";
@@ -222,48 +308,27 @@ export function createGraylog(kalem) {
 		const [step, unit] = intervalFor((to - from) / 1000, clamp(options.bars, 10, 200, 60));
 		const splitBy = fieldList(options.splitBy)[0] ?? null;
 		const limit = clamp(options.splitLimit, 1, 10, 5);
-		const body = {
-			queries: [
+		const answer = await runView(options, query, timerange, {
+			id: "trend",
+			type: "pivot",
+			row_groups: [
 				{
-					id: "q",
-					timerange,
-					query: { type: "elasticsearch", query_string: query },
-					...(options.stream
-						? { filter: { type: "or", filters: [{ type: "stream", id: String(options.stream) }] } }
-						: {}),
-					search_types: [
-						{
-							id: "trend",
-							type: "pivot",
-							row_groups: [
-								{
-									type: "time",
-									fields: ["timestamp"],
-									interval: { type: "timeunit", timeunit: unit },
-								},
-							],
-							column_groups: splitBy ? [{ type: "values", fields: [splitBy], limit }] : [],
-							series: [{ type: "count", id: "count()" }],
-							sort: [],
-							rollup: true,
-						},
-					],
+					type: "time",
+					fields: ["timestamp"],
+					interval: { type: "timeunit", timeunit: unit },
 				},
 			],
-		};
-		const answer = await request("/views/search/sync", { method: "POST", body });
+			column_groups: splitBy ? [{ type: "values", fields: [splitBy], limit }] : [],
+			series: [{ type: "count", id: "count()" }],
+			sort: [],
+			rollup: true,
+		});
 		let points;
 		let approximate = false;
-		if (answer.ok) {
-			const result = answer.json?.results?.q;
-			const problem = [...(answer.json?.errors ?? []), ...(result?.errors ?? [])][0];
-			if (problem)
-				throw new Error(
-					`Graylog: ${problem.description ?? problem.message ?? "the search failed"}`,
-				);
-			points = pivotPoints(result?.search_types?.trend?.rows ?? []);
-		} else if ([404, 405].includes(answer.status)) {
-			// No views API: counted from the newest messages instead.
+		if (answer !== null) {
+			points = pivotPoints(answer.rows ?? []);
+		} else {
+			// Counted from the newest messages instead.
 			const found = await search({
 				...options,
 				query,
@@ -276,13 +341,11 @@ export function createGraylog(kalem) {
 				split: splitBy ? { [cellValue(row[splitBy])]: 1 } : {},
 			}));
 			approximate = found.total > found.rows.length;
-		} else {
-			throw failure(answer);
 		}
 		return bucketize(points, from, to, step, splitBy, limit, approximate);
 	}
 
-	return { info, search, topValues, fieldNames, histogram };
+	return { info, search, message, topValues, fieldNames, histogram };
 }
 
 const internal = (name) => (name.startsWith("gl2_") || name.startsWith("_") ? 1 : 0);
@@ -443,6 +506,7 @@ export async function activate(kalem) {
 	await kalem.ui.handle("openSettings", () => kalem.ui.openSettings());
 	await kalem.ui.handle("info", () => graylog.info());
 	await kalem.ui.handle("search", (input) => graylog.search(input ?? {}));
+	await kalem.ui.handle("message", (input) => graylog.message(input ?? {}));
 	await kalem.ui.handle("topValues", (input) => graylog.topValues(input ?? {}));
 	await kalem.ui.handle("fields", (input) => graylog.fieldNames(input ?? {}));
 	await kalem.ui.handle("histogram", (input) => graylog.histogram(input ?? {}));
