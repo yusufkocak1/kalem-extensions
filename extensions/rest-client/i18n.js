@@ -1,4 +1,5 @@
 import { SHARE_TR } from "./case-share-i18n.js";
+import { TRANSFER_TR } from "./transfer-cards-i18n.js";
 import { TESTS_TR } from "./tests-i18n.js";
 
 const TR = {
@@ -83,6 +84,6 @@ const TR = {
 };
 
 export function translator(language) {
-	const words = language === "tr" ? { ...SHARE_TR, ...TESTS_TR, ...TR } : {};
+	const words = language === "tr" ? { ...SHARE_TR, ...TRANSFER_TR, ...TESTS_TR, ...TR } : {};
 	return (text) => words[text] ?? text;
 }

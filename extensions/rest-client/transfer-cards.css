@@ -1,0 +1,217 @@
+/* The cards of transfer-cards.js. */
+.transfer-cards {
+	display: grid;
+	gap: 12px;
+}
+
+.transfer-card {
+	container: transfer-card / inline-size;
+	min-width: 0;
+}
+
+.transfer-number {
+	display: grid;
+	flex: none;
+	place-items: center;
+	min-width: 20px;
+	height: 20px;
+	border-radius: 999px;
+	background: var(--k-hover);
+	color: var(--k-muted);
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.transfer-title,
+.transfer-result {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.transfer-result {
+	max-width: 40%;
+}
+
+.transfer-flow {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+	gap: 8px;
+}
+
+.transfer-arrow {
+	align-self: center;
+	color: var(--k-muted);
+	font-size: 16px;
+	text-align: center;
+}
+
+.transfer-side {
+	display: grid;
+	align-content: start;
+	gap: 10px;
+	min-width: 0;
+	margin: 0;
+	padding: 4px 12px 12px;
+	border: 1px solid var(--k-soft-line);
+	border-radius: 8px;
+}
+
+.transfer-side legend {
+	padding: 0 6px;
+	margin-left: -6px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.transfer-pair {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 8px;
+}
+
+.transfer-field {
+	display: grid;
+	gap: 5px;
+	min-width: 0;
+}
+
+.transfer-label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 24px;
+	color: var(--k-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.transfer-path {
+	field-sizing: content;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 32px;
+	max-height: 180px;
+	overflow-wrap: anywhere;
+	resize: none;
+	font-size: 12px;
+}
+
+.transfer-namespaces {
+	color: var(--k-muted);
+	font-size: 12px;
+}
+
+.transfer-namespaces summary {
+	width: fit-content;
+	cursor: pointer;
+}
+
+.transfer-namespaces[open] summary {
+	margin-bottom: 5px;
+}
+
+.transfer-preview {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	min-width: 0;
+	font-size: 12px;
+}
+
+.transfer-preview:empty {
+	display: none;
+}
+
+.transfer-preview.is-error {
+	color: var(--k-error);
+}
+
+.transfer-preview svg {
+	flex: none;
+	align-self: center;
+	width: 13px;
+	height: 13px;
+}
+
+.transfer-found {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.transfer-picker {
+	scroll-margin: 12px;
+	display: grid;
+	gap: 6px;
+	padding: 8px;
+	border: 1px solid var(--k-line);
+	border-radius: 8px;
+	background: var(--k-panel);
+}
+
+.transfer-values {
+	display: grid;
+	align-content: start;
+	max-height: 240px;
+	overflow: auto;
+}
+
+.transfer-value {
+	display: grid;
+	grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+	gap: 0 10px;
+	padding: 5px 8px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--k-text);
+	font: inherit;
+	font-size: 12px;
+	text-align: start;
+	cursor: pointer;
+}
+
+.transfer-value:hover,
+.transfer-value:focus-visible {
+	background: var(--k-hover);
+}
+
+.transfer-value > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.transfer-value-name {
+	font-weight: 600;
+}
+
+.transfer-value-text {
+	text-align: end;
+}
+
+.transfer-value-where {
+	grid-column: 1 / -1;
+	direction: rtl;
+	font-size: 11px;
+	text-align: left;
+}
+
+@container transfer-card (max-width: 620px) {
+	.transfer-flow {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.transfer-arrow {
+		rotate: 90deg;
+	}
+}
+
+@container transfer-card (max-width: 340px) {
+	.transfer-pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

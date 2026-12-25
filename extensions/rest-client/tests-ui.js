@@ -2,11 +2,13 @@ import { createSharing } from "./case-share-ui.js";
 import { askFirst } from "./confirm.js";
 import { el, formatSize, highlightGroovy, highlightJson, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
 import { BODY_MODES, METHODS, newId, paramsOf, statusKind, withParams } from "./requests.js";
-import { valueTree } from "./value-tree.js";
+import { bodyValues, headerValues, valueTree } from "./value-tree.js";
 import { scriptProblems } from "./script-step.js";
 import { editSuites, requestFields } from "./test-edits.js";
 import { ASSERTION_TYPES, STEP_TYPES, defaultAssertion } from "./testing.js";
 import { fillCounts } from "./plural.js";
+import { transferCards } from "./transfer-cards.js";
+import { valueOf, whatFailed } from "./values.js";
 
 const STEP_LABELS = {
 	request: "HTTP request",
@@ -1426,100 +1428,39 @@ export function createTests({
 		const sources = testCase.steps
 			.slice(0, testCase.steps.indexOf(step))
 			.filter((each) => each.type === "request" || each.type === "groovy");
-		const list = el("div", { class: "rt-transfers" });
-		const render = () => {
-			list.replaceChildren(
-				...step.transfers.map((transfer, index) => {
-					const source = el("select", { class: "k-select", "aria-label": t("Source step") }, [
-						el("option", { value: "", text: "—" }),
-						...sources.map((each) => el("option", { value: each.id, text: each.name })),
-					]);
-					source.value = transfer.source;
-					source.addEventListener("change", () => {
-						transfer.source = source.value;
-						save();
-					});
-					const target = el("select", { class: "k-select", "aria-label": t("Target") }, [
-						el("option", { value: "TestCase", text: t("Test case property") }),
-						el("option", { value: "TestSuite", text: t("Test suite property") }),
-						el("option", { value: "Request", text: t("Request body") }),
-					]);
-					target.value = transfer.target ?? "TestCase";
-					target.addEventListener("change", () => {
-						transfer.target = target.value;
-						save();
-						render();
-					});
-					const toStep = el("select", { class: "k-select", "aria-label": t("Target step") }, [
-						el("option", { value: "", text: "—" }),
-						...testCase.steps
-							.filter((each) => each.type === "request")
-							.map((each) => el("option", { value: each.id, text: each.name })),
-					]);
-					toStep.value = transfer.targetStep ?? "";
-					toStep.addEventListener("change", () => {
-						transfer.targetStep = toStep.value;
-						save();
-					});
-					const toPath = el("textarea", {
-						class: "k-textarea k-mono rt-xpath",
-						spellcheck: "false",
-						placeholder: "$.user.id",
-						"aria-label": t("Place in the body"),
-					});
-					toPath.value = transfer.targetPath ?? "";
-					toPath.addEventListener("input", () => {
-						transfer.targetPath = toPath.value;
-						save();
-					});
-					const expression = el("textarea", {
-						class: "k-textarea k-mono rt-xpath",
-						spellcheck: "false",
-						placeholder: "$.user.id",
-						"aria-label": t("Value to take"),
-					});
-					expression.value = transfer.expression ?? "";
-					expression.addEventListener("input", () => {
-						transfer.expression = expression.value;
-						save();
-					});
-					const done = results.get(step.id)?.transfers?.[index];
-					return el("div", { class: "rt-assert-card", "data-transfer": String(index) }, [
-						el("div", { class: "rt-assert-head" }, [
-							el("strong", { text: `${t("Transfer")} ${index + 1}` }),
-							el("span", { class: "k-spacer" }),
-							done ? el("span", { class: "k-badge ok k-mono", text: done.value }) : null,
-							iconButton("close", t("Remove"), () => {
-								step.transfers.splice(index, 1);
-								save();
-								render();
-							}),
-						]),
-						el("div", { class: "rt-transfer-grid" }, [
-							field(t("Source step"), source),
-							field(t("Value to take"), expression),
-							field(t("Target"), target),
-							...(transfer.target === "Request"
-								? [field(t("Target step"), toStep), field(t("Place in the body"), toPath)]
-								: [
-										field(
-											t("Property"),
-											textInput(
-												transfer.property,
-												(value) => {
-													transfer.property = value;
-													save();
-												},
-												{ "aria-label": t("Property") },
-											),
-										),
-									]),
-						]),
-					]);
-				}),
-			);
+		/** What a step answered last: a script's result stands for a body. */
+		const message = (each) => {
+			const last = results.get(each.id);
+			return each.type === "groovy" ? { body: last?.result } : { body: last?.response?.body, headers: last?.response?.headers };
 		};
-		render();
+		const failed = (error, path) => {
+			const [message_, values] = whatFailed(error, path);
+			return fillCounts(t(message_), values);
+		};
+		const cards = transferCards({
+			step,
+			sources,
+			requests: testCase.steps.filter((each) => each.type === "request"),
+			t,
+			words: { sourcePath: t("Value to take"), targetPath: t("Place in the body"), request: t("Request body"), placeholder: "$.user.id" },
+			source: {
+				missing: (each) => (message(each).body === undefined ? fillCounts(t("Run {step} once to choose the value from its response."), { step: each.name }) : null),
+				whole: (each) => each.type === "groovy",
+				read: (each, path) => (path.trim() === "" ? message(each).body : valueOf(message(each), path)),
+				values: (each) => bodyValues(message(each).body).concat(headerValues(message(each).headers)),
+				failed,
+			},
+			target: {
+				missing: (each) => (bodyValues(each.body?.text).length === 0 ? t("This request has no XML or JSON to choose from.") : null),
+				read: (each, path) => valueOf({ body: each.body?.text }, path),
+				values: (each) => bodyValues(each.body?.text),
+				failed,
+			},
+			done: (index) => results.get(step.id)?.transfers?.[index],
+			save: () => save(),
+			cardClass: "rt-assert-card",
+			headClass: "rt-assert-head",
+		});
 		return [
 			stepToolbar(suite, testCase, step),
 			el("div", { class: "k-scroll k-grow rt-test-body" }, [
@@ -1541,7 +1482,7 @@ export function createTests({
 									}),
 								])
 							: null,
-						list,
+						cards.element,
 					],
 					[
 						button(
@@ -1555,7 +1496,7 @@ export function createTests({
 									property: "",
 								});
 								save();
-								render();
+								cards.render();
 							},
 							{ iconName: "plus" },
 						),
