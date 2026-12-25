@@ -1,4 +1,5 @@
 import { SHARE_TR } from "./case-share-i18n.js";
+import { TRANSFER_TR } from "./transfer-cards-i18n.js";
 
 const TR = {
 	"Its services and operations are listed at the left, each with a sample request made from its schema.": "Servisleri ve operasyonları solda listelenir; her birinin şemasından üretilmiş örnek bir isteği olur.",
@@ -422,7 +423,6 @@ const TR = {
 	"Save": "Kaydet",
 	"They replace the service's own while this environment is active.": "Bu ortam etkinken servisin kendi bilgilerinin yerine geçer.",
 	"Its own username and password are set with the key button beside a request's address.": "Bu ortama özel kullanıcı adı ve parola, istek adresinin yanındaki anahtar düğmesinden girilir.",
-	"SOAP request (XPath)": "SOAP isteği (XPath)",
 	"Target step": "Hedef adım",
 	"Target XPath": "Hedef XPath",
 	"Takes a value from an earlier request's response with an XPath, or a Groovy script's result, and sets a property, for the steps after it to use as ${name}, or writes it into a later request.": "Önceki bir isteğin yanıtından XPath ile ya da bir Groovy script'inin sonucundan değer alır; sonraki adımların ${name} ile kullanması için property'ye ya da doğrudan sonraki bir isteğin içine yazar.",
@@ -466,6 +466,6 @@ const TR = {
 };
 
 export function translator(language) {
-	const words = language === "tr" ? { ...SHARE_TR, ...TR } : {};
+	const words = language === "tr" ? { ...SHARE_TR, ...TRANSFER_TR, ...TR } : {};
 	return (text) => words[text] ?? text;
 }

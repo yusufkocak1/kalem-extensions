@@ -969,3 +969,78 @@ test("what a run by the assistant writes into a step it has just added shows in 
 	await expect(client.getByLabel("Envelope", { exact: true })).toHaveValue(/<c:intA>5</);
 	expect(errors).toEqual([]);
 });
+
+test("a SOAP transfer shows where its value comes from and goes to, both chosen from the messages", async () => {
+	const ota = "http://www.opentravel.org/OTA/2003/05";
+	const seen: string[] = [];
+	const server = createServer(async (request, response) => {
+		let body = "";
+		for await (const chunk of request) body += chunk;
+		seen.push(body);
+		response.setHeader("content-type", "text/xml");
+		response.end(
+			`<S:Envelope xmlns:S="http://schemas.xmlsoap.org/soap/envelope/"><S:Body><ns3:getFaresResponse xmlns:ns3="http://acme.example/"><ota:AirBookRS xmlns:ota="${ota}" TransactionIdentifier="TR-42"><ota:Fare>120.50</ota:Fare></ota:AirBookRS></ns3:getFaresResponse></S:Body></S:Envelope>`,
+		);
+	});
+	await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+	cleanup.push(() => new Promise<void>((done) => server.close(() => done())));
+	const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+	const call = (name: string, content: string) =>
+		`<con:testStep type="request" name="${name}"><con:config><con:interface>B</con:interface><con:operation>${name}</con:operation><con:request name="${name}"><con:endpoint>${endpoint}</con:endpoint><con:request><![CDATA[<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Body>${content}</soapenv:Body></soapenv:Envelope>]]></con:request></con:request></con:config></con:testStep>`;
+	const declared = `declare namespace ns5="${ota}";\ndeclare namespace ns3='http://acme.example/';`;
+	const project = `<con:soapui-project name="Book" xmlns:con="http://eviware.com/soapui/config"><con:testSuite name="S"><con:testCase name="C">${call("getFares", "<fares/>")}<con:testStep type="transfer" name="trIdentifier"><con:config><con:transfers><con:name>id</con:name><con:sourceType>Response</con:sourceType><con:sourceStep>getFares</con:sourceStep><con:sourcePath><![CDATA[${declared}\n//ns3:getFaresResponse[1]/ns5:AirBookRS[1]/@TransactionIdentifier]]></con:sourcePath><con:targetType>Request</con:targetType><con:targetStep>book</con:targetStep><con:targetPath>//gone</con:targetPath></con:transfers></con:config></con:testStep>${call("book", `<b:book xmlns:b="${ota}" TransactionIdentifier="?"><b:fare>0</b:fare></b:book>`)}</con:testCase></con:testSuite></con:soapui-project>`;
+
+	const { app, page, errors } = await launch();
+	await page.setViewportSize({ width: 1500, height: 950 });
+	const client = await installSample(app, page, "soap-client", "client", "SOAP");
+	await client.getByRole("button", { name: "Tests" }).click();
+	await client.getByRole("button", { name: "Import a SoapUI project" }).click();
+	const dialog = client.locator(".soap-import-dialog");
+	await dialog.getByLabel("Text to import").fill(project);
+	await dialog.getByRole("button", { name: "Import the project" }).click();
+	await expect(dialog).toBeHidden();
+	const tree = client.locator(".soap-test-tree");
+	await tree.locator('[data-step="trIdentifier"]').click();
+
+	const card = client.locator('[data-transfer="0"]');
+	const from = card.getByRole("group", { name: "Take from" });
+	const to = card.getByRole("group", { name: "Write to" });
+	await expect(card.locator(".transfer-title")).toHaveText("TransactionIdentifier → book › gone");
+	await expect(from.getByLabel("XPath")).toHaveValue("//ns3:getFaresResponse[1]/ns5:AirBookRS[1]/@TransactionIdentifier");
+	await expect(from.getByText("2 namespaces")).toBeVisible();
+	await expect(from.getByRole("button", { name: "Choose from the response" })).toBeDisabled();
+	await expect(from.getByText("Run getFares once")).toBeVisible();
+	await expect(to.getByText("Nothing matches here")).toBeVisible();
+
+	// The place is chosen from the request itself.
+	await to.getByRole("button", { name: "Choose from the request" }).click();
+	await to.getByLabel("Search a name or a value").fill("transaction");
+	await to.locator(".transfer-value").click();
+	await expect(to.getByLabel("Target XPath")).toHaveValue(/book\/@TransactionIdentifier$/);
+	await expect(to.locator(".transfer-found")).toHaveText("?");
+	await expect(card.locator(".transfer-title")).toHaveText("TransactionIdentifier → book › TransactionIdentifier");
+
+	await tree.locator('[data-case="C"]').click();
+	await client.getByRole("button", { name: "Run test case" }).click();
+	await expect(client.locator(".soap-test-verdict")).toHaveText("Passed");
+	expect(seen.at(-1)).toContain('TransactionIdentifier="TR-42"');
+
+	// Once run, the value is seen and another one is a click away.
+	await tree.locator('[data-step="trIdentifier"]').click();
+	await expect(from.locator(".transfer-found")).toHaveText("TR-42");
+	await from.getByRole("button", { name: "Choose from the response" }).click();
+	await expect(from.locator('.transfer-value[data-name="Fare"]')).toContainText("120.50");
+	await expect(from.locator(".transfer-picker")).toBeInViewport({ ratio: 1 });
+	await expectReadable(app, client, ".transfer-value-where");
+	await expectFitsSidePanel(client, "SOAP transfer");
+	await from.locator('.transfer-value[data-name="Fare"]').click();
+	await expect(from.getByLabel("XPath")).toHaveValue("//ota:Fare");
+	await expect(from.getByText("namespaces")).toBeHidden();
+
+	// Pasted with its namespaces, a path keeps them folded.
+	await from.getByLabel("XPath").fill(`${declared}\n//ns5:Fare`);
+	await from.getByLabel("XPath").blur();
+	await expect(from.getByLabel("XPath")).toHaveValue("//ns5:Fare");
+	await expect(from.locator(".transfer-found")).toHaveText("120.50");
+	expect(errors).toEqual([]);
+});

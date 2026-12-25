@@ -2,6 +2,7 @@ import { childPath, isJsonContainer, jsonDocument, jsonText } from "./json-path.
 import { el, icon } from "./highlight.js";
 import { xpathOf } from "./xpath.js";
 import { fillCounts } from "./plural.js";
+import { xmlValues } from "./transfer-cards.js";
 
 const OPEN_DEPTH = 6;
 const MAX_ROWS = 200;
@@ -97,3 +98,25 @@ export function valueTree(text, { t, actions }) {
 	};
 	return el("div", { class: "rt-tree-view k-mono" }, [node(root, 0)]);
 }
+
+/** Every value of a JSON or XML body, each with the path that finds it. */
+export function bodyValues(text) {
+	const json = jsonDocument(text);
+	if (json === null) return xmlValues(text);
+	const found = [];
+	const walk = (value, name, path, where) => {
+		if (!isJsonContainer(value)) {
+			found.push({ name, value: jsonText(value), where, path: () => path });
+			return;
+		}
+		for (const key of Object.keys(value)) {
+			const list = Array.isArray(value);
+			walk(value[key], list ? `${name}[${key}]` : key, childPath(path, list ? Number(key) : key), path);
+		}
+	};
+	walk(json.value, "$", "$", "");
+	return found;
+}
+
+export const headerValues = (headers) =>
+	Object.entries(headers ?? {}).map(([name, value]) => ({ name, value: String(value), where: "header", path: () => `header:${name}` }));

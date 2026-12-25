@@ -33,7 +33,7 @@ export const SHARED = {
 	"layout-json.js": [...DATA, ...TESTING, "helm", "kubernetes", "graylog", "mock-server", "run-configurations", "dev-tools"],
 	"common.css": [...DATA, "helm", "kubernetes"],
 	...Object.fromEntries(
-		["groovy.js", "groovy-dates.js", "groovy-library.js", "groovy-parser.js", "groovy-values.js", "store.js", "soapui-project.js", "case-file.js", "case-save.js", "case-share-ui.js", "case-share-i18n.js", "case-share.css"].map((name) => [name, TESTING]),
+		["groovy.js", "groovy-dates.js", "groovy-library.js", "groovy-parser.js", "groovy-values.js", "store.js", "soapui-project.js", "case-file.js", "case-save.js", "case-share-ui.js", "case-share-i18n.js", "case-share.css", "transfer-cards.js", "transfer-cards-i18n.js", "transfer-cards.css"].map((name) => [name, TESTING]),
 	),
 };
 

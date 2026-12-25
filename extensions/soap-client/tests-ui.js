@@ -6,8 +6,9 @@ import { xmlTree } from "./xml-tree.js";
 import { scriptProblems } from "./script-step.js";
 import { editSuites } from "./test-edits.js";
 import { ASSERTION_TYPES, STEP_TYPES, defaultAssertion, newId } from "./testing.js";
-import { declarations } from "./xpath.js";
+import { declarations, xpathValue } from "./xpath.js";
 import { fillCounts } from "./plural.js";
+import { transferCards, xmlValues } from "./transfer-cards.js";
 
 const STEP_LABELS = {
 	request: "SOAP request",
@@ -1415,100 +1416,36 @@ export function createTests({
 		const sources = testCase.steps
 			.slice(0, testCase.steps.indexOf(step))
 			.filter((each) => each.type === "request" || each.type === "groovy");
-		const list = el("div", { class: "soap-transfers" });
-		const render = () => {
-			list.replaceChildren(
-				...step.transfers.map((transfer, index) => {
-					const source = el("select", { class: "k-select", "aria-label": t("Source step") }, [
-						el("option", { value: "", text: "—" }),
-						...sources.map((each) => el("option", { value: each.id, text: each.name })),
-					]);
-					source.value = transfer.source;
-					source.addEventListener("change", () => {
-						transfer.source = source.value;
-						save();
-					});
-					const target = el("select", { class: "k-select", "aria-label": t("Target") }, [
-						el("option", { value: "TestCase", text: t("Test case property") }),
-						el("option", { value: "TestSuite", text: t("Test suite property") }),
-						el("option", { value: "Request", text: t("SOAP request (XPath)") }),
-					]);
-					target.value = transfer.target ?? "TestCase";
-					target.addEventListener("change", () => {
-						transfer.target = target.value;
-						save();
-						render();
-					});
-					const toStep = el("select", { class: "k-select", "aria-label": t("Target step") }, [
-						el("option", { value: "", text: "—" }),
-						...testCase.steps
-							.filter((each) => each.type === "request")
-							.map((each) => el("option", { value: each.id, text: each.name })),
-					]);
-					toStep.value = transfer.targetStep ?? "";
-					toStep.addEventListener("change", () => {
-						transfer.targetStep = toStep.value;
-						save();
-					});
-					const toPath = el("textarea", {
-						class: "k-textarea k-mono soap-xpath",
-						spellcheck: "false",
-						placeholder: "//ns1:orderId",
-						"aria-label": t("Target XPath"),
-					});
-					toPath.value = transfer.targetPath ?? "";
-					toPath.addEventListener("input", () => {
-						transfer.targetPath = toPath.value;
-						save();
-					});
-					const expression = el("textarea", {
-						class: "k-textarea k-mono soap-xpath",
-						spellcheck: "false",
-						placeholder: "//ns1:orderId",
-						"aria-label": t("XPath"),
-					});
-					expression.value = transfer.expression ?? "";
-					expression.addEventListener("input", () => {
-						transfer.expression = expression.value;
-						save();
-					});
-					const done = results.get(step.id)?.transfers?.[index];
-					return el("div", { class: "soap-assert-card", "data-transfer": String(index) }, [
-						el("div", { class: "soap-assert-head" }, [
-							el("strong", { text: `${t("Transfer")} ${index + 1}` }),
-							el("span", { class: "k-spacer" }),
-							done ? el("span", { class: "k-badge ok k-mono", text: done.value }) : null,
-							iconButton("close", t("Remove"), () => {
-								step.transfers.splice(index, 1);
-								save();
-								render();
-							}),
-						]),
-						el("div", { class: "soap-transfer-grid" }, [
-							field(t("Source step"), source),
-							field(t("XPath"), expression),
-							field(t("Target"), target),
-							...(transfer.target === "Request"
-								? [field(t("Target step"), toStep), field(t("Target XPath"), toPath)]
-								: [
-										field(
-											t("Property"),
-											textInput(
-												transfer.property,
-												(value) => {
-													transfer.property = value;
-													save();
-												},
-												{ "aria-label": t("Property") },
-											),
-										),
-									]),
-						]),
-					]);
-				}),
-			);
+		/** What a step answered last: a script's result stands for a body. */
+		const message = (each) => {
+			const last = results.get(each.id);
+			return each.type === "groovy" ? { body: last?.result } : { body: last?.response?.body, headers: last?.response?.headers };
 		};
-		render();
+		const failed = (error) => (error.message === "not-xml" ? t("The response is not XML") : fillCounts(t("XPath: {error}"), { error: error.message }));
+		const cards = transferCards({
+			step,
+			sources,
+			requests: testCase.steps.filter((each) => each.type === "request"),
+			t,
+			words: { sourcePath: t("XPath"), targetPath: t("Target XPath"), request: t("SOAP request"), placeholder: "//ns1:orderId" },
+			source: {
+				missing: (each) => (message(each).body === undefined ? fillCounts(t("Run {step} once to choose the value from its response."), { step: each.name }) : null),
+				whole: (each) => each.type === "groovy",
+				read: (each, path) => (path.trim() === "" ? message(each).body : xpathValue(message(each).body, path)),
+				values: (each) => xmlValues(message(each).body),
+				failed,
+			},
+			target: {
+				missing: (each) => (xmlValues(each.envelope).length === 0 ? t("This request has no XML or JSON to choose from.") : null),
+				read: (each, path) => xpathValue(each.envelope, path),
+				values: (each) => xmlValues(each.envelope),
+				failed,
+			},
+			done: (index) => results.get(step.id)?.transfers?.[index],
+			save: () => save(),
+			cardClass: "soap-assert-card",
+			headClass: "soap-assert-head",
+		});
 		return [
 			stepToolbar(suite, testCase, step),
 			el("div", { class: "k-scroll k-grow soap-test-body" }, [
@@ -1530,7 +1467,7 @@ export function createTests({
 									}),
 								])
 							: null,
-						list,
+						cards.element,
 					],
 					[
 						button(
@@ -1544,7 +1481,7 @@ export function createTests({
 									property: "",
 								});
 								save();
-								render();
+								cards.render();
 							},
 							{ iconName: "plus" },
 						),

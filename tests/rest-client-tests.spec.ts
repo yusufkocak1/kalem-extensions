@@ -64,7 +64,11 @@ test("the REST client's test suites pass values between requests, check them, an
 	await expect(card.getByLabel("Property")).toHaveValue("score");
 	await rest.getByRole("button", { name: "Add transfer" }).click();
 	const second = rest.locator('.rt-assert-card[data-transfer="1"]');
-	await second.getByLabel("Value to take").fill("header:X-Request-Id");
+	await second.getByRole("button", { name: "Choose from the response" }).click();
+	await second.getByLabel("Search a name or a value").fill("header request-id");
+	await second.locator(".transfer-value").click();
+	await expect(second.getByLabel("Value to take")).toHaveValue(/^header:x-request-id$/i);
+	await expect(second.locator(".transfer-found")).toHaveText("r-1");
 	await second.getByLabel("Property").fill("requestId");
 
 	// A Groovy step, and a request that uses it all.

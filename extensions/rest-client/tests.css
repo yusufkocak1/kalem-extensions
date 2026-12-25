@@ -623,17 +623,6 @@
 	padding-bottom: 0;
 }
 
-.rt-transfers {
-	display: grid;
-	gap: 10px;
-}
-
-.rt-transfer-grid {
-	display: grid;
-	grid-template-columns: minmax(140px, 1fr) minmax(200px, 2fr) minmax(140px, 1fr) minmax(120px, 1fr);
-	align-items: start;
-	gap: 10px;
-}
 
 .rt-step-result {
 	align-items: center;
@@ -820,9 +809,6 @@
 		justify-self: end;
 	}
 
-	.rt-transfer-grid {
-		grid-template-columns: minmax(0, 1fr);
-	}
 }
 
 @container rt-main (max-width: 440px) {
