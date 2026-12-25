@@ -29,6 +29,8 @@ export const SHARED = {
 	"keys.js": ["elasticsearch", "kafka", "mq", "prometheus", "redis", "database", "nosql", "s3", "ssh", "soap-client", "rest-client", "helm", "kubernetes", "graylog"],
 	"connections.js": [...CONNECTED, "database"],
 	"browser.js": ["s3", "ssh"],
+	"file.js": ["s3", "ssh"],
+	"layout-json.js": [...DATA, ...TESTING, "helm", "kubernetes", "graylog", "mock-server", "run-configurations", "dev-tools"],
 	"common.css": [...DATA, "helm", "kubernetes"],
 	...Object.fromEntries(
 		["groovy.js", "groovy-dates.js", "groovy-library.js", "groovy-parser.js", "groovy-values.js", "store.js", "soapui-project.js", "case-file.js", "case-save.js", "case-share-ui.js", "case-share-i18n.js", "case-share.css"].map((name) => [name, TESTING]),

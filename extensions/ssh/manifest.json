@@ -1,7 +1,7 @@
 {
   "id": "kalem.ssh",
   "name": "SSH",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A file manager for servers over SSH: open and edit files, upload, download and run commands. Connections can be read-only; needs Java 17 or later.",
   "descriptions": { "tr": "Sunucular için SSH dosya yöneticisi: dosyaları açıp düzenleyin, yükleyin, indirin, komut çalıştırın. Bağlantılar salt okunur olabilir; Java 17 veya üstü gerekir." },
   "publisher": "Kalem",

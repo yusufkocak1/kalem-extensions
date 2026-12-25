@@ -98,7 +98,9 @@ export async function fakeJenkins(buildMs = 2500) {
 		displayName: `#${build.number}`,
 	});
 
+	const network = { down: false };
 	server = createServer((request, response) => {
+		if (network.down) return void request.socket.destroy();
 		let raw = "";
 		request.on("data", (chunk) => {
 			raw += chunk;
@@ -266,6 +268,8 @@ export async function fakeJenkins(buildMs = 2500) {
 	return {
 		url: base().replace(/\/$/, ""),
 		triggered,
+		/** Its connections are dropped while `down`, as a VPN does. */
+		network,
 		close: () => new Promise<void>((resolve) => server.close(() => resolve())),
 	};
 }

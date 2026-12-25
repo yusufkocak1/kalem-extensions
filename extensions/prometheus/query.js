@@ -19,6 +19,9 @@ const RANGES = [
 export function startQuery(kalem, t, app) {
 	let target = null;
 	let expr = "";
+	/** The query that runs again by itself: the last one asked for, not the one being typed. */
+	let asked = "";
+	let runs = 0;
 	let range = "3600";
 	let result = null;
 	let error = "";
@@ -41,19 +44,26 @@ export function startQuery(kalem, t, app) {
 		if (expr) await run();
 	});
 
-	async function run() {
-		if (expr.trim() === "") return;
+	async function run({ again = false } = {}) {
+		if (again ? asked === "" || loading : expr.trim() === "") return;
+		if (!again) asked = expr.trim();
+		const mine = ++runs;
 		loading = true;
-		error = "";
+		if (!again) error = "";
 		render();
 		const started = performance.now();
+		let next = null;
+		let problem = "";
 		try {
-			result = await kalem.call("query", { id: target.id, datasource: target.datasource, expr: expr.trim(), range: Number(range) });
-			history = [expr.trim(), ...history.filter((each) => each !== expr.trim())];
+			next = await kalem.call("query", { id: target.id, datasource: target.datasource, expr: asked, range: Number(range) });
 		} catch (failure) {
-			error = failure.message;
-			result = null;
+			problem = failure.message;
 		}
+		if (mine !== runs) return;
+		// A refresh that fails leaves the last answer where it is.
+		if (next || !again) result = next;
+		if (next) history = [asked, ...history.filter((each) => each !== asked)];
+		error = problem;
 		ms = Math.round(performance.now() - started);
 		loading = false;
 		render();
@@ -114,7 +124,7 @@ export function startQuery(kalem, t, app) {
 		});
 		const list = series();
 		const focused = document.activeElement?.classList.contains("pm-expr");
-		chart = result?.kind === "matrix" && list.length > 0 ? lineChart({ series: list, hidden, start: result.start, end: result.end, language: kalem.language, label: expr }) : null;
+		chart = result?.kind === "matrix" && list.length > 0 ? lineChart({ series: list, hidden, start: result.start, end: result.end, language: kalem.language, label: asked }) : null;
 		mount(
 			app,
 			el("div", { class: "k-toolbar x-toolbar pm-toolbar" }, [
@@ -122,7 +132,7 @@ export function startQuery(kalem, t, app) {
 				input,
 				el("datalist", { id: "pm-metrics" }, [...history.slice(0, 15), ...metrics.slice(0, 3000)].map((value) => el("option", { value }))),
 				el("select", { class: "k-select pm-range", "aria-label": t("Time range"), onchange: (event) => ((range = event.target.value), run()) }, RANGES.map(([value, label]) => el("option", { value, text: value === "0" ? t("Now") : t("Last {0}", label), selected: range === value }))),
-				button(t("Run"), run, "primary small", "play"),
+				button(t("Run"), () => void run(), "primary small", "play"),
 				el(
 					"select",
 					{
@@ -131,7 +141,8 @@ export function startQuery(kalem, t, app) {
 						onchange: (event) => {
 							if (refreshing) clearInterval(refreshing);
 							every = Number(event.target.value);
-							refreshing = every > 0 ? setInterval(run, every * 1000) : null;
+							refreshing = every > 0 ? setInterval(() => void run({ again: true }), every * 1000) : null;
+							if (every > 0) void run({ again: true });
 						},
 					},
 					[el("option", { value: "0", text: t("No auto refresh") }), ...[10, 30, 60].map((seconds) => el("option", { value: String(seconds), text: t("Every {0}s", seconds), selected: every === seconds }))],

@@ -3,6 +3,8 @@
  * without a library: Avro binary, Protobuf (by its .proto) and JSON Schema.
  */
 
+import { exactJson } from "./layout-json.js";
+
 export function fromBase64(text) {
 	const binary = atob(text);
 	const out = new Uint8Array(binary.length);
@@ -236,7 +238,7 @@ function readAvro(node, reader) {
 	}
 }
 
-const isInt = (value) => typeof value === "number" && Number.isInteger(value);
+const isInt = (value) => typeof value === "bigint" || Number.isInteger(value);
 
 function fits(node, value) {
 	switch (node.type) {
@@ -249,7 +251,7 @@ function fits(node, value) {
 			return isInt(value) || (typeof value === "string" && /^-?\d+$/.test(value));
 		case "float":
 		case "double":
-			return typeof value === "number";
+			return typeof value === "number" || typeof value === "bigint";
 		case "bytes":
 		case "fixed":
 		case "string":
@@ -288,8 +290,8 @@ function writeAvro(node, value, writer, path) {
 			return;
 		case "float":
 		case "double":
-			if (typeof value !== "number") fail("should be a number");
-			writer.float(value, node.type === "double");
+			if (!fits(node, value)) fail("should be a number");
+			writer.float(Number(value), node.type === "double");
 			return;
 		case "string": {
 			if (typeof value !== "string") fail("should be a text");
@@ -648,7 +650,7 @@ export function framed(bytes) {
 /** Reads the data after the header with its schema (`{ schemaType, schema, references }` as the registry gives it). */
 export function decodeWith(schema, data) {
 	const type = schema.schemaType ?? "AVRO";
-	if (type === "JSON") return JSON.parse(utf8.decode(data));
+	if (type === "JSON") return exactJson(utf8.decode(data));
 	if (type === "PROTOBUF") {
 		const parsed = (schema.parsed ??= protoSchema(schema.schema, schema.referenced ?? []));
 		const reader = new Reader(data);
@@ -660,6 +662,12 @@ export function decodeWith(schema, data) {
 	const value = readAvro(parsed, reader);
 	if (!reader.done()) throw new Error("Bytes are left after the Avro value: it was not written with this schema.");
 	return value;
+}
+
+/** The JSON typed for a value, as `encodeWith` takes it: no digit of a large number is lost. */
+export function parseFor(schema, text) {
+	if (schema.schemaType === "JSON") return exactJson(text);
+	return JSON.parse(text, (_key, value, context) => (typeof value === "number" && !Number.isSafeInteger(value) && /^-?\d+$/.test(context?.source) ? BigInt(context.source) : value));
 }
 
 /** The payload for a value written with a schema of the registry: the header and the data. */

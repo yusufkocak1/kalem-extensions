@@ -25,6 +25,9 @@ export function startPane(kalem, t, app) {
 	let notice = "";
 	let picking = false;
 	let found = [];
+	/** What is typed into the project search, which is drawn anew with each answer. */
+	let looked = "";
+	let lookTimer = 0;
 	const filters = { severities: new Set(), type: "", newCode: false, text: "", page: 1 };
 
 	const button = (text, onclick, kind = "", iconName = null, extra = {}) =>
@@ -116,6 +119,8 @@ export function startPane(kalem, t, app) {
 			const next = await kalem.call("choose", { key, branch });
 			state = { ...state, ...next };
 			picking = false;
+			looked = "";
+			clearTimeout(lookTimer);
 			overview = null;
 			issues = null;
 			hotspots = null;
@@ -154,6 +159,7 @@ export function startPane(kalem, t, app) {
 				title: `${state.detected?.key === state.project ? `${t("Found in {0}", state.detected.from)}\n` : ""}${t("Choose another project")}`,
 				onclick: () => {
 					picking = true;
+					looked = "";
 					render();
 					void search("");
 				},
@@ -334,11 +340,7 @@ export function startPane(kalem, t, app) {
 					value: filters.text,
 					oninput: (event) => {
 						filters.text = event.target.value;
-						const position = event.target.selectionStart;
 						render();
-						const input = app.querySelector(".sq-text");
-						input?.focus();
-						input?.setSelectionRange(position, position);
 					},
 				}),
 			]),
@@ -398,12 +400,14 @@ export function startPane(kalem, t, app) {
 			type: "search",
 			placeholder: t("Search projects, or type a project key"),
 			"aria-label": t("Project"),
+			value: looked,
 			onkeydown: (event) => {
 				if (event.key === "Enter" && input.value.trim() !== "") void choose(input.value.trim());
 			},
 			oninput: () => {
-				clearTimeout(input.timer);
-				input.timer = setTimeout(() => void search(input.value.trim()).then(() => app.querySelector(".sq-search")?.focus()), 300);
+				looked = input.value;
+				clearTimeout(lookTimer);
+				lookTimer = setTimeout(() => void search(looked.trim()), 300);
 			},
 		});
 		return el("div", { class: "sq-picker k-scroll" }, [
@@ -457,7 +461,14 @@ export function startPane(kalem, t, app) {
 			else parts.push(el("div", { class: "sq-body k-grow" }, [view === "issues" ? issuesView() : view === "hotspots" ? hotspotsView() : overviewView()]));
 		}
 		const scroll = app.querySelector(".sq-list")?.scrollTop ?? 0;
+		const typing = [".sq-search", ".sq-text"].find((field) => document.activeElement?.matches(field));
+		const caret = document.activeElement?.selectionStart;
 		app.replaceChildren(...parts);
+		if (typing) {
+			const field = app.querySelector(typing);
+			field?.focus();
+			field?.setSelectionRange(caret, caret);
+		}
 		const list = app.querySelector(".sq-list");
 		if (list) list.scrollTop = scroll;
 	}

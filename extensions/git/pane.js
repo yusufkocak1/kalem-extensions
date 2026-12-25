@@ -69,6 +69,8 @@ export function startPane(kalem, t, app) {
 	const known = new Set();
 	const collapsed = new Set(stored("collapsed", []));
 	let amend = false;
+	/** The last commit's message, put in the box by Amend: it goes again with it. */
+	let amended = "";
 
 	// Log
 	let log = { commits: [], rows: [], graph: { lanes: [] }, done: false, loading: false, key: "" };
@@ -835,15 +837,19 @@ export function startPane(kalem, t, app) {
 				void doCommit(false);
 			}
 		});
+		// These can be newer than the box on the page, which stays while it is typed in.
+		const write = (text) => {
+			content.querySelector(".gp-message").value = text;
+			setMessage(text);
+		};
 		const amendBox = el("input", { type: "checkbox" });
 		amendBox.checked = amend;
 		amendBox.addEventListener("change", async () => {
 			amend = amendBox.checked;
-			if (amend && box.value.trim() === "") {
-				const last = await call("headMessage", { root }).catch(() => "");
-				box.value = last;
-				setMessage(last);
-			}
+			if (amend && message().trim() === "") {
+				amended = await call("headMessage", { root }).catch(() => "");
+				write(amended);
+			} else if (!amend && amended !== "" && message() === amended) write("");
 		});
 		const suggest = el(
 			"button",
@@ -858,10 +864,7 @@ export function startPane(kalem, t, app) {
 					button.classList.add("busy");
 					try {
 						const text = await call("suggestMessage", { root, paths: chosen.map((file) => file.path) });
-						if (text) {
-							box.value = text;
-							setMessage(text);
-						}
+						if (text) write(text);
 					} catch (error) {
 						notice(t("The assistant could not write a message: {0}", errorText(error)), "error");
 					} finally {
@@ -914,6 +917,18 @@ export function startPane(kalem, t, app) {
 		]);
 	}
 
+	/** The files and the buttons drawn anew around the message being typed: what is committed is what is seen. */
+	function updateChanges() {
+		renderHeader();
+		renderTabs();
+		const shown = content.querySelector(".gp-changes");
+		if (!shown || state === null) return;
+		const next = renderChanges();
+		const scroll = shown.querySelector(".gp-scroll").scrollTop;
+		for (const part of [".gp-subtools", ".gp-scroll", ".gp-commit-head", ".gp-commit-actions"]) shown.querySelector(part).replaceWith(next.querySelector(part));
+		shown.querySelector(".gp-scroll").scrollTop = scroll;
+	}
+
 	async function doCommit(push) {
 		const text = message().trim();
 		const paths = state.files.filter((file) => checked.has(file.path) && file.kind !== "conflict").map((file) => file.path);
@@ -930,6 +945,7 @@ export function startPane(kalem, t, app) {
 		if (done !== undefined) {
 			setMessage("");
 			amend = false;
+			amended = "";
 			render();
 			if (push) await pushDialog();
 		}
@@ -2077,9 +2093,12 @@ export function startPane(kalem, t, app) {
 			const before = JSON.stringify(state);
 			await refreshStatus();
 			const typing = document.activeElement?.matches?.("textarea, input[type=search], input[type=text]");
-			if (JSON.stringify(state) !== before && !typing) {
-				if (tab === "changes" || tab === "console") render();
-				else renderHeader();
+			if (JSON.stringify(state) !== before) {
+				if (tab === "changes" && document.activeElement?.matches(".gp-message")) updateChanges();
+				else if (!typing) {
+					if (tab === "changes" || tab === "console") render();
+					else renderHeader();
+				}
 			}
 		}
 		quietTimer = setTimeout(poll, Math.max(2, seconds) * 1000);

@@ -140,10 +140,38 @@ export async function activate(kalem) {
 			],
 		};
 	});
-	ui("download", async ({ id, root, paths }) => {
+	/** What was picked while something of its name is there already: token → path, until the answer. */
+	const offered = new Map();
+	function offer(path) {
+		const token = newId("offer");
+		offered.set(token, path);
+		return token;
+	}
+	function accepted(token) {
+		const path = offered.get(token);
+		offered.delete(token);
+		return path;
+	}
+	async function isTaken(connection, bucket, key) {
+		// The key itself comes first of those that begin with it.
+		const { objects } = await s3(connection, "list", { bucket, prefix: key, delimit: false, max: 1 });
+		return objects.length > 0 && (key.endsWith("/") || objects[0].key === key);
+	}
+
+	ui("taken", async ({ id, root, path, names }) => {
+		const out = [];
+		for (const name of names) if (await isTaken(store.get(id), root, `${path}${name}`)) out.push(name);
+		return out;
+	});
+	ui("download", async ({ id, root, paths, replace }) => {
 		const connection = store.get(id);
-		const folder = await pickFolder(t("Download to"));
+		const folder = replace ? accepted(replace) : await pickFolder(t("Download to"));
 		if (!folder) return null;
+		if (!replace) {
+			const exists = [];
+			for (const { name } of paths) if (await kalem.fs.exists(folder + sep + name)) exists.push(name);
+			if (exists.length > 0) return { exists, into: folder, token: offer(folder) };
+		}
 		let files = 0;
 		for (const item of paths) {
 			if (item.dir) {
@@ -161,12 +189,13 @@ export async function activate(kalem) {
 		}
 		return { files, folder };
 	});
-	ui("upload", async ({ id, root, path, kind }) => {
+	ui("upload", async ({ id, root, path, kind, replace }) => {
 		const connection = store.get(id);
 		writable(connection);
-		const picked = await kalem.ui.pickPath({ folder: kind === "folder", title: kind === "folder" ? t("Upload a folder") : t("Upload a file") });
+		const picked = replace ? accepted(replace) : await kalem.ui.pickPath({ folder: kind === "folder", title: kind === "folder" ? t("Upload a folder") : t("Upload a file") });
 		if (!picked) return null;
 		const name = picked.split(/[\\/]/).at(-1);
+		if (!replace && (await isTaken(connection, root, `${path}${name}${kind === "folder" ? "/" : ""}`))) return { exists: [name], folder: kind === "folder", token: offer(picked) };
 		if (kind !== "folder") {
 			await s3(connection, "upload", { bucket: root, key: `${path}${name}`, file: picked });
 			return { name, files: 1 };
@@ -201,6 +230,7 @@ export async function activate(kalem) {
 		writable(connection);
 		const parent = from.replace(/\/$/, "").split("/").slice(0, -1).join("/");
 		const to = `${parent ? `${parent}/` : ""}${name}${dir ? "/" : ""}`;
+		if (await isTaken(connection, root, to)) throw new Error(t("{0} is already here.", name));
 		const moves = dir ? (await everything(connection, root, from)).map((object) => [object.key, to + object.key.slice(from.length)]) : [[from, to]];
 		for (const [source, target] of moves) await s3(connection, "copy", { bucket: root, from: source, key: target });
 		await s3(connection, "delete", { bucket: root, keys: moves.map(([source]) => source) });

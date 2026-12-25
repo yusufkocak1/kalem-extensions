@@ -768,7 +768,7 @@ function targetNode(target, depth) {
 				selected = { kind: "target", id: target.id };
 				render();
 			},
-			ondblclick: () => runOn({ targetIds: [target.id] }),
+			ondblclick: () => runOn({ targetIds: [target.id], edit: true }),
 			oncontextmenu: (event) => targetMenu(event, target),
 		},
 		[
@@ -1033,13 +1033,27 @@ function targetDetail(target) {
 	]);
 }
 
-function targetsView() {
-	const roots = childGroups(null);
-	const tree = el(
+const targetTree = () =>
+	el(
 		"div",
 		{ class: "jk-tree", role: "tree", "aria-label": t("Groups") },
-		roots.map((group) => treeNode(group, 0)),
+		childGroups(null).map((group) => treeNode(group, 0)),
 	);
+
+/** The tree alone, for the dots of the runs: the page beside it may be being typed in. */
+function renderTree() {
+	const old = app.querySelector(".jk-tree");
+	if (!old) return;
+	const focused = [...old.querySelectorAll(".jk-node")].indexOf(document.activeElement);
+	const scroll = old.scrollTop;
+	const next = targetTree();
+	old.replaceWith(next);
+	next.scrollTop = scroll;
+	if (focused !== -1) next.querySelectorAll(".jk-node")[focused]?.focus({ preventScroll: true });
+}
+
+function targetsView() {
+	const roots = childGroups(null);
 	const side = el("aside", { class: "k-sidebar jk-side" }, [
 		el("div", { class: "jk-side-head" }, [
 			el("span", { class: "k-section-title", text: t("Groups") }),
@@ -1047,7 +1061,7 @@ function targetsView() {
 			iconButton("plus", t("Add group"), () => addGroup(null)),
 		]),
 		roots.length
-			? tree
+			? targetTree()
 			: el("div", { class: "jk-side-empty" }, [
 					button(t("Add group"), () => addGroup(null), "small", "plus"),
 				]),
@@ -1669,6 +1683,7 @@ function runRow(run) {
 		run.why && run.status === "queued"
 			? el("div", { class: "k-small k-muted jk-run-why", text: run.why })
 			: null,
+		run.lost && active ? el("div", { class: "k-small jk-run-error", title: run.lost, text: t("Jenkins cannot be reached; asking again…") }) : null,
 		run.error ? el("div", { class: "k-small jk-run-error", text: run.error }) : null,
 		progress !== null
 			? el("div", { class: "jk-progress" }, [
@@ -2014,7 +2029,7 @@ kalem.onMessage((message) => {
 	if (message?.type === "run") {
 		upsertRun(message.run);
 		renderRuns();
-		if (view === "targets") render();
+		if (view === "targets") renderTree();
 	}
 });
 

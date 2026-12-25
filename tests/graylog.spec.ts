@@ -91,7 +91,8 @@ async function fakeGraylog(legacy = false) {
 				});
 			}
 			if (!legacy && path === "/api/search/messages") {
-				const fields = (JSON.parse(raw) as { fields: string[] }).fields;
+				const { fields, query } = JSON.parse(raw) as { fields: string[]; query: string };
+				if (/ AND$/.test(query)) return send(400, { type: "ApiError", message: `Failed to parse query [${query}]` });
 				return send(200, {
 					schema: fields.map((field) => ({
 						column_type: "field",
@@ -272,6 +273,12 @@ test("the Graylog extension's pane searches Graylog with the token, docked as Ka
 
 	await pane.locator("tbody tr.row").first().click();
 	await expect(pane.locator("tr.detail")).toContainText("api-1");
+
+	// A mistake in the query is not a lost connection.
+	await pane.locator("#query").fill("level:3 AND");
+	await pane.locator("#go").click();
+	await expect(pane.locator(".graylog-error")).toContainText("Failed to parse query");
+	await expect(pane.locator("body")).toContainText("Connected · Graylog");
 
 	await dock.getByRole("button", { name: "Close" }).click();
 	await expect(dock).toBeHidden();

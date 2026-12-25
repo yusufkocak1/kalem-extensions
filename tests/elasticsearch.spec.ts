@@ -3,7 +3,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { fakeElasticsearch } from "./fake-elasticsearch.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
-import { expectFitsSidePanel } from "./narrow.js";
+import { PANE, expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 async function newConnection(pane: FrameLocator, url: string, { name, password, kibana = false, readOnly = false, save = false }: { name: string; password: string; kibana?: boolean; readOnly?: boolean; save?: boolean }) {
@@ -28,6 +28,7 @@ test("the Elasticsearch extension browses indices, searches documents, edits and
 	await expect(pane.locator(".k-empty")).toContainText("Connect to Elasticsearch or OpenSearch");
 
 	await newConnection(pane, es.url, { name: "Logs", password: "wrong" });
+	await expectFitsSidePanel(pane, "Elasticsearch form", PANE);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toContainText("security_exception: unable to authenticate");
 	await pane.getByLabel("Password", { exact: true }).fill("secret");

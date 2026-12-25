@@ -1,5 +1,6 @@
 import { button, confirmButton, el, held, icon, iconButton, mount } from "./dom.js";
 import { cellText, documentCard, documentTable } from "./json.js";
+import { exactJson, layoutJson } from "./layout-json.js";
 
 const LIMITS = [20, 50, 100, 500];
 const STARTER_PIPELINE = '[\n  { "$match": {} },\n  { "$group": { "_id": "$status", "count": { "$sum": 1 } } },\n  { "$sort": { "count": -1 } }\n]';
@@ -48,7 +49,17 @@ export function startMongo(kalem, t, app) {
 				kalem.call("find", { ...target(), filter: query.filter, projection: query.projection, sort: query.sort, skip, limit: query.limit }),
 				kalem.call("count", { ...target(), filter: query.filter }),
 			]);
-			if (mine === asked) [result, total] = answer;
+			if (mine !== asked) return;
+			result = { documents: answer[0].documents.map(exactJson), more: answer[0].more };
+			total = answer[1];
+		});
+
+	/** The document is read whole: the list may show only the projection's fields of it. */
+	const edit = (document) =>
+		busy(async () => {
+			const whole = await kalem.call("find", { ...target(), filter: JSON.stringify({ _id: document._id }), limit: 1 });
+			if (whole.documents.length === 0) throw new Error(t("The document is not there any more."));
+			editing = { document, text: layoutJson(whole.documents[0]) };
 		});
 
 	async function save() {
@@ -150,7 +161,7 @@ export function startMongo(kalem, t, app) {
 							id: document._id,
 							document,
 							open: documents.length <= 3,
-							onEdit: readOnly ? null : () => ((editing = { document, text: JSON.stringify(document, null, 2) }), render()),
+							onEdit: readOnly ? null : () => void edit(document),
 							onDelete: readOnly ? null : () => void remove(document),
 						}),
 					)),
@@ -182,7 +193,11 @@ export function startMongo(kalem, t, app) {
 		]);
 	}
 
-	const runPipeline = () => busy(async () => (aggregated = await kalem.call("aggregate", { ...target(), pipeline, limit: 200 })));
+	const runPipeline = () =>
+		busy(async () => {
+			const answer = await kalem.call("aggregate", { ...target(), pipeline, limit: 200 });
+			aggregated = { documents: answer.documents.map(exactJson), more: answer.more };
+		});
 
 	function indexesView() {
 		return el("div", { class: "ns-indexes" }, [

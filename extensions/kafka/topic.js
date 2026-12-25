@@ -297,6 +297,7 @@ export function startTopic(kalem, t, app) {
 
 	function messages() {
 		const list = visible();
+		const chosen = records.find((record) => `${record.partition}:${record.offset}` === selected);
 		return [el("div", { class: "x-split" }, [el("div", { class: "x-split-main" }, [
 			controls(),
 			el("div", { class: "x-table-wrap kf-records" }, [
@@ -319,7 +320,7 @@ export function startTopic(kalem, t, app) {
 				]),
 				!loading && list.length === 0 ? el("div", { class: "x-empty-small", text: records.length === 0 ? t("No messages here.") : t("No message matches the filter.") }) : null,
 			]),
-			selected ? detail(records.find((record) => `${record.partition}:${record.offset}` === selected)) : null,
+			chosen ? detail(chosen) : null,
 		]), producing ? producer() : null])];
 	}
 
@@ -369,6 +370,7 @@ export function startTopic(kalem, t, app) {
 							try {
 								await kalem.call("deleteRecords", { id: target.id, topic: target.topic });
 								records = [];
+								selected = null;
 								await describe();
 								flash(t("Deleted"));
 							} catch (failure) {

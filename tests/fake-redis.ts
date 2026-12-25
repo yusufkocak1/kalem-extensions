@@ -141,7 +141,10 @@ export async function fakeRedis({ password = "" } = {}) {
 				const found = of(args[1], "string");
 				return found instanceof Failure ? found : (found?.value.length ?? 0);
 			}
+			case "EXISTS":
+				return get(args[1]) ? 1 : 0;
 			case "SET": {
+				if (get(args[1]) && args.slice(3).some((arg) => arg.toUpperCase() === "NX")) return null;
 				keys.set(args[1], { type: "string", value: args[2] });
 				if (!args.slice(3).some((arg) => arg.toUpperCase() === "KEEPTTL")) expiry.delete(ttlKey(args[1]));
 				return new Reply("OK");
@@ -260,6 +263,8 @@ export async function fakeRedis({ password = "" } = {}) {
 		socket.on("close", () => sockets.delete(socket));
 		const state = { db: 0, authed: false };
 		let buffer = Buffer.alloc(0);
+		// A client that leaves before its answer.
+		socket.on("error", () => undefined);
 		socket.on("data", (data) => {
 			buffer = Buffer.concat([buffer, data]);
 			for (;;) {

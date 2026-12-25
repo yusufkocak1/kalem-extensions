@@ -251,3 +251,32 @@ test("a merge that conflicts says which files and what to do, and the console sh
 	expect(output).not.toMatch(/[\x1b\r]|\[K/);
 	expect(errors).toEqual([]);
 });
+
+test("a file that changes while the commit message is typed joins the list, and Amend takes back the message it put there", async () => {
+	const folder = await repository();
+	await writeFile(join(folder, "a.txt"), "one\nTWO 2\n");
+	const { app, page, errors } = await launchIn(folder);
+	await page.setViewportSize({ width: 1500, height: 1000 });
+	const pane = await installSample(app, page, "git", "git", "Git");
+	await pane.getByRole("button", { name: "Trust…" }).click();
+	await pane.locator(".g-dialog").getByRole("button", { name: "Trust", exact: true }).click();
+	const files = pane.locator(".gp-file");
+	const message = pane.locator(".gp-message");
+	await expect(files).toHaveCount(1);
+	await message.click();
+	await page.keyboard.type("Fix the ");
+	await writeFile(join(folder, "b.txt"), "a debugging change\n");
+	await expect(files).toHaveCount(2, { timeout: 15_000 });
+	await page.keyboard.type("total");
+	await expect(message).toHaveValue("Fix the total");
+	await files.filter({ hasText: "b.txt" }).locator("input").uncheck();
+	await pane.getByRole("button", { name: "Commit", exact: true }).click();
+	await expect.poll(() => git(folder, "show", "--name-only", "--format=%s", "HEAD")).toBe("Fix the total\n\na.txt\n");
+	await expect(message).toHaveValue("");
+
+	await pane.getByLabel("Amend").check();
+	await expect(message).toHaveValue("Fix the total");
+	await pane.getByLabel("Amend").uncheck();
+	await expect(message).toHaveValue("");
+	expect(errors).toEqual([]);
+});

@@ -762,3 +762,53 @@ test("the projects of an opened folder are offered as configurations and added w
 		{ type: "maven", name: "api: mvn spring-boot:run", goals: "spring-boot:run", workingDir: "api" },
 	]);
 });
+
+test("a rerun waits for the run before it to end, a run.json in conflict is not written over, and a long output is trimmed", async () => {
+	test.setTimeout(120_000);
+	const folder = await tempDir("runs");
+	const file = join(folder, ".kalem", "run.json");
+	const port = await freePort();
+	await writeConfigs(folder, [
+		{ name: "Server", type: "command", commandLine: "node server.js" },
+		{ name: "Noisy", type: "command", commandLine: "node noisy.js" },
+	]);
+	const store = await readFile(file, "utf8");
+	await writeFile(
+		join(folder, "server.js"),
+		`const server = require("node:http").createServer((_, answer) => answer.end("ok"));
+server.on("error", (error) => { console.log("FAILED " + error.code); process.exit(1); });
+server.listen(${port}, () => console.log("UP " + process.pid));
+process.on("SIGTERM", () => setTimeout(() => process.exit(0), 1500));`,
+	);
+	await writeFile(join(folder, "noisy.js"), `for (let i = 1; i <= 30000; i++) console.log("\\u001b[32morder\\u001b[39m " + i);`);
+	const { app, page, errors } = await launchWith(folder);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const pane = await installRunner(app, page);
+	const output = pane.locator("#output");
+	await pane.locator("#selected").selectOption("Server");
+	await pane.locator("#run").click();
+	await expect(output).toContainText("UP ");
+	const first = await output.textContent();
+	await pane.locator("#rerun").click();
+	await expect(output).not.toHaveText(first ?? "");
+	await expect(output).toContainText(/UP \d+|FAILED/, { timeout: 15_000 });
+	await expect(pane.locator(".tab")).toHaveCount(2);
+	await expect(output).not.toContainText("FAILED");
+	await pane.locator("#stop").click();
+	await expect(output).toContainText("Stopped", { timeout: 15_000 });
+
+	await pane.locator("#selected").selectOption("Noisy");
+	await pane.locator("#run").click();
+	await expect(output).toContainText("order 30000", { timeout: 30_000 });
+	await expect(output).toContainText("The output before this is not shown any more.");
+	expect(await output.evaluate((box) => box.childElementCount)).toBeLessThan(14_000);
+
+	const conflict = `<<<<<<< HEAD\n${store}=======\n${store}>>>>>>> feature\n`;
+	await pane.locator("#edit").click();
+	await pane.locator("#form input").first().fill("Renamed");
+	await writeFile(file, conflict);
+	await pane.locator("#save").click();
+	await expect(pane.locator("#problems")).toContainText("run.json is not valid JSON");
+	expect(await readFile(file, "utf8")).toBe(conflict);
+	expect(errors).toEqual([]);
+});

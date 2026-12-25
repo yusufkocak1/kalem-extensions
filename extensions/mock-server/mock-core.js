@@ -54,13 +54,9 @@ export function normalizeServer(raw = {}) {
 	};
 }
 
+/** The servers of a mocks.json. Throws when it is not JSON, as after a merge: it is not to be written over. */
 export function parseStore(json) {
-	let raw;
-	try {
-		raw = JSON.parse(json || "{}");
-	} catch {
-		raw = {};
-	}
+	const raw = JSON.parse(json.trim() || "{}");
 	return { version: STORE_VERSION, servers: (Array.isArray(raw.servers) ? raw.servers : []).map(normalizeServer) };
 }
 

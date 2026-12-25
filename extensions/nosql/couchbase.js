@@ -1,5 +1,7 @@
 /** Couchbase Server (and Capella) through its REST APIs: cluster management for buckets, scopes and collections, and the query service for documents and SQL++. */
 
+import { exactJson } from "./layout-json.js";
+
 export const quoteName = (name) => `\`${String(name).replaceAll("`", "``")}\``;
 export const keyspace = (bucket, scope = "_default", collection = "_default") => `${quoteName(bucket)}.${quoteName(scope)}.${quoteName(collection)}`;
 
@@ -26,7 +28,7 @@ export function couchbaseClient(kalem, connection, password, t) {
 	const { management, query } = endpoints(connection);
 	const auth = connection.user ? { Authorization: `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${connection.user}:${password ?? ""}`)))}` } : {};
 
-	async function call(url, init = {}) {
+	async function call(url, init = {}, parse = JSON.parse) {
 		let response;
 		try {
 			response = await kalem.http.fetch(url, { ...init, headers: { Accept: "application/json", ...auth, ...(init.headers ?? {}) }, timeoutMs: init.timeoutMs ?? 30_000 });
@@ -36,7 +38,7 @@ export function couchbaseClient(kalem, connection, password, t) {
 		if (response.status === 401) throw new Error(t("Couchbase refused the user name or password."));
 		let body = null;
 		try {
-			body = response.body ? JSON.parse(response.body) : null;
+			body = response.body ? parse(response.body) : null;
 		} catch {
 			if (!response.ok) throw new Error(`${response.status} ${response.statusText}: ${response.body.slice(0, 300)}`);
 			throw new Error(t("{0} is not answering as Couchbase does.", url));
@@ -58,7 +60,7 @@ export function couchbaseClient(kalem, connection, password, t) {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ statement, ...(args ? { args } : {}), ...(readonly ? { readonly: true } : {}), timeout, client_context_id: `kalem-${started}` }),
 			timeoutMs: 90_000,
-		});
+		}, exactJson);
 		if (body?.errors?.length) {
 			const [first] = body.errors;
 			throw Object.assign(new Error(`${first.msg}${first.code ? ` (${first.code})` : ""}`), { code: first.code });

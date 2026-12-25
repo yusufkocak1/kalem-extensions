@@ -40,7 +40,8 @@ export function startPane(kalem, t, app) {
 	let loading = false;
 	let error = "";
 	let notice = "";
-	let adding = false;
+	/** What is typed for the repository being added, or null. */
+	let adding = null;
 	/** Why the helm program itself cannot be run. */
 	let missing = "";
 	let last = "";
@@ -79,14 +80,20 @@ export function startPane(kalem, t, app) {
 		if (!missing) await openContext(selected.context, selected.namespace);
 	}
 
+	let opened = 0;
 	async function openContext(name, namespace = "") {
+		const mine = ++opened;
 		selected = { ...selected, context: name, namespace };
 		cluster = null;
+		// The rows of the cluster left behind go at once: their buttons would act on the new one.
+		releases = [];
 		await guarded(async () => {
-			cluster = await kalem.call("cluster", { context: name });
+			const found = await kalem.call("cluster", { context: name });
+			if (mine !== opened) return;
+			cluster = found;
 			if (!selected.namespace || (selected.namespace !== "*" && !cluster.namespaces.includes(selected.namespace))) selected.namespace = cluster.namespace;
 		});
-		await load();
+		if (mine === opened) await load();
 	}
 
 	/** Only the latest search is shown: an answer that comes after a newer one is dropped. */
@@ -96,9 +103,14 @@ export function startPane(kalem, t, app) {
 		if (mine === asked) results = found;
 	}
 
+	let loads = 0;
 	async function load({ quiet = false } = {}) {
+		const mine = ++loads;
 		void kalem.call("select", selected);
-		if (selected.view === "releases" && cluster) await guarded(async () => (releases = await kalem.call("releases", target())), { quiet });
+		if (selected.view === "releases" && cluster) await guarded(async () => {
+			const found = await kalem.call("releases", target());
+			if (mine === loads) releases = found;
+		}, { quiet });
 		else if (selected.view === "charts") await guarded(async () => {
 			repos = await kalem.call("repos");
 			if (repos.length > 0) await search();
@@ -176,14 +188,14 @@ export function startPane(kalem, t, app) {
 	// --- Charts from repositories --------------------------------------------------------------
 
 	function repoForm() {
-		const values = { name: "", url: "", username: "", password: "" };
-		const input = (key, label, extra = {}) => el("input", { class: "k-input", "aria-label": label, placeholder: label, oninput: (event) => (values[key] = event.target.value), ...extra });
+		const values = adding;
+		const input = (key, label, extra = {}) => el("input", { class: "k-input", "aria-label": label, placeholder: label, value: values[key], oninput: (event) => (values[key] = event.target.value), ...extra });
 		const add = async () => {
 			if (!values.name.trim() || !values.url.trim()) return;
 			const out = await guarded(() => kalem.call("repoAdd", values));
 			if (out !== null) {
 				notice = out;
-				adding = false;
+				adding = null;
 				await load({ quiet: true });
 			}
 		};
@@ -193,7 +205,7 @@ export function startPane(kalem, t, app) {
 			input("username", t("User (optional)")),
 			input("password", t("Password (optional)"), { type: "password" }),
 			button(t("Add"), add, "primary small", "plus"),
-			button(t("Cancel"), () => ((adding = false), render()), "ghost small"),
+			button(t("Cancel"), () => ((adding = null), render()), "ghost small"),
 		]);
 	}
 
@@ -212,7 +224,7 @@ export function startPane(kalem, t, app) {
 						}),
 					]),
 				),
-				adding || repos.length === 0 ? null : button(t("Add a repository"), () => ((adding = true), render()), "small ghost", "plus"),
+				adding || repos.length === 0 ? null : button(t("Add a repository"), () => ((adding = { name: "", url: "", username: "", password: "" }), render()), "small ghost", "plus"),
 				repos.length > 0 ? button(t("Update"), async () => {
 					const out = await guarded(() => kalem.call("repoUpdate"));
 					if (out !== null) notice = t("The repositories are up to date.");
@@ -225,7 +237,7 @@ export function startPane(kalem, t, app) {
 						el("div", { class: "k-empty-icon" }, [icon("package")]),
 						el("strong", { text: t("No chart repository yet") }),
 						el("p", { text: t("Add your company's chart repository, or a public one such as bitnami (https://charts.bitnami.com/bitnami).") }),
-						adding ? null : button(t("Add a repository"), () => ((adding = true), render()), "primary", "plus"),
+						adding ? null : button(t("Add a repository"), () => ((adding = { name: "", url: "", username: "", password: "" }), render()), "primary", "plus"),
 					])
 				: el("div", { class: "x-table-wrap hm-wrap" }, [
 						el("div", { class: "hm-search" }, [

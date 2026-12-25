@@ -1,4 +1,5 @@
 import { button, bytes, confirmButton, copyText, el, held, icon, iconButton, mount, prettyJson } from "./dom.js";
+import { layoutJson } from "./layout-json.js";
 import { textOf } from "./redis.js";
 import { ttlText, typeBadge } from "./pane.js";
 
@@ -16,11 +17,23 @@ export function startKey(kalem, t, app) {
 	let renaming = false;
 	let items = [];
 	let more = null;
+	/** What is typed and not saved yet, by field: the page is drawn again under it. */
+	let drafts = {};
+
+	const select = (next) => {
+		selected = next;
+		drafts = {};
+	};
+	const keep = (name, input) => {
+		input.value = drafts[name] ?? input.value;
+		input.addEventListener("input", () => (drafts[name] = input.value));
+		return input;
+	};
 
 	kalem.onEditorData(async (data) => {
 		target = data;
 		items = [];
-		selected = null;
+		select(null);
 		const state = await kalem.call("state");
 		const connection = state.connections.find((each) => each.id === target.id);
 		readOnly = connection?.readOnly === true;
@@ -54,7 +67,7 @@ export function startKey(kalem, t, app) {
 		render();
 	}
 
-	async function write(commands, message) {
+	async function write(commands, message, saved = () => select(null)) {
 		error = "";
 		try {
 			const replies = await kalem.call("write", { id: target.id, db, commands });
@@ -64,7 +77,7 @@ export function startKey(kalem, t, app) {
 				status = "";
 				render();
 			}, 2500);
-			selected = null;
+			saved();
 			await load();
 		} catch (failure) {
 			error = failure.message;
@@ -75,15 +88,17 @@ export function startKey(kalem, t, app) {
 	const key = () => target.key;
 
 	function ttlControl() {
-		const input = el("input", { class: "k-input rd-ttl-input", type: "number", min: "1", placeholder: t("seconds"), "aria-label": t("Time to live in seconds") });
+		const input = keep("ttl", el("input", { class: "k-input rd-ttl-input", type: "number", min: "1", placeholder: t("seconds"), "aria-label": t("Time to live in seconds") }));
+		// The value being typed is not this change's: it stays.
+		const saved = () => (typeof selected === "number" ? select(null) : delete drafts.ttl);
 		return el("div", { class: "x-inline rd-ttl" }, [
 			el("span", { class: "k-muted", text: info.ttl >= 0 ? t("Expires in {0}", ttlText(info.ttl)) : t("No expiry") }),
 			readOnly
 				? null
 				: [
 						input,
-						button(t("Set TTL"), () => Number(input.value) > 0 && write([["EXPIRE", key(), String(Math.round(Number(input.value)))]]), "small"),
-						info.ttl >= 0 ? button(t("Persist"), () => write([["PERSIST", key()]]), "small ghost") : null,
+						button(t("Set TTL"), () => Number(input.value) > 0 && write([["EXPIRE", key(), String(Math.round(Number(input.value)))]], undefined, saved), "small"),
+						info.ttl >= 0 ? button(t("Persist"), () => write([["PERSIST", key()]], undefined, saved), "small ghost") : null,
 					],
 		]);
 	}
@@ -94,6 +109,7 @@ export function startKey(kalem, t, app) {
 		const json = prettyJson(text);
 		const area = el("textarea", { class: "k-textarea k-mono rd-value", spellcheck: "false", readonly: readOnly || unsafe, "aria-label": t("Value") });
 		area.value = pretty && json !== null ? json : text;
+		keep("text", area);
 		return el("div", { class: "rd-string" }, [
 			unsafe
 				? el("div", { class: "k-notice warn x-notice" }, [
@@ -103,7 +119,11 @@ export function startKey(kalem, t, app) {
 				: null,
 			area,
 			el("div", { class: "x-inline" }, [
-				json !== null ? el("label", { class: "k-check x-check" }, [el("input", { type: "checkbox", checked: pretty, onchange: (event) => ((pretty = event.target.checked), render()) }), el("span", { text: t("Format JSON") })]) : null,
+				json !== null ? el("label", { class: "k-check x-check" }, [el("input", { type: "checkbox", checked: pretty, onchange: (event) => {
+					pretty = event.target.checked;
+					if (pretty && drafts.text !== undefined) drafts.text = prettyJson(drafts.text) ?? drafts.text;
+					render();
+				} }), el("span", { text: t("Format JSON") })]) : null,
 				el("span", { class: "k-spacer" }),
 				button(t("Copy"), () => copyText(area.value) && ((status = t("Copied")), render()), "small ghost", "copy"),
 				readOnly || unsafe
@@ -112,7 +132,7 @@ export function startKey(kalem, t, app) {
 							let next = area.value;
 							if (json !== null && pretty) {
 								try {
-									next = JSON.stringify(JSON.parse(next));
+									next = layoutJson(next, "");
 								} catch {
 									// Saved as typed.
 								}
@@ -148,7 +168,7 @@ export function startKey(kalem, t, app) {
 				? el("textarea", { class: "k-textarea k-mono rd-item-value", rows: 4, spellcheck: "false", "aria-label": label })
 				: el("input", { class: "k-input k-mono", "aria-label": label, placeholder: label });
 			input.value = value;
-			inputs[name] = input;
+			inputs[name] = keep(name, input);
 			return el("div", { class: "x-field" }, [el("label", { text: label }), input]);
 		};
 		const v = (name) => inputs[name].value;
@@ -209,7 +229,7 @@ export function startKey(kalem, t, app) {
 				item ? button(t("Copy"), () => copyText(cells[type](item).at(-1)) && ((status = t("Copied")), render()), "small ghost", "copy") : null,
 				el("span", { class: "k-spacer" }),
 				!readOnly && remove ? confirmButton("trash", t("Delete"), t("Delete?"), remove) : null,
-				button(t("Close"), () => ((selected = null), render()), "small ghost"),
+				button(t("Close"), () => (select(null), render()), "small ghost"),
 			]),
 		]);
 	}
@@ -226,7 +246,7 @@ export function startKey(kalem, t, app) {
 						items.map((item, index) =>
 							el(
 								"tr",
-								{ class: "clickable", "aria-selected": String(selected === index), onclick: () => ((selected = index), render()) },
+								{ class: "clickable", "aria-selected": String(selected === index), onclick: () => selected !== index && (select(index), render()) },
 								cells[type](item).map((text, column) => el("td", { class: `${column === 0 && type !== "set" ? "x-mono" : ""}`, title: text.length > 80 ? text.slice(0, 2000) : null, text })),
 							),
 						),
@@ -237,7 +257,7 @@ export function startKey(kalem, t, app) {
 				el("span", { class: "k-muted k-small", text: t("{0} of {1}", items.length, info.length) }),
 				more ? button(t("Load more"), () => load(more), "small ghost") : null,
 				el("span", { class: "k-spacer" }),
-				readOnly ? null : button(t("Add"), () => ((selected = "new"), render()), "small", "plus"),
+				readOnly ? null : button(t("Add"), () => (select("new"), render()), "small", "plus"),
 			]),
 			selected !== null ? itemEditor() : null,
 		]);
@@ -254,7 +274,7 @@ export function startKey(kalem, t, app) {
 	function render() {
 		if (held(render)) return;
 		if (!target) return;
-		const renameInput = el("input", { class: "k-input k-mono", value: target.key, "aria-label": t("New name") });
+		const renameInput = keep("name", el("input", { class: "k-input k-mono", value: target.key, "aria-label": t("New name") }));
 		mount(app,
 			el("div", { class: "k-toolbar x-toolbar rd-key-toolbar" }, [
 				info ? typeBadge(info.type) : null,
@@ -270,14 +290,14 @@ export function startKey(kalem, t, app) {
 									await kalem.call("renamed", { id: target.id, db, from: target.key, to: next });
 								}
 							}, "primary small"),
-							button(t("Cancel"), () => ((renaming = false), render()), "ghost small"),
+							button(t("Cancel"), () => ((renaming = false), delete drafts.name, render()), "ghost small"),
 						])
 					: el("span", { class: "x-title k-mono", text: target.key, title: target.key }),
 				el("span", { class: "k-badge rd-key-db", text: `db${db}` }),
 				el("span", { class: "k-spacer" }),
 				status ? el("span", { class: "k-badge ok", role: "status", text: status }) : null,
 				loading ? el("span", { class: "k-spinner" }) : null,
-				iconButton("refresh", t("Refresh"), () => load()),
+				iconButton("refresh", t("Refresh"), () => (select(null), load())),
 				iconButton("copy", t("Copy the key's name"), () => copyText(target.key) && ((status = t("Copied")), render())),
 				readOnly || renaming || !info || info.type === "none" ? null : iconButton("rename", t("Rename"), () => ((renaming = true), render())),
 				readOnly || !info || info.type === "none" ? null : confirmButton("trash", t("Delete the key"), t("Delete?"), () => write([["UNLINK", target.key]], t("Deleted"))),

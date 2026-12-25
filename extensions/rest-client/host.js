@@ -6,6 +6,9 @@ import { describeCase, doubts, editSuites, pick } from "./test-edits.js";
 import { report, runSuite } from "./testing.js";
 
 const MAX_HISTORY = 50;
+/** What the history keeps of the extension's 5 MB: a body longer than HISTORY_TEXT is left out of it. */
+const HISTORY_BYTES = 2_000_000;
+const HISTORY_TEXT = 500_000;
 const MAX_TOOL_BODY = 30_000;
 const SUITE = "suite:";
 
@@ -39,20 +42,35 @@ export async function activate(kalem) {
 		return { response, time, size: new TextEncoder().encode(response.body).byteLength };
 	}
 
+	/** Keeps what fits: a history that does not is no reason to hold the answer back. */
+	async function remember(entry) {
+		let history = [entry, ...(await read("history", []))].slice(0, MAX_HISTORY);
+		let bytes = JSON.stringify(history).length;
+		while (bytes > HISTORY_BYTES && history.length > 1) bytes -= JSON.stringify(history.pop()).length;
+		while (history.length > 0) {
+			try {
+				await kalem.storage.set("history", history);
+				return;
+			} catch {
+				history = history.slice(0, Math.floor(history.length / 2));
+			}
+		}
+	}
+
 	async function send(raw, environment) {
 		const request = normalize(raw);
 		const resolved = resolveRequest(request, await environmentVars(environment));
 		if (resolved.url === "") throw new Error("Give the request an address.");
 		const { response, time, size } = await fetchTimed(resolved);
-		const history = await read("history", []);
-		history.unshift({
+		const cut = request.body.text.length > HISTORY_TEXT;
+		await remember({
 			id: `${Date.now()}`,
 			at: Date.now(),
 			status: response.status,
 			time,
-			request: { ...request, id: `h${Date.now()}` },
+			...(cut ? { cut } : {}),
+			request: { ...request, id: `h${Date.now()}`, ...(cut ? { body: { ...request.body, text: "" } } : {}) },
 		});
-		await kalem.storage.set("history", history.slice(0, MAX_HISTORY));
 		return { ...response, time, size, sent: resolved };
 	}
 
@@ -110,7 +128,11 @@ export async function activate(kalem) {
 		await kalem.storage.set("environment", input?.environment ?? null);
 		return state();
 	});
-	const store = createStore(kalem.storage);
+	const store = createStore(kalem.storage, async () => {
+		const history = await read("history", []);
+		if (history.length > 0) await kalem.storage.set("history", history.slice(0, Math.floor(history.length / 2)));
+		return history.length > 0;
+	});
 	async function readSuites() {
 		const index = await store.read("suites", []);
 		return (await Promise.all(index.map((id) => store.read(`${SUITE}${id}`, null)))).filter((each) => each !== null);

@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { exactJson } from "../shared/layout-json.js";
 
 // A stand-in Couchbase Server for the NoSQL extension's tests: the management REST API (pools,
 // buckets, scopes) and a query service that understands the SQL++ statements the extension sends,
@@ -100,7 +101,7 @@ export async function fakeCouchbase(buckets: Record<string, Record<string, Recor
 				return json(200, { uid: "1", scopes: Object.entries(bucket).map(([name, collections]) => ({ name, uid: "0", collections: Object.keys(collections).map((each) => ({ name: each, uid: "0" })) })) });
 			}
 			if (url.pathname === "/query/service" && request.method === "POST") {
-				const input = JSON.parse(body);
+				const input = exactJson(body);
 				try {
 					const results = query(String(input.statement), input.args ?? [], input.readonly === true);
 					return json(200, { requestID: "r1", results, status: "success", metrics: { elapsedTime: "1.2ms", executionTime: "1.1ms", resultCount: results.length, ...(/^(UPSERT|DELETE)/i.test(input.statement) ? { mutationCount: 1 } : {}) } });

@@ -5,6 +5,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { fakeS3 } from "./fake-s3.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
+import { PANE, expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 async function newConnection(pane: import("@playwright/test").FrameLocator, s3: Awaited<ReturnType<typeof fakeS3>>, { name, secret, readOnly = false }: { name: string; secret: string; readOnly?: boolean }) {
@@ -27,6 +28,7 @@ test("the S3 extension browses buckets like folders, edits text files, renames, 
 	await expect(pane.locator(".k-empty")).toContainText("Connect to S3");
 
 	await newConnection(pane, s3, { name: "Reports", secret: "wrong" });
+	await expectFitsSidePanel(pane, "S3 form", PANE);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toContainText("SignatureDoesNotMatch", { timeout: 40_000 });
 	await pane.getByLabel("Secret key", { exact: true }).fill(s3.secretKey);
@@ -81,6 +83,20 @@ test("the S3 extension browses buckets like folders, edits text files, renames, 
 	await bucket.getByRole("button", { name: "Upload files…" }).click();
 	await expect(rows.locator(".fb-name")).toHaveText(["data.csv", "notes.md", "summary.json"]);
 	expect(s3.object("reports", "2026/11/notes.md")?.body.toString()).toBe("# Notes\n");
+
+	await writeFile(local, "# Other notes\n");
+	await bucket.getByRole("button", { name: "Upload files…" }).click();
+	const question = bucket.getByRole("alertdialog");
+	await expect(question).toContainText("notes.md is already here. Replace it?");
+	expect(s3.object("reports", "2026/11/notes.md")?.body.toString()).toBe("# Notes\n");
+	await question.getByRole("button", { name: "Replace" }).click();
+	await expect.poll(() => s3.object("reports", "2026/11/notes.md")?.body.toString()).toBe("# Other notes\n");
+	await rows.filter({ hasText: "notes.md" }).click();
+	await bucket.getByRole("button", { name: "Rename" }).click();
+	await bucket.getByLabel("New name").fill("data.csv");
+	await bucket.getByLabel("New name").press("Enter");
+	await expect(bucket.locator(".k-notice.error")).toContainText("data.csv is already here.");
+	expect(s3.object("reports", "2026/11/data.csv")?.body.toString()).toContain("amount");
 
 	await bucket.getByRole("button", { name: "New folder" }).click();
 	expect((await bucket.locator(".fb-create").boundingBox())?.height).toBeLessThan(60);

@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import type { FrameLocator } from "@playwright/test";
@@ -224,5 +224,43 @@ test("the Mock Server imports routes from an OpenAPI document with their example
 	await expect(items).toHaveCount(4);
 	await mocks.getByRole("button", { name: "Delete the route?" }).click();
 	await expect(items).toHaveCount(3);
+	expect(errors).toEqual([]);
+});
+
+test("a mocks.json left in conflict is not written over, and the filter keeps what is typed while requests arrive", async () => {
+	const folder = await tempDir("mocks");
+	const file = join(folder, ".kalem", "mocks.json");
+	const port = await freePort();
+	const store = JSON.stringify({ version: 1, servers: [{ id: "a", name: "Team mock", port, routes: [] }] }, null, "\t");
+	const conflict = `<<<<<<< HEAD\n${store}\n=======\n${store}\n>>>>>>> feature\n`;
+	await mkdir(join(folder, ".kalem"));
+	await writeFile(file, conflict);
+	const { app, page, errors } = await launchIn(folder);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const mocks = await installSample(app, page, "mock-server", "mocks", "Mock Server");
+	await expect(mocks.locator(".k-empty")).toContainText("mocks.json is not valid JSON");
+	await expect(mocks.getByRole("button", { name: "Create a mock server" })).toHaveCount(0);
+	expect(await readFile(file, "utf8")).toBe(conflict);
+	await writeFile(file, store);
+	await mocks.getByRole("button", { name: "Read again" }).click();
+	await expect(mocks.locator(".mk-server-select")).toContainText("Team mock");
+
+	await writeFile(file, conflict);
+	await mocks.getByRole("button", { name: "New mock server" }).click();
+	await expect(mocks.locator(".mk-notice")).toContainText("mocks.json is not valid JSON");
+	expect(await readFile(file, "utf8")).toBe(conflict);
+	await writeFile(file, store);
+
+	await mocks.getByRole("button", { name: "Start" }).click();
+	await expect(mocks.locator(".mk-url")).toBeVisible({ timeout: 60_000 });
+	await mocks.locator('[data-view="requests"]').click();
+	const filter = mocks.locator(".mk-filter");
+	await filter.click();
+	for (const [at, letter] of [..."orders/1"].entries()) {
+		await page.keyboard.type(letter);
+		await fetch(`http://127.0.0.1:${port}/orders/1${at}`);
+		await expect(mocks.locator(".mk-entry")).toHaveCount(at + 1);
+	}
+	await expect(filter).toHaveValue("orders/1");
 	expect(errors).toEqual([]);
 });

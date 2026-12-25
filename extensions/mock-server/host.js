@@ -21,6 +21,8 @@ export async function activate(kalem) {
 
 	let folder = null;
 	let servers = [];
+	/** The path of a mocks.json that cannot be read, or null. */
+	let broken = null;
 	/** id → { status: "starting" | "running" | "failed", port, error } */
 	const running = new Map();
 	const log = [];
@@ -30,22 +32,36 @@ export async function activate(kalem) {
 
 	const storeFile = () => (folder === null ? null : join(folder, ".kalem", "mocks.json"));
 
+	async function readStore() {
+		const file = storeFile();
+		if (file === null) return parseStore(JSON.stringify((await kalem.storage.get("store")) ?? {})).servers;
+		if (!(await kalem.fs.exists(file))) return [];
+		const text = await kalem.fs.readText(file);
+		try {
+			return parseStore(text).servers;
+		} catch {
+			throw new Error(t("{0} is not valid JSON, perhaps after a merge. Nothing is written to it until it is put right.", file));
+		}
+	}
+
 	async function load() {
 		const folders = await kalem.workspace.folders();
+		const before = folder;
 		folder = folders[0] ?? null;
-		const file = storeFile();
-		if (file !== null && (await kalem.fs.exists(file))) {
-			servers = parseStore(await kalem.fs.readText(file)).servers;
-		} else if (file === null) {
-			servers = parseStore(JSON.stringify((await kalem.storage.get("store")) ?? {})).servers;
-		} else {
-			servers = [];
+		broken = null;
+		try {
+			servers = await readStore();
+		} catch {
+			broken = storeFile();
+			if (folder !== before) servers = [];
 		}
 	}
 
 	async function save() {
 		const store = { version: STORE_VERSION, servers };
 		const file = storeFile();
+		await readStore();
+		broken = null;
 		if (file === null) await kalem.storage.set("store", store);
 		else await kalem.fs.writeText(file, `${JSON.stringify(store, null, "\t")}\n`);
 		await push();
@@ -70,6 +86,7 @@ export async function activate(kalem) {
 	const snapshot = () => ({
 		folder,
 		servers,
+		broken,
 		running: Object.fromEntries(running),
 		methods: METHODS,
 	});
@@ -286,29 +303,35 @@ export async function activate(kalem) {
 	}
 
 	const ui = (name, handler) => kalem.ui.handle(name, handler);
+	/** One that changes the mocks: refused before anything changes when their file cannot be read. */
+	const change = (name, handler) =>
+		ui(name, async (input) => {
+			await readStore();
+			return handler(input);
+		});
 	await ui("state", async () => {
 		await load();
 		return { ...snapshot(), log };
 	});
-	await ui("saveServer", saveServer);
-	await ui("newServer", async () => {
+	await change("saveServer", saveServer);
+	await change("newServer", async () => {
 		const used = new Set(servers.map((each) => each.port));
 		let port = 8089;
 		while (used.has(port)) port++;
 		return saveServer({ name: servers.length === 0 ? "Mock" : `Mock ${servers.length + 1}`, port });
 	});
-	await ui("deleteServer", async (id) => {
+	await change("deleteServer", async (id) => {
 		await stop(id).catch(() => {});
 		servers = servers.filter((each) => each.id !== id);
 		await save();
 	});
-	await ui("saveRoute", saveRoute);
-	await ui("deleteRoute", async ({ server: key, route }) => {
+	await change("saveRoute", saveRoute);
+	await change("deleteRoute", async ({ server: key, route }) => {
 		const server = serverOf(key);
 		server.routes = server.routes.filter((each) => each.id !== route);
 		await save();
 	});
-	await ui("moveRoute", async ({ server: key, route, by }) => {
+	await change("moveRoute", async ({ server: key, route, by }) => {
 		const server = serverOf(key);
 		const from = server.routes.findIndex((each) => each.id === route);
 		const to = Math.max(0, Math.min(server.routes.length - 1, from + Number(by)));
@@ -324,7 +347,7 @@ export async function activate(kalem) {
 	await ui("clearLog", async () => {
 		log.length = 0;
 	});
-	await ui("entryToRoute", async ({ entry: id, server: key }) => {
+	await change("entryToRoute", async ({ entry: id, server: key }) => {
 		const entry = log.find((each) => each.id === id);
 		if (entry === undefined || entry.response === null) throw new Error(t("That request has no response yet."));
 		const route = routeFromEntry(entry);
@@ -333,7 +356,7 @@ export async function activate(kalem) {
 		await save();
 		return route;
 	});
-	await ui("importOpenApi", async ({ server: key, text }) => {
+	await change("importOpenApi", async ({ server: key, text }) => {
 		let source = text;
 		if (source === undefined || source === null) {
 			const path = await kalem.ui.pickPath({ title: t("Import OpenAPI…") });
@@ -381,6 +404,7 @@ export async function activate(kalem) {
 		},
 		async () => {
 			await load();
+			if (broken !== null) return `${broken} is not valid JSON (a merge conflict?): the mocks cannot be read until it is put right.`;
 			if (servers.length === 0) return "There is no mock server yet.";
 			return servers
 				.map((server) => {

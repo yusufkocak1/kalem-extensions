@@ -6,6 +6,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, stubOpenDialog, tempDir } from "./launch.js";
 import { centralJars, fakeMaven } from "./maven.js";
+import { PANE, expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 const SERVER = ["org.apache.sshd:sshd-core:2.20.1", "org.apache.sshd:sshd-common:2.20.1", "org.apache.sshd:sshd-sftp:2.20.1", "org.slf4j:slf4j-api:2.0.20"];
@@ -64,6 +65,7 @@ test("the SSH extension browses a server's files, edits them, uploads, downloads
 	const { app, page, errors, server, pane } = await setUp();
 	await expect(pane.locator(".k-empty")).toContainText("Connect to a server over SSH");
 	await newConnection(pane, server.port, { name: "App", password: "wrong" });
+	await expectFitsSidePanel(pane, "SSH form", PANE);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toContainText("Authentication failed", { timeout: 60_000 });
 	await pane.getByLabel("Password", { exact: true }).fill("secret");
@@ -149,6 +151,56 @@ test("the SSH extension browses a server's files, edits them, uploads, downloads
 	await pane.getByLabel("Password", { exact: true }).fill("secret");
 	await pane.getByLabel("Password", { exact: true }).press("Enter");
 	await expect(pane.locator(".x-error-row")).toContainText("The server's host key is not the one Kalem saw before");
+	expect(errors).toEqual([]);
+});
+
+test("an SSH file is replaced only after a yes, unsaved text outlives a second open and a failed action says why", async () => {
+	test.setTimeout(150_000);
+	const { app, page, errors, server, pane } = await setUp();
+	await newConnection(pane, server.port, { name: "App", password: "secret", save: true });
+	await pane.getByRole("button", { name: "Save", exact: true }).click();
+	await pane.locator(".ssh-connection").click();
+	const files = editorFrame(page, "App");
+	const rows = files.locator(".fb-entry");
+	await expect(rows.filter({ hasText: "notes.txt" })).toBeVisible({ timeout: 60_000 });
+	const notes = () => readFile(join(server.root, "notes.txt"), "utf8");
+
+	await files.getByRole("button", { name: "New folder" }).click();
+	await files.getByLabel("Folder name").fill("logs");
+	await files.getByLabel("Folder name").press("Enter");
+	await expect(files.locator(".k-notice.error")).toBeVisible();
+	await files.getByRole("button", { name: "Refresh" }).click();
+	await expect(files.locator(".k-notice.error")).toHaveCount(0);
+
+	const local = join(await tempDir("ssh-up"), "notes.txt");
+	await writeFile(local, "another file of that name");
+	await stubOpenDialog(app, [local]);
+	const question = files.getByRole("alertdialog");
+	await files.getByRole("button", { name: "Upload files…" }).click();
+	await expect(question).toContainText("notes.txt is already here. Replace it?");
+	await question.getByRole("button", { name: "Cancel" }).click();
+	await expect(question).toHaveCount(0);
+	expect(await notes()).toBe("remember the milk");
+	await files.getByRole("button", { name: "Upload files…" }).click();
+	await question.getByRole("button", { name: "Replace" }).click();
+	await expect(files.locator(".fb-status")).toHaveText("Uploaded notes.txt");
+	expect(await notes()).toBe("another file of that name");
+
+	await rows.filter({ hasText: "notes.txt" }).click();
+	await files.getByRole("button", { name: "Rename" }).click();
+	await files.getByLabel("New name").fill("etc");
+	await files.getByLabel("New name").press("Enter");
+	await expect(files.locator(".k-notice.error")).toContainText("etc is already here.");
+
+	await rows.filter({ hasText: "notes.txt" }).dblclick();
+	const file = editorFrame(page, "notes.txt");
+	await expect(file.getByLabel("Contents")).toHaveValue("another file of that name");
+	await file.getByLabel("Contents").fill("typed, not saved");
+	await page.locator(".doc-tab", { hasText: "App" }).first().click();
+	await rows.filter({ hasText: "notes.txt" }).dblclick();
+	await expect(page.locator(".doc-tab.active, .doc-tab[aria-selected=true]")).toContainText("notes.txt");
+	await expect(file.locator(".k-badge.warn")).toHaveText("Not saved");
+	await expect(file.getByLabel("Contents")).toHaveValue("typed, not saved");
 	expect(errors).toEqual([]);
 });
 

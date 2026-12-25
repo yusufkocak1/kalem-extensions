@@ -5,7 +5,7 @@ import { fakeKafkaServices } from "./fake-kafka-services.js";
 import { brokerJars, kafkaBroker } from "./kafka-broker.js";
 import { launch, tempDir } from "./launch.js";
 import { centralJars, fakeMaven } from "./maven.js";
-import { expectFitsSidePanel } from "./narrow.js";
+import { PANE, expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 const LIBRARIES = [
@@ -45,6 +45,7 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	const { page, errors, broker, pane } = await setUp();
 	await expect(pane.locator(".k-empty")).toContainText("Connect to Kafka");
 	await newConnection(pane, "127.0.0.1:1", "Nowhere");
+	await expectFitsSidePanel(pane, "Kafka form", PANE);
 	await pane.getByLabel("More client properties").fill("default.api.timeout.ms=3000\nrequest.timeout.ms=2000");
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result.error")).toBeVisible({ timeout: 120_000 });
@@ -70,7 +71,7 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	await topic.getByRole("button", { name: "Send a message" }).click();
 	await topic.getByLabel("Key (optional)").fill("o-1");
 	await topic.getByLabel("Partition to send to").selectOption("0");
-	await topic.getByLabel("Value", { exact: true }).fill('{"id":1,"total":42}');
+	await topic.getByLabel("Value", { exact: true }).fill('{"id":9007199254740993,"total":1.10}');
 	await topic.getByLabel("Headers, one name=value per line").fill("source=kalem");
 	await topic.getByRole("button", { name: "Send", exact: true }).click();
 	await expect(topic.locator(".k-badge.ok")).toHaveText("Sent to partition 0 at offset 0");
@@ -84,7 +85,7 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	const rows = topic.locator(".kf-record");
 	await expect(rows).toHaveCount(2);
 	await rows.filter({ hasText: "o-1" }).click();
-	await expect(topic.locator(".kf-value")).toHaveText('{\n  "id": 1,\n  "total": 42\n}');
+	await expect(topic.locator(".kf-value")).toHaveText('{\n  "id": 9007199254740993,\n  "total": 1.10\n}');
 	await expect(topic.locator(".kf-detail")).toContainText("source");
 	await expectFitsSidePanel(topic, "Kafka messages");
 	await topic.getByLabel("Filter by key, value or header").fill("sipariş");
@@ -130,6 +131,12 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	await expect(group.locator(".kf-offsets tbody tr")).toHaveText(["orders0121"]);
 	await expect(group.locator(".x-empty-small")).toHaveText("No consumer is running in this group.");
 	await expectFitsSidePanel(group, "Kafka group");
+	// A time not given yet would be 1970: the beginning.
+	const move = group.getByRole("button", { name: "Move", exact: true });
+	await group.getByLabel("To", { exact: true }).selectOption("timestamp");
+	await expect(move).toBeDisabled();
+	await group.getByLabel("Time", { exact: true }).fill("2026-11-20T10:00:01");
+	await expect(move).toBeEnabled();
 	await group.getByLabel("To", { exact: true }).selectOption("latest");
 	await group.getByRole("button", { name: "Move", exact: true }).click();
 	await expect(group.locator(".x-toolbar")).toContainText("Total lag 1");
@@ -139,6 +146,14 @@ test("the Kafka extension creates a topic, sends and reads messages, shows parti
 	await expect(pane.locator(".kf-group")).toContainText("lag 0");
 
 	await page.locator(".doc-tab", { hasText: "orders" }).click();
+	await topic.getByRole("tab", { name: "Messages" }).click();
+	await rows.first().click();
+	await expect(topic.locator(".kf-detail")).toBeVisible();
+	await topic.getByRole("tab", { name: "Partitions" }).click();
+	await topic.getByRole("button", { name: "Delete all messages" }).click();
+	await topic.getByRole("button", { name: "Delete all messages?" }).click();
+	await topic.getByRole("tab", { name: "Messages" }).click();
+	await expect(topic.locator(".x-empty-small")).toHaveText("No messages here.");
 	await topic.getByRole("tab", { name: "Partitions" }).click();
 	await topic.getByRole("button", { name: "Delete the topic" }).click();
 	await topic.getByRole("button", { name: "Delete the topic?" }).click();

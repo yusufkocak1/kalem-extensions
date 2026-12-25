@@ -1,7 +1,7 @@
 {
   "id": "kalem.s3",
   "name": "S3",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A file manager for AWS S3, MinIO and the like: open and edit text files, upload, download and copy links that work for a week. Connections can be read-only; needs Java 17 or later.",
   "descriptions": { "tr": "AWS S3, MinIO ve benzerleri için dosya yöneticisi: metin dosyalarını açıp düzenleyin, yükleyin, indirin, bir hafta geçerli bağlantı kopyalayın. Bağlantılar salt okunur olabilir; Java 17 veya üstü gerekir." },
   "publisher": "Kalem",

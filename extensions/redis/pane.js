@@ -27,7 +27,7 @@ export function startPane(kalem, t, app) {
 	const asking = new Map();
 
 	const view = (id) => {
-		if (!views.has(id)) views.set(id, { pattern: "", type: "", keys: [], cursor: "0", total: null, loading: false, error: "", databases: null, folders: new Set(), creating: false, db: undefined, latest: 0 });
+		if (!views.has(id)) views.set(id, { pattern: "", type: "", keys: [], cursor: "0", total: null, loading: false, error: "", databases: null, folders: new Set(), creating: null, db: undefined, latest: 0 });
 		return views.get(id);
 	};
 
@@ -244,11 +244,16 @@ export function startPane(kalem, t, app) {
 			);
 		};
 		drawFields();
+		const taken = el("div", { class: "k-notice error x-notice", role: "alert", hidden: true });
 		const create = async () => {
 			const key = values.key.trim();
 			if (key === "") return;
+			const [exists] = await call("write", { id: connection.id, db: v.db, commands: [["EXISTS", key]] });
+			taken.hidden = Number(exists) === 0;
+			taken.textContent = t("There is already a key named {0}.", key);
+			if (!taken.hidden) return;
 			const commands = {
-				string: [["SET", key, values.value]],
+				string: [["SET", key, values.value, "NX"]],
 				hash: [["HSET", key, values.field, values.value]],
 				list: [["RPUSH", key, values.value]],
 				set: [["SADD", key, values.value]],
@@ -257,7 +262,7 @@ export function startPane(kalem, t, app) {
 			}[values.type];
 			if (Number(values.ttl) > 0) commands.push(["EXPIRE", key, String(Math.round(Number(values.ttl)))]);
 			await call("write", { id: connection.id, db: v.db, commands });
-			v.creating = false;
+			v.creating = null;
 			await load(connection.id, true);
 			await kalem.call("openKey", { id: connection.id, db: v.db, key });
 		};
@@ -266,7 +271,8 @@ export function startPane(kalem, t, app) {
 			el("select", { class: "k-select", "aria-label": t("Type"), onchange: (event) => ((values.type = event.target.value), drawFields()) }, TYPES.map((type) => el("option", { value: type, text: type }))),
 			body,
 			input("ttl", t("TTL in seconds (optional)"), { type: "number", min: "0" }),
-			el("div", { class: "x-inline" }, [button(t("Create"), create, "primary small"), button(t("Cancel"), () => ((v.creating = false), render()), "ghost small")]),
+			taken,
+			el("div", { class: "x-inline" }, [button(t("Create"), create, "primary small"), button(t("Cancel"), () => ((v.creating = null), render()), "ghost small")]),
 		]);
 	}
 
@@ -349,10 +355,10 @@ export function startPane(kalem, t, app) {
 					[el("option", { value: "", text: t("All types") }), ...TYPES.map((type) => el("option", { value: type, selected: v.type === type, text: type }))],
 				),
 				iconButton("search", t("Search"), () => load(connection.id, true)),
-				connection.readOnly ? null : iconButton("plus", t("New key"), () => ((v.creating = !v.creating), render())),
+				connection.readOnly ? null : iconButton("plus", t("New key"), () => ((v.creating = v.creating ? null : {}), render())),
 			]),
 		);
-		if (v.creating) rows.push(creator(connection));
+		if (v.creating) rows.push((v.creating.form ??= creator(connection)));
 		if (v.error) rows.push(el("div", { class: "x-error-row", text: v.error }));
 		const keys = keyRows(connection, groups(v.keys, connection.separator), 1, []);
 		rows.push(...keys);

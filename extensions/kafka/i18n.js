@@ -239,6 +239,7 @@ const TR = {
 	"This connection is not there any more.": "Bu bağlantı artık yok.",
 	"Time": "Zaman",
 	"To": "Nereye",
+	"Give the time first.": "Önce zamanı girin.",
 	"To a time": "Bir zamana",
 	"To the beginning": "Başa",
 	"To the end (skip everything)": "Sona (hepsini atla)",

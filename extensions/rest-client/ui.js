@@ -39,7 +39,11 @@ let requestTab = "params";
 let responseTab = "body";
 let pretty = true;
 let response = null;
-let sending = false;
+/** The request whose answer is waited for. */
+let sending = null;
+/** Changes not saved, by request: kept while another request is open. `base` is the request before them. */
+const drafts = new Map();
+let opened = JSON.stringify(request);
 let filter = "";
 
 // --- Small pieces ----------------------------------------------------------------------
@@ -202,7 +206,8 @@ function drawSide() {
 		filter === "" ||
 		`${item.name} ${item.url} ${item.method}`.toLocaleLowerCase(kalem.language).includes(filter);
 	if (side === "collection") {
-		const items = data.collection.filter(matches);
+		const kept = [...drafts.values()].map((each) => each.request).filter((each) => !data.collection.some((item) => item.id === each.id));
+		const items = [...data.collection, ...kept].filter(matches);
 		sideList.replaceChildren(
 			...(items.length === 0
 				? [
@@ -215,9 +220,10 @@ function drawSide() {
 						el(
 							"li",
 							{
-								class: "k-list-item",
+								class: `k-list-item${item.id === request.id ? (isChanged() ? " changed" : "") : drafts.has(item.id) ? " changed" : ""}`,
 								"aria-selected": String(item.id === request.id),
 								"data-request": item.name,
+								"data-id": item.id,
 								onclick: () => open(item),
 							},
 							[
@@ -237,8 +243,12 @@ function drawSide() {
 										t("Delete?"),
 										async () => {
 											data = await kalem.call("delete", item.id);
-											if (request.id === item.id) request = newRequest();
-											draw();
+											if (request.id === item.id) {
+												opened = JSON.stringify(request);
+												show(newRequest());
+											}
+											drafts.delete(item.id);
+											drawSide();
 										},
 									),
 								]),
@@ -256,7 +266,10 @@ function drawSide() {
 							"li",
 							{
 								class: "k-list-item rest-history",
-								onclick: () => open({ ...entry.request, id: newId() }),
+								onclick: () => {
+									open({ ...entry.request, id: newId() });
+									if (entry.cut) showNotice(t("This request's body was too large to be kept in the history."));
+								},
 							},
 							[
 								methodBadge(entry.request.method),
@@ -281,11 +294,24 @@ function drawEnvironments() {
 	envSelect.value = data.environment ?? "";
 }
 
-function open(item) {
-	request = normalize(JSON.parse(JSON.stringify(item)));
-	response = null;
+const isChanged = () => JSON.stringify(request) !== opened;
+
+/** `unsaved`: it is nowhere else yet, as one pasted or imported. */
+function show(next, { unsaved = false } = {}) {
+	if (isChanged()) drafts.set(request.id, { request, response, base: opened });
+	else drafts.delete(request.id);
+	const draft = drafts.get(next.id);
+	request = draft?.request ?? next;
+	response = draft?.response ?? null;
+	opened = draft?.base ?? (unsaved ? "" : JSON.stringify(next));
 	responseTab = "body";
 	draw();
+}
+
+const open = (item) => show(normalize(JSON.parse(JSON.stringify(item))));
+
+function markChanged() {
+	sideList.querySelector(`[data-id="${CSS.escape(request.id)}"]`)?.classList.toggle("changed", isChanged());
 }
 
 // --- Request ---------------------------------------------------------------------------
@@ -326,10 +352,7 @@ urlInput.addEventListener("paste", (event) => {
 	if (found.requests.length === 0) return;
 	event.preventDefault();
 	if (found.requests.length === 1) {
-		request = fromImported(found.requests[0], { isBrowserHeader });
-		response = null;
-		responseTab = "body";
-		draw();
+		show(fromImported(found.requests[0], { isBrowserHeader }), { unsaved: true });
 		flash(importButton, "");
 	} else openImport(text);
 });
@@ -657,7 +680,7 @@ const responseTabs = el("div", { class: "k-tabs rest-response-tabs", role: "tabl
 const responseBody = el("div", { class: "rest-pane-body k-scroll" });
 
 function drawResponse() {
-	if (sending) {
+	if (sending === request.id) {
 		responseHead.replaceChildren(
 			el("span", { class: "k-spinner" }),
 			el("span", { class: "k-muted", text: t("Sending") }),
@@ -784,21 +807,25 @@ function drawResponse() {
 // --- Actions ---------------------------------------------------------------------------
 
 async function send() {
-	if (sending) return;
-	sending = true;
+	if (sending !== null) return;
+	const { id } = request;
+	sending = id;
 	sendButton.disabled = true;
 	drawResponse();
+	let answer;
 	try {
-		response = await kalem.call("send", { request, environment: data.environment });
+		answer = await kalem.call("send", { request, environment: data.environment });
 		data = await kalem.call("state");
 		drawSide();
 	} catch (error) {
-		response = { error: error.message };
-	} finally {
-		sending = false;
-		sendButton.disabled = false;
-		drawResponse();
+		answer = { error: error.message };
 	}
+	sending = null;
+	sendButton.disabled = false;
+	// Another request may be open by now: the answer is not shown under it.
+	if (request.id === id) response = answer;
+	else if (drafts.has(id)) drafts.get(id).response = answer;
+	drawResponse();
 }
 
 async function save() {
@@ -807,6 +834,8 @@ async function save() {
 		nameInput.value = request.name;
 	}
 	data = await kalem.call("save", request);
+	drafts.delete(request.id);
+	opened = JSON.stringify(request);
 	side = "collection";
 	drawSide();
 	flash(saveButton, t("Saved"));
@@ -1178,11 +1207,8 @@ function openImport(initial = "") {
 	});
 
 	openButton.addEventListener("click", () => {
-		request = requests[0];
-		response = null;
-		responseTab = "body";
 		dialog.close();
-		draw();
+		show(requests[0], { unsaved: true });
 	});
 	addButton.addEventListener("click", async () => {
 		if (project !== null && withTests) {
@@ -1206,8 +1232,8 @@ function openImport(initial = "") {
 		});
 		if (project === null || !withTests) side = "collection";
 		dialog.close();
-		if (requests.length === 1) request = requests[0];
-		draw();
+		if (requests.length === 1) show(requests[0]);
+		else draw();
 	});
 
 	dialog.replaceChildren(
@@ -1296,10 +1322,7 @@ const newButton = el(
 		title: t("New request"),
 		"aria-label": t("New request"),
 		onclick: () => {
-			request = newRequest();
-			response = null;
-			responseTab = "body";
-			draw();
+			show(newRequest());
 			urlInput.focus();
 		},
 	},
@@ -1332,6 +1355,8 @@ const requestMain = el("main", { class: "rest-main" }, [
 		]),
 	]),
 ]);
+
+for (const type of ["input", "change", "click"]) requestMain.addEventListener(type, () => markChanged());
 
 app.append(
 	el("div", { class: "rest-layout" }, [

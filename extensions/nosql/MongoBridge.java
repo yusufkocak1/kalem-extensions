@@ -36,6 +36,13 @@ import org.bson.json.JsonWriterSettings;
 public class MongoBridge {
     static final PrintStream OUT = new PrintStream(System.out, true, StandardCharsets.UTF_8);
     static final JsonWriterSettings RELAXED = JsonWriterSettings.builder().outputMode(JsonMode.RELAXED).build();
+    /** For documents: a 64-bit integer says so, or an edited one would be saved back as a 32-bit one or a double. */
+    static final JsonWriterSettings TYPED = JsonWriterSettings.builder().outputMode(JsonMode.RELAXED).int64Converter((value, writer) -> {
+        writer.writeStartObject();
+        writer.writeName("$numberLong");
+        writer.writeString(Long.toString(value));
+        writer.writeEndObject();
+    }).build();
     static final Map<String, MongoClient> CLIENTS = new ConcurrentHashMap<>();
     static final ExecutorService WORK = Executors.newCachedThreadPool(runnable -> {
         Thread thread = new Thread(runnable, "mongo");
@@ -154,14 +161,14 @@ public class MongoBridge {
                 int limit = Math.min(MAX_DOCUMENTS, command.getInteger("limit", 100));
                 List<String> out = new ArrayList<>();
                 try (MongoCursor<Document> cursor = collection(command).aggregate(pipeline(command.getString("pipeline"))).maxTime(60, TimeUnit.SECONDS).batchSize(limit).iterator()) {
-                    while (cursor.hasNext() && out.size() < limit) out.add(cursor.next().toJson(RELAXED));
+                    while (cursor.hasNext() && out.size() < limit) out.add(cursor.next().toJson(TYPED));
                     return new Document("documents", out).append("more", cursor.hasNext());
                 }
             }
             case "insert": {
                 Document document = Document.parse(command.getString("document"));
                 collection(command).insertOne(document);
-                return new Document("id", new Document("_id", document.get("_id")).toJson(RELAXED));
+                return new Document("id", new Document("_id", document.get("_id")).toJson(TYPED));
             }
             case "replace": {
                 BsonDocument id = BsonDocument.parse(command.getString("target"));
@@ -244,7 +251,7 @@ public class MongoBridge {
         var cursor = collection.find(json(command, "filter")).projection(json(command, "projection")).sort(json(command, "sort")).skip(skip).limit(limit + 1).maxTime(60, TimeUnit.SECONDS);
         for (Document each : cursor) {
             if (out.size() == limit) return new Document("documents", out).append("more", true);
-            out.add(each.toJson(RELAXED));
+            out.add(each.toJson(TYPED));
         }
         return new Document("documents", out).append("more", false);
     }

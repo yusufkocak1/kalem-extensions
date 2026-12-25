@@ -7,7 +7,7 @@ const t = translator(kalem.language);
 const app = document.getElementById("app");
 document.documentElement.lang = kalem.language;
 
-/** id → { info, term, fit, box, line } */
+/** id → { info, term, fit, box, prompt, editor } */
 const views = new Map();
 let active = null;
 let fontSize = 13;
@@ -57,44 +57,127 @@ function send(id, data) {
 	})();
 }
 
+/** Characters that take two cells. */
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation}/u;
+const KEYS = /\u001b(?:\[[0-9;]*[A-Za-z~]|O[A-Za-z]|[^[O\u001b])|[\s\S]/gu;
+
 /** Pipes, not a terminal: the line is edited here and goes to the shell on Enter. */
 function lineEditor(view) {
+	const { term } = view;
 	const history = [];
+	/** How far back in the history the line shown is; what was typed waits in `typed`. */
 	let back = 0;
-	const redraw = () => view.term.write(`\r\u001b[K${view.prompt}${view.line}`);
-	return (data) => {
-		for (const char of data) {
-			if (char === "\r" || char === "\n") {
-				view.term.write("\r\n");
-				const line = view.line;
-				if (line.trim() && history.at(-1) !== line) history.push(line);
+	let typed = [];
+	let line = [];
+	let caret = 0;
+	/** Where the line starts: its column, and how many rows above the caret. */
+	let column = 0;
+	let rows = 0;
+	let placed = false;
+	let work = Promise.resolve();
+
+	const up = (count) => (count > 0 ? `\u001b[${count}A` : "");
+	const right = (count) => (count > 0 ? `\u001b[${count}C` : "");
+
+	/** The line starts where the output before it, once drawn, has left the cursor. */
+	async function place() {
+		if (placed) return;
+		await new Promise((resolve) => term.write("", resolve));
+		column = term.buffer.active.cursorX;
+		rows = 0;
+		placed = true;
+	}
+
+	function draw() {
+		const cells = (chars) => column + chars.reduce((sum, char) => sum + (WIDE.test(char) ? 2 : 1), 0);
+		const end = cells(line);
+		const at = cells(line.slice(0, caret));
+		// A full row is left only when the next character is written.
+		const wrap = end > 0 && end % term.cols === 0 ? " \r\u001b[K" : "";
+		const start = `${up(rows)}\r${right(column)}\u001b[J`;
+		rows = Math.floor(at / term.cols);
+		term.write(`${start}${line.join("").replaceAll("\t", " ")}${wrap}${up(Math.floor(end / term.cols) - rows)}\r${right(at % term.cols)}`);
+	}
+
+	const recall = (step) => {
+		if (history.length === 0) return;
+		if (back === 0) typed = line;
+		back = Math.max(0, Math.min(history.length, back + step));
+		line = back === 0 ? typed : [...history[history.length - back]];
+		caret = line.length;
+	};
+	const remove = (from, to) => {
+		line.splice(from, to - from);
+		caret = from;
+	};
+	const wordStart = () => {
+		let at = caret;
+		while (at > 0 && line[at - 1] === " ") at--;
+		while (at > 0 && line[at - 1] !== " ") at--;
+		return at;
+	};
+	const wordEnd = () => {
+		let at = caret;
+		while (at < line.length && line[at] === " ") at++;
+		while (at < line.length && line[at] !== " ") at++;
+		return at;
+	};
+	const left = () => (caret = Math.max(0, caret - 1));
+	const forward = () => (caret = Math.min(line.length, caret + 1));
+	const home = () => (caret = 0);
+	const last = () => (caret = line.length);
+	const keys = {
+		"\u001b[D": left, "\u001bOD": left, "\u001b[C": forward, "\u001bOC": forward,
+		"\u001b[H": home, "\u001bOH": home, "\u0001": home, "\u001b[F": last, "\u001bOF": last, "\u0005": last,
+		"\u001b[1;5D": () => (caret = wordStart()), "\u001b[1;5C": () => (caret = wordEnd()),
+		"\u001b[A": () => recall(1), "\u001bOA": () => recall(1), "\u001b[B": () => recall(-1), "\u001bOB": () => recall(-1),
+		"\u007f": () => caret > 0 && remove(caret - 1, caret), "\b": () => caret > 0 && remove(caret - 1, caret),
+		"\u001b[3~": () => line.splice(caret, 1),
+		"\u0015": () => remove(0, caret), "\u000b": () => line.splice(caret), "\u0017": () => remove(wordStart(), caret),
+		"\u001b": () => remove(0, line.length),
+		"\u000c": () => term.clear(),
+	};
+
+	async function type(data) {
+		for (const [key] of data.matchAll(KEYS)) {
+			await place();
+			if (key === "\r" || key === "\n") {
+				last();
+				draw();
+				term.write("\r\n");
+				placed = false;
+				const text = line.join("");
+				if (text.trim() && history.at(-1) !== text) history.push(text);
 				back = 0;
-				view.line = "";
-				view.waiting = true;
-				send(view.info.id, `${line}\n`);
-			} else if (char === "\u007f" || char === "\b") {
-				if (view.line.length > 0) {
-					view.line = view.line.slice(0, -1);
-					view.term.write("\b \b");
-				}
-			} else if (char === "\u0003") {
-				view.term.write("^C\r\n");
-				view.line = "";
-				redraw();
-			} else if (char === "\u000c") {
-				view.term.clear();
-				redraw();
-			} else if (char >= " " || char === "\t") {
-				view.line += char;
-				view.term.write(char);
-			}
+				line = [];
+				caret = 0;
+				send(view.info.id, `${text}\n`);
+			} else if (key === "\u0003") {
+				last();
+				draw();
+				term.write("^C\r\n");
+				placed = false;
+				back = 0;
+				line = [];
+				caret = 0;
+				if (!(await kalem.call("interrupt", { id: view.info.id }).catch(() => false))) term.write(view.prompt);
+			} else if (Object.hasOwn(keys, key)) keys[key]();
+			else if (key >= " " ? key.length < 3 : key === "\t") line.splice(caret++, 0, key);
 		}
-		const arrow = data === "\u001b[A" ? 1 : data === "\u001b[B" ? -1 : 0;
-		if (arrow !== 0 && history.length > 0) {
-			back = Math.max(0, Math.min(history.length, back + arrow));
-			view.line = back === 0 ? "" : history[history.length - back];
-			redraw();
-		}
+		if (placed) draw();
+	}
+
+	const next = (task) => (work = work.then(task).catch((error) => term.write(`\r\n${error.message}\r\n`)));
+	return {
+		type: (data) => next(() => type(data)),
+		/** Something else was written: what is being typed goes after it. */
+		moved: () =>
+			next(async () => {
+				placed = false;
+				if (line.length === 0) return;
+				await place();
+				draw();
+			}),
 	};
 }
 
@@ -113,7 +196,7 @@ function attach(info, buffer = "") {
 	term.loadAddon(fit);
 	const box = el("div", { class: "tm-term", "data-terminal": info.id, hidden: true });
 	stage.append(box);
-	const view = { info, term, fit, box, line: "", prompt: "", waiting: false };
+	const view = { info, term, fit, box, prompt: "", editor: null };
 	views.set(info.id, view);
 	term.open(box);
 	term.attachCustomKeyEventHandler((event) => {
@@ -127,8 +210,8 @@ function attach(info, buffer = "") {
 		if (mod && event.key.toLowerCase() === "v") return false;
 		return true;
 	});
-	const pipeInput = info.mode === "pipe" ? lineEditor(view) : null;
-	term.onData((data) => (pipeInput ? pipeInput(data) : send(info.id, data)));
+	if (info.mode === "pipe") view.editor = lineEditor(view);
+	term.onData((data) => (view.editor ? view.editor.type(data) : send(info.id, data)));
 	term.onTitleChange((title) => kalem.call("title", { id: info.id, title }));
 	if (buffer) write(view, buffer);
 	return view;
@@ -141,10 +224,10 @@ function write(view, data) {
 	}
 	const text = data.replace(/\u001b\]7777;prompt;([^\u0007]*)\u0007/g, (_, cwd) => {
 		view.prompt = `\u001b[1;32m${cwd}\u001b[0m $ `;
-		view.waiting = false;
 		return `\u001b[0m${view.prompt}`;
 	});
 	view.term.write(text);
+	view.editor.moved();
 }
 
 function fitActive() {

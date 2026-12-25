@@ -387,6 +387,7 @@ async function run() {
 		if (!loaded) await loadInfo();
 		const result = await kalem.call("search", { ...searchInput(), fields: shownFields() });
 		show(result);
+		showConnection(true, version);
 		trendBox.hidden = !trendOn;
 		if (trendOn) void drawTrend();
 		say(
@@ -404,11 +405,14 @@ async function run() {
 			]),
 		);
 		say("");
-		showConnection(false);
+		showConnection(loaded && isAnswer(error), version);
 	} finally {
 		go.disabled = false;
 	}
 }
+
+/** Graylog refused the search itself, a mistake in the query say: it is there all the same. */
+const isAnswer = (error) => /(?:Graylog answered 4\d\d|Graylog: |\(403\))/.test(String(error?.message ?? error));
 
 /** Without an address or a token there is nothing to search: what is missing takes the pane's place. */
 const isSetup = (error) => /(?:Set the Graylog address|Save a Graylog access token) /.test(String(error?.message ?? error));

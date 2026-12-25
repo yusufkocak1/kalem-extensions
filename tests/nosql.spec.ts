@@ -1,10 +1,11 @@
 import { type FrameLocator, type Page, expect } from "@playwright/test";
 import { COUCHBASE_PASSWORD, COUCHBASE_USER, fakeCouchbase } from "./fake-couchbase.js";
 import { fakeClaude } from "./fake-claude.js";
-import { fakeMongo, oid } from "./fake-mongo.js";
+import { Long, fakeMongo, oid } from "./fake-mongo.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
 import { centralJars, fakeMaven } from "./maven.js";
+import { PANE, expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 const MONGO_LIBRARIES = [
@@ -20,7 +21,7 @@ function shop() {
 	return {
 		shop: {
 			orders: [
-				{ _id: oid(1), number: "ORD-1", status: "NEW", total: 120.5, customer: { name: "Ayşe" }, createdAt: new Date("2026-11-20T10:00:00Z") },
+				{ _id: oid(1), number: "ORD-1", status: "NEW", total: 120.5, customerNo: new Long(9007199254740993n), items: new Long(5n), customer: { name: "Ayşe" }, createdAt: new Date("2026-11-20T10:00:00Z") },
 				{ _id: oid(2), number: "ORD-2", status: "PAID", total: 89, customer: { name: "Mehmet" }, createdAt: new Date("2026-11-21T10:00:00Z") },
 				{ _id: oid(3), number: "ORD-3", status: "NEW", total: 15, customer: { name: "Zeynep" }, createdAt: new Date("2026-11-22T10:00:00Z") },
 			],
@@ -87,6 +88,7 @@ test("MongoDB: the driver is fetched, databases and collections are browsed, doc
 	const pane = await start(page, app, { "Maven repository": maven.url });
 
 	await mongoConnection(pane, mongo.uri);
+	await expectFitsSidePanel(pane, "MongoDB form", PANE);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toHaveText("Connected: MongoDB 7.0.12", { timeout: 120_000 });
 	await pane.getByRole("button", { name: "Save", exact: true }).click();
@@ -129,6 +131,9 @@ test("MongoDB: the driver is fetched, databases and collections are browsed, doc
 
 	await tab.getByLabel("Sort").fill("");
 	await tab.getByLabel("Filter", { exact: true }).fill("");
+	await expect(cards.filter({ hasText: "ORD-1" }).locator(".ns-json")).toContainText('"customerNo": 9007199254740993');
+	// The list shows one field of it, the edited document is the whole one.
+	await tab.getByLabel("Projection").fill('{ "status": 1 }');
 	const first = tab.locator('.ns-doc[data-id="000000000000000000000001"]');
 	// Edit is pressed before the search answers: what is saved is the document that was opened, wherever the new list has it.
 	await tab.locator("body").evaluate((body) => {
@@ -137,16 +142,22 @@ test("MongoDB: the driver is fetched, databases and collections are browsed, doc
 	});
 	await expect(first.locator(".ns-json")).toBeVisible();
 	await expect(cards).toHaveCount(4);
+	await expect(first.locator(".ns-json")).not.toContainText("ORD-1");
 	const editor = tab.getByLabel("Document", { exact: true });
 	await editor.fill((await editor.inputValue()).replace('"NEW"', '"SHIPPED"'));
 	await tab.getByRole("button", { name: "Save" }).click();
 	await expect(tab.locator(".ns-error")).toHaveCount(0);
 	await expect(tab.locator(".ns-notice")).toHaveText("Saved.");
 	expect(mongo.databases.shop.orders.find((each) => each.number === "ORD-1")?.status).toBe("SHIPPED");
-	expect(mongo.databases.shop.orders.find((each) => each.number === "ORD-1")?.createdAt).toEqual(new Date("2026-11-20T10:00:00Z"));
+	expect(mongo.databases.shop.orders.find((each) => each.number === "ORD-1")).toEqual({
+		...shop().shop.orders[0],
+		status: "SHIPPED",
+	});
 
 	// The list is read again after a save; a click before that is lost with the old rows.
 	await expect(first.locator(".ns-json")).toContainText("SHIPPED");
+	await tab.getByLabel("Projection").fill("");
+	await tab.getByRole("button", { name: "Find" }).click();
 	const fourth = tab.locator(".ns-doc", { hasText: "ORD-4" });
 	await fourth.getByRole("button", { name: "Delete" }).click();
 	await fourth.getByRole("button", { name: "Delete?" }).click();
@@ -176,6 +187,7 @@ test("Couchbase: buckets, scopes and collections; a primary index when listing n
 	const pane = await start(page, app);
 
 	await couchbaseConnection(pane, couchbase.port);
+	await expectFitsSidePanel(pane, "Couchbase form", PANE);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toHaveText("Connected: Couchbase 7.6.2 Enterprise");
 	await pane.getByLabel("Password", { exact: true }).fill("wrong");
@@ -209,11 +221,12 @@ test("Couchbase: buckets, scopes and collections; a primary index when listing n
 
 	await tab.getByRole("button", { name: "New document" }).click();
 	await tab.getByLabel("Key", { exact: true }).fill("airline_999");
-	await tab.getByLabel("Document", { exact: true }).fill('{ "type": "airline", "name": "Kalem Air", "country": "Türkiye" }');
+	await tab.getByLabel("Document", { exact: true }).fill('{ "type": "airline", "name": "Kalem Air", "country": "Türkiye", "code": 9007199254740993 }');
 	await tab.getByRole("button", { name: "Save" }).click();
 	await expect(tab.locator(".ns-notice")).toHaveText("Saved airline_999.");
-	expect(couchbase.buckets["travel-sample"].inventory.airline.airline_999).toEqual({ type: "airline", name: "Kalem Air", country: "Türkiye" });
+	expect(JSON.stringify(couchbase.buckets["travel-sample"].inventory.airline.airline_999)).toBe('{"type":"airline","name":"Kalem Air","country":"Türkiye","code":9007199254740993}');
 	const added = tab.locator('.ns-doc[data-id="airline_999"]');
+	await expect(added).toContainText("9007199254740993");
 	await added.getByRole("button", { name: "Delete" }).click();
 	await added.getByRole("button", { name: "Delete?" }).click();
 	await expect(tab.locator(".ns-notice")).toHaveText("Deleted airline_999.");

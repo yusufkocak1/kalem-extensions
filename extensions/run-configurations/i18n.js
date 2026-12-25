@@ -200,6 +200,12 @@ const TR = {
 		"{0} için hot swap yapılmaz: yalnız bir Maven modülünün “war exploded” artifact'i güncellenir.",
 	"No running configuration has hot swap on.": "Hot swap'i açık çalışan bir konfigürasyon yok.",
 	"Compilation failed": "Derleme başarısız",
+	"The configurations cannot be read": "Konfigürasyonlar okunamıyor",
+	"{0} is not valid JSON, perhaps after a merge. Nothing is written to it until it is put right.":
+		"{0} geçerli bir JSON değil, birleştirmeden (merge) kalmış olabilir. Düzeltilene kadar üzerine bir şey yazılmaz.",
+	"Read again": "Yeniden oku",
+	"The output before this is not shown any more.": "Bundan önceki çıktı artık gösterilmiyor.",
+	"Waiting for it to stop…": "Durması bekleniyor…",
 	OK: "Tamam",
 };
 

@@ -8,7 +8,7 @@ const t = translator(kalem.language);
 const app = document.getElementById("app");
 document.documentElement.lang = kalem.language;
 
-let state = { servers: [], running: {}, methods: [], folder: null };
+let state = { broken: null, servers: [], running: {}, methods: [], folder: null };
 let log = [];
 let serverId = null;
 let routeId = null;
@@ -626,7 +626,6 @@ function requestsView(current) {
 					oninput: (event) => {
 						filter = event.target.value;
 						renderRequests(true);
-						app.querySelector(".mk-filter")?.focus();
 					},
 				}),
 				button(t("Clear"), async () => {
@@ -663,7 +662,10 @@ function renderRequests(keepScroll) {
 	}
 	const scroll = target.querySelector(".mk-log-scroll")?.scrollTop ?? 0;
 	const detailScroll = target.querySelector(".mk-detail")?.scrollTop ?? 0;
-	target.replaceWith(requestsView(current));
+	const next = requestsView(current);
+	// Not the filter: it may be being typed in.
+	target.querySelector(".mk-log").lastElementChild.replaceWith(next.querySelector(".mk-log").lastElementChild);
+	target.lastElementChild.replaceWith(next.lastElementChild);
 	if (keepScroll) {
 		const list = app.querySelector(".mk-log-scroll");
 		if (list) list.scrollTop = scroll;
@@ -757,7 +759,14 @@ function render() {
 	const failed = current ? statusOf(current.id) : null;
 	const problem = notice || (failed?.status === "failed" ? failed.error : "");
 	let body;
-	if (!current) {
+	if (!current && state.broken) {
+		body = el("div", { class: "k-empty" }, [
+			el("div", { class: "k-empty-icon" }, [icon("server")]),
+			el("strong", { text: t("The mocks cannot be read") }),
+			el("span", { text: t("{0} is not valid JSON, perhaps after a merge. Nothing is written to it until it is put right.", state.broken) }),
+			button(t("Read again"), () => quiet(refresh()), "", "refresh"),
+		]);
+	} else if (!current) {
 		body = el("div", { class: "k-empty" }, [
 			el("div", { class: "k-empty-icon" }, [icon("server")]),
 			el("strong", { text: t("Mock an API") }),

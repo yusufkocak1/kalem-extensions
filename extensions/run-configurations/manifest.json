@@ -1,7 +1,7 @@
 {
   "id": "kalem.run-configurations",
   "name": "Run Configurations",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Run Tomcat, Java, Maven, Gradle, npm or any command, with hot swap for Java. The configurations are kept in the folder, to share with the team.",
   "descriptions": { "tr": "Tomcat, Java, Maven, Gradle, npm ya da herhangi bir komutu çalıştırın; Java için hot swap var. Konfigürasyonlar klasörde tutulur, ekiple paylaşılır." },
   "publisher": "Kalem",

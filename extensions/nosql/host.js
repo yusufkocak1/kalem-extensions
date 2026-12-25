@@ -3,6 +3,7 @@ import { connectionStore, newId } from "./connections.js";
 import { couchbaseClient, isReadOnlyStatement, keyspace } from "./couchbase.js";
 import { fetchJars } from "./fetch.js";
 import { translator } from "./i18n.js";
+import { exactJson } from "./layout-json.js";
 
 export const MONGO_LIBRARIES = [
 	"org.mongodb:mongodb-driver-sync:5.15.0",
@@ -113,7 +114,8 @@ export async function activate(kalem) {
 		if (connection.readOnly) throw new Error(t("{0} is read-only: nothing can be changed through it.", connection.name));
 	}
 
-	const parsed = (documents) => documents.map((text) => JSON.parse(text));
+	/** Rows go to the page as text: a number kept as written does not cross to it otherwise. */
+	const texts = (rows) => rows.map((row) => JSON.stringify(row));
 
 	const ui = (name, handler) => kalem.ui.handle(name, handler);
 	ui("state", async () => snapshot());
@@ -156,15 +158,13 @@ export async function activate(kalem) {
 
 	// Mongo
 	ui("find", async ({ id, db, collection, filter, projection, sort, skip, limit }) => {
-		const reply = await mongo(store.get(id), "find", { db, collection, filter, projection, sort, skip, limit });
-		return { documents: parsed(reply.documents), more: reply.more };
+		return mongo(store.get(id), "find", { db, collection, filter, projection, sort, skip, limit });
 	});
 	ui("count", ({ id, db, collection, filter }) => mongo(store.get(id), "count", { db, collection, filter }));
 	ui("aggregate", async ({ id, db, collection, pipeline, limit }) => {
 		const connection = store.get(id);
 		if (WRITING_STAGES.test(pipeline ?? "")) writable(connection);
-		const reply = await mongo(connection, "aggregate", { db, collection, pipeline, limit });
-		return { documents: parsed(reply.documents), more: reply.more };
+		return mongo(connection, "aggregate", { db, collection, pipeline, limit });
 	});
 	ui("insert", async ({ id, db, collection, document }) => {
 		const connection = store.get(id);
@@ -181,7 +181,7 @@ export async function activate(kalem) {
 		writable(connection);
 		return mongo(connection, "delete", { db, collection, target: documentId });
 	});
-	ui("indexes", async ({ id, db, collection }) => parsed(await mongo(store.get(id), "indexes", { db, collection })));
+	ui("indexes", async ({ id, db, collection }) => (await mongo(store.get(id), "indexes", { db, collection })).map((text) => JSON.parse(text)));
 	ui("createIndex", async ({ id, db, collection, keys, unique, name }) => {
 		const connection = store.get(id);
 		writable(connection);
@@ -194,12 +194,18 @@ export async function activate(kalem) {
 	});
 
 	// Couchbase
-	ui("cbDocuments", async ({ id, ...input }) => (await cb(store.get(id))).documents(input));
-	ui("cbGet", async ({ id, ...input }) => (await cb(store.get(id))).get(input));
+	ui("cbDocuments", async ({ id, ...input }) => {
+		const reply = await (await cb(store.get(id))).documents(input);
+		return { ...reply, documents: texts(reply.documents) };
+	});
+	ui("cbGet", async ({ id, ...input }) => {
+		const found = await (await cb(store.get(id))).get(input);
+		return found && JSON.stringify(found);
+	});
 	ui("cbUpsert", async ({ id, ...input }) => {
 		const connection = store.get(id);
 		writable(connection);
-		return (await cb(connection)).upsert(input);
+		return (await cb(connection)).upsert({ ...input, document: exactJson(input.document) });
 	});
 	ui("cbRemove", async ({ id, ...input }) => {
 		const connection = store.get(id);
@@ -210,7 +216,8 @@ export async function activate(kalem) {
 		const connection = store.get(id);
 		const reading = isReadOnlyStatement(statement);
 		if (!reading) writable(connection);
-		return (await cb(connection)).run(statement, { readonly: connection.readOnly || reading });
+		const reply = await (await cb(connection)).run(statement, { readonly: connection.readOnly || reading });
+		return { ...reply, rows: texts(reply.rows) };
 	});
 	ui("cbIndexes", async ({ id, ...input }) => (await cb(store.get(id))).indexes(input));
 	ui("cbPrimaryIndex", async ({ id, ...input }) => {

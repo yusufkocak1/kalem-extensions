@@ -29,6 +29,9 @@ const fail = (message) => {
 	process.stderr.write(`Error: ${message}\n`);
 	process.exit(1);
 };
+// A cluster the network lost: `unreachable` names its context.
+if (words[0] === "list" && context === state.unreachable) fail("Kubernetes cluster unreachable");
+if (words[0] === "repo" && words[1] === "add" && flags.password === "wrong") fail("401 Unauthorized");
 const out = (text) => process.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
 const json = (value) => out(JSON.stringify(value));
 

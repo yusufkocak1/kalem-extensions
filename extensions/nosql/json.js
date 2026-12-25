@@ -2,6 +2,9 @@ import { confirmButton, copyText, el, icon, iconButton } from "./dom.js";
 
 const span = (kind, text) => el("span", { class: `tok-${kind}`, text });
 
+/** A number kept as it was written: see exactJson. */
+const isRaw = (item) => JSON.isRawJSON(item);
+
 /** A value as indented, coloured JSON; Extended JSON wrappers ($oid, $date…) shown as what they are. */
 export function jsonNodes(value, indent = "") {
 	const fragment = document.createDocumentFragment();
@@ -9,6 +12,7 @@ export function jsonNodes(value, indent = "") {
 		if (item === null) fragment.append(span("literal", "null"));
 		else if (typeof item === "string") fragment.append(span("string", JSON.stringify(item)));
 		else if (typeof item === "number" || typeof item === "bigint") fragment.append(span("number", String(item)));
+		else if (isRaw(item)) fragment.append(span("number", item.rawJSON));
 		else if (typeof item === "boolean") fragment.append(span("literal", String(item)));
 		else if (Array.isArray(item)) {
 			if (item.length === 0) return fragment.append(span("punct", "[]"));
@@ -45,7 +49,7 @@ export function specialOf(item) {
 	const value = item[key];
 	if (key === "$oid") return { text: `ObjectId("${value}")`, title: "ObjectId" };
 	if (key === "$date") return { text: `ISODate("${typeof value === "object" ? (value.$numberLong ? new Date(Number(value.$numberLong)).toISOString() : JSON.stringify(value)) : value}")`, title: "Date" };
-	if (key === "$numberLong") return { text: `NumberLong(${value})`, title: "64-bit integer" };
+	if (key === "$numberLong") return { text: String(value), title: "64-bit integer" };
 	if (key === "$numberDecimal") return { text: `NumberDecimal("${value}")`, title: "Decimal128" };
 	if (key === "$numberDouble") return { text: String(value), title: "Double" };
 	if (key === "$binary") return { text: `BinData(${value.subType}, "${String(value.base64).slice(0, 40)}${String(value.base64).length > 40 ? "…" : ""}")`, title: "Binary" };
@@ -58,6 +62,7 @@ export function specialOf(item) {
 export function cellText(value) {
 	if (value === null || value === undefined) return "";
 	if (typeof value !== "object") return String(value);
+	if (isRaw(value)) return value.rawJSON;
 	const special = specialOf(value);
 	if (special) return special.text.replace(/^ObjectId\("(.*)"\)$/, "$1").replace(/^ISODate\("(.*)"\)$/, "$1");
 	return JSON.stringify(value);
@@ -84,6 +89,7 @@ export function documentCard(t, { id, document, onEdit, onDelete, open = false }
 /** The documents as a table: one column per top-level field seen. */
 export function documentTable(t, documents, { onOpen } = {}) {
 	const columns = [];
+	documents = documents.map((each) => (each && typeof each === "object" && !Array.isArray(each) && !isRaw(each) ? each : { value: each }));
 	for (const each of documents) for (const key of Object.keys(each ?? {})) if (!columns.includes(key) && columns.length < 40) columns.push(key);
 	return el("div", { class: "x-table-wrap ns-table-wrap" }, [
 		el("table", { class: "x-table ns-table" }, [

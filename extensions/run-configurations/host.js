@@ -23,6 +23,8 @@ import {
 
 const MAX_OUTPUT = 2_000_000;
 const MAX_SESSIONS = 20;
+/** How long a rerun waits for the run before it to end. */
+const MAX_WAIT_MS = 15_000;
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(`${ESC}\\[[0-9;?]*[ -/]*[@-~]`, "g");
 const HOT_SWAP_TYPES = new Set(["application", "tomcat"]);
@@ -34,20 +36,38 @@ export async function activate(kalem) {
 	const paths = pathTools(platform);
 	let folder = null;
 	let configurations = [];
+	/** The path of a run.json that cannot be read, or null. */
+	let broken = null;
 	let selected = null;
 	const sessions = [];
 	let next = 0;
 
+	async function readStore(target) {
+		const file = paths.join(target, ".kalem", "run.json");
+		if (!(await kalem.fs.exists(file))) return [];
+		const text = await kalem.fs.readText(file);
+		try {
+			return parseStore(text).configurations;
+		} catch {
+			throw new Error(t("{0} is not valid JSON, perhaps after a merge. Nothing is written to it until it is put right.", file));
+		}
+	}
+
 	async function load() {
 		const folders = await kalem.workspace.folders();
+		const before = folder;
 		folder = folders[0] ?? null;
+		broken = null;
 		if (folder === null) {
 			configurations = [];
 			return;
 		}
-		const file = paths.join(folder, ".kalem", "run.json");
-		const text = (await kalem.fs.exists(file)) ? await kalem.fs.readText(file) : "{}";
-		configurations = parseStore(text).configurations;
+		try {
+			configurations = await readStore(folder);
+		} catch {
+			broken = paths.join(folder, ".kalem", "run.json");
+			if (folder !== before) configurations = [];
+		}
 		if (!configurations.some((each) => each.name === selected))
 			selected = configurations[0]?.name ?? null;
 	}
@@ -63,11 +83,13 @@ export async function activate(kalem) {
 		}
 		if (new Set(names).size !== names.length)
 			throw new Error(t("Two configurations have the same name."));
+		await readStore(folder);
 		await kalem.fs.writeText(
 			paths.join(folder, ".kalem", "run.json"),
 			`${JSON.stringify({ version: STORE_VERSION, configurations: list }, null, "\t")}\n`,
 		);
 		configurations = list;
+		broken = null;
 		if (!names.includes(selected)) selected = names[0] ?? null;
 		await refreshStatus();
 	}
@@ -343,7 +365,23 @@ export async function activate(kalem) {
 		);
 		if (problems.length > 0) throw new Error(`${name}: ${problems.join(" ")}`);
 		const already = running(name);
-		if (already !== undefined) await stop(already.id);
+		if (already !== undefined) {
+			if (already.replaced) return already.replaced;
+			already.replaced = again(already, () => launch(name, config, parent));
+			return already.replaced;
+		}
+		return launch(name, config, parent);
+	}
+
+	/** Runs `next` once a session has ended: its port and files are free only then. */
+	async function again(session, next) {
+		await stop(session.id);
+		if (session.status === "running") append(session, "system", `\n${t("Waiting for it to stop…")}\n`);
+		await Promise.race([session.ended, new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS))]);
+		return next();
+	}
+
+	async function launch(name, config, parent) {
 
 		const session = {
 			id: `s${++next}`,
@@ -362,7 +400,9 @@ export async function activate(kalem) {
 			parent: parent?.id ?? null,
 			helpers: new Set(),
 			hotSwap: null,
+			replaced: null,
 		};
+		session.ended = new Promise((resolve) => (session.end = resolve));
 		sessions.push(session);
 		while (sessions.length > MAX_SESSIONS) {
 			const old = sessions.findIndex((each) => each.status !== "running");
@@ -388,6 +428,7 @@ export async function activate(kalem) {
 		session.helpers.clear();
 		append(session, "system", `\n${session.stopped ? t("Stopped") : t("Process finished with exit code {0}", code)}\n`);
 		publish(session);
+		session.end();
 		void refreshStatus();
 	}
 
@@ -545,6 +586,7 @@ export async function activate(kalem) {
 			folder,
 			platform,
 			configurations,
+			broken,
 			selected,
 			types: typeSchemas(),
 			sessions: sessions.map(summary),
@@ -601,7 +643,7 @@ export async function activate(kalem) {
 		if (target === "") return null;
 		if (!(await kalem.fs.exists(target))) throw new Error(t("The folder {0} is not there.", target));
 		const file = paths.join(target, ".kalem", "run.json");
-		const existing = (await kalem.fs.exists(file)) ? parseStore(await kalem.fs.readText(file)).configurations : [];
+		const existing = await readStore(target);
 		const incoming = parseStore(JSON.stringify({ configurations: input?.configurations ?? [] })).configurations;
 		if (incoming.length === 0) throw new Error(t("Choose a configuration."));
 		const taken = new Set(existing.map((each) => each.name));
@@ -712,6 +754,7 @@ export async function activate(kalem) {
 		async () => {
 			await load();
 			if (folder === null) return "No folder is open.";
+			if (broken !== null) return `${broken} is not valid JSON (a merge conflict?): the configurations cannot be read until it is put right.`;
 			if (configurations.length === 0) return "The folder has no run configurations.";
 			return configurations
 				.map((config) => {

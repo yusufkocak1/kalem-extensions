@@ -2,7 +2,8 @@ import { translator } from "./i18n.js";
 
 const BUFFER = 256 * 1024;
 const RESIZE = (cols, rows) => `\u001b]7777;${cols};${rows}\u0007`;
-const CWD_MARK = /\u001b\]7777;cwd;([^\u0007]*)\u0007/g;
+const CWD_MARK = /\u001b\]7777;cwd;([^\u0007]*)\u0007/;
+const PID_MARK = /\u001b\]7777;pid;(\d+)\u0007/;
 const quote = (text) => `'${String(text).replaceAll("'", "'\\''")}'`;
 
 /** ANSI escapes and control characters out, carriage returns applied: the text as one would read it. */
@@ -100,10 +101,8 @@ export async function activate(kalem) {
 		if (!each) return;
 		let data = text;
 		if (each.mode === "pipe") {
-			data = data.replace(CWD_MARK, (_, cwd) => {
-				each.cwd = cwd.trim() || each.cwd;
-				return `\u001b]7777;prompt;${each.cwd}\u0007`;
-			});
+			data = prompts(each, data);
+			if (data === "") return;
 		}
 		each.buffer = (each.buffer + data).slice(-BUFFER);
 		post({ type: "output", id, data });
@@ -113,6 +112,52 @@ export async function activate(kalem) {
 		}
 	}
 
+	/** Without a real terminal: the shell's marks become the prompt, and tell that its command has ended. */
+	function prompts(each, data) {
+		const text = data.replace(PID_MARK, (_, pid) => {
+			each.shell = Number(pid);
+			return "";
+		});
+		let out = "";
+		for (const [index, part] of text.split(CWD_MARK).entries()) {
+			if (index % 2 === 0) {
+				if (part !== "") each.prompted = false;
+				out += part;
+				continue;
+			}
+			const cwd = part.trim() || each.cwd;
+			if (!each.prompted || cwd !== each.cwd) out += `${each.prompted ? "\r\n" : ""}\u001b]7777;prompt;${cwd}\u0007`;
+			each.cwd = cwd;
+			each.prompted = true;
+			each.busy = false;
+		}
+		if (!each.busy && each.ahead) {
+			each.ahead = false;
+			each.busy = true;
+			void kalem.process.write(each.pid, `${promptCommand(each.name)}\n`).catch(() => {});
+		}
+		return out;
+	}
+
+	/** Ctrl+C without a real terminal: ends what the shell runs, not the shell. False when nothing runs. */
+	async function interrupt(id) {
+		const each = terminal(id);
+		if (each.mode !== "pipe" || !each.alive || !each.busy) return false;
+		const refused = () => append(id, `\u001b[2m${t("This runs inside the shell itself and cannot be stopped: close the terminal to end it.")}\u001b[0m\r\n`);
+		if (each.shell === null) {
+			refused();
+			return true;
+		}
+		if (!windows) {
+			await run("/bin/sh", ["-c", `kill -s INT -- -${each.shell}`]);
+			return true;
+		}
+		const children = `$children = @(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${each.shell}' | Where-Object { $_.Name -ne 'conhost.exe' })`;
+		const found = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `${children}; $children | ForEach-Object { taskkill /T /F /PID $_.ProcessId | Out-Null }; $children.Count`]);
+		if (found.out.trim() === "0") refused();
+		return true;
+	}
+
 	async function create({ cwd, cols = 100, rows = 30 } = {}) {
 		const env = await detect();
 		const folders = await kalem.workspace.folders().catch(() => []);
@@ -120,7 +165,7 @@ export async function activate(kalem) {
 		const plan = await launchPlan(Math.max(20, cols), Math.max(5, rows));
 		const id = `t${++next}`;
 		const base = folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
-		const each = { pid: null, title: `${plan.name} — ${base}`, cwd: folder, mode: plan.mode, buffer: "", alive: true, ready: plan.mode === "pipe", queued: "", settle: null };
+		const each = { pid: null, title: `${plan.name} — ${base}`, cwd: folder, mode: plan.mode, name: plan.name, shell: null, busy: plan.mode === "pipe", ahead: false, prompted: false, buffer: "", alive: true, ready: plan.mode === "pipe", queued: "", settle: null };
 		// A shell that writes nothing at first is ready after a while anyway.
 		setTimeout(() => void ready(each), 2500);
 		terminals.set(id, each);
@@ -145,14 +190,24 @@ export async function activate(kalem) {
 		);
 		if (plan.mode === "pipe") {
 			append(id, `\u001b[2m${t("No real terminal is available here (python3 or script): each line you type runs when you press Enter; programs that take over the screen (vi, top) do not work.")}\u001b[0m\r\n`);
-			await kalem.process.write(each.pid, `${promptCommand(plan.name)}\n`);
+			await kalem.process.write(each.pid, `${setUpCommands(plan.name).join("\n")}\n${promptCommand(plan.name)}\n`);
 		}
 		pushList();
 		return { ...view(id, each), buffer: each.buffer };
 	}
 
+	const isCmd = (name) => /^cmd(?:\.exe)?$/i.test(name);
 	const promptCommand = (name) =>
-		/powershell|pwsh/i.test(name) ? 'Write-Host -NoNewline ("$([char]27)]7777;cwd;" + (Get-Location).Path + "$([char]7)")' : "printf '\\033]7777;cwd;%s\\007' \"$PWD\"";
+		isCmd(name) ? "" : /powershell|pwsh/i.test(name) ? 'Write-Host -NoNewline ("$([char]27)]7777;cwd;" + (Get-Location).Path + "$([char]7)")' : "printf '\\033]7777;cwd;%s\\007' \"$PWD\"";
+
+	/** The shell's process, whose programs Ctrl+C ends; a POSIX shell outlives the signal they get. */
+	const setUpCommands = (name) =>
+		/powershell|pwsh/i.test(name)
+			? ['Write-Host -NoNewline ("$([char]27)]7777;pid;$PID$([char]7)")']
+			: isCmd(name)
+				? []
+				: // Under Windows a POSIX shell's $$ is a number of its own, not the process's.
+					[windows ? `[ -r /proc/$$/winpid ] && printf '\\033]7777;pid;%s\\007' "$(cat /proc/$$/winpid)"` : `printf '\\033]7777;pid;%s\\007' ${name === "fish" ? "$fish_pid" : '"$$"'}`, "trap : INT"];
 
 	/**
 	 * A shell drops what is typed while it sets its terminal up: input waits until it has
@@ -177,8 +232,16 @@ export async function activate(kalem) {
 		if (!each.alive) throw new Error(t("This terminal's shell has ended."));
 		if (each.mode === "pipe") {
 			const lines = data.replace(/\r\n?/g, "\n");
-			const name = each.title.split(" — ")[0];
-			await kalem.process.write(each.pid, lines.endsWith("\n") ? `${lines.slice(0, -1)}; ${promptCommand(name)}\n` : lines);
+			// A running program may be what reads this: only its own line goes to it.
+			if (each.busy) {
+				each.ahead = true;
+				await kalem.process.write(each.pid, lines);
+				return;
+			}
+			const whole = lines.endsWith("\n");
+			each.busy = whole;
+			each.prompted = false;
+			await kalem.process.write(each.pid, whole ? `${lines.slice(0, -1)}; ${promptCommand(each.name)}\n` : lines);
 			return;
 		}
 		if (!each.ready) {
@@ -199,6 +262,7 @@ export async function activate(kalem) {
 	});
 	ui("create", async (input) => create(input ?? {}));
 	ui("input", async ({ id, data }) => send(id, data));
+	ui("interrupt", async ({ id }) => interrupt(id));
 	ui("resize", async ({ id, cols, rows }) => {
 		const each = terminals.get(id);
 		if (each?.alive && each.mode === "pty") await kalem.process.write(each.pid, RESIZE(cols, rows));

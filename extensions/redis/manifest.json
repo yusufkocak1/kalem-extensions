@@ -1,7 +1,7 @@
 {
   "id": "kalem.redis",
   "name": "Redis",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Browse Redis and Valkey keys by prefix, see and change values of every type, and type commands in a console. Connections can be read-only; needs Java 17 or later.",
   "descriptions": { "tr": "Redis ve Valkey anahtarlarını ön eke göre gezin, her tipte değeri görüp değiştirin, konsolda komut yazın. Bağlantılar salt okunur olabilir; Java 17 veya üstü gerekir." },
   "publisher": "Kalem",
