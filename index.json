@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"name": "Kalem Eklentileri",
-	"updated": "2026-12-25T08:01:08.761Z",
+	"updated": "2026-12-25T10:56:59.554Z",
 	"extensions": [
 		{
 			"id": "kalem.database",
@@ -2176,6 +2176,25 @@
 			"size": 158892
 		},
 		{
+			"id": "kalem.rest-client",
+			"name": "REST Client",
+			"version": "1.5.0",
+			"description": "Send HTTP requests from a collection with environments, and test them with suites, assertions and Groovy scripts. Imports cURL, Postman, HAR and SoapUI.",
+			"publisher": "Kalem",
+			"engine": ">=3.36.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.rest-client-1.5.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlJFU1QgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZjhhM2QiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNlMjUzMWMiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik0xNCAzNGwzNC0xNS05IDI3LTYtMTEtMTktMXoiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMzMgMzVsMTUtMTYiIHN0cm9rZT0iI2UyNTMxYyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPgo=",
+			"sha256": "52a0c158a324fd8446415f8c6568560799ac3839d2155caec28bdeac052bab0e",
+			"size": 165058
+		},
+		{
 			"id": "kalem.run-configurations",
 			"name": "Run Configurations",
 			"version": "1.0.0",
@@ -2903,6 +2922,25 @@
 			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
 			"sha256": "c0eb35c5ee6bf01d90a57c8a486a28c8e113c799c73bc08cd788954d0c3c3bfa",
 			"size": 203913
+		},
+		{
+			"id": "kalem.soap-client",
+			"name": "SOAP Client",
+			"version": "1.11.0",
+			"description": "Call SOAP services from their WSDL, with sample requests, environments and WS-Security, and test them with suites and Groovy scripts. Imports SoapUI projects.",
+			"publisher": "Kalem",
+			"engine": ">=3.36.0",
+			"permissions": {
+				"http": [
+					"*"
+				],
+				"files": true,
+				"assistantTools": true
+			},
+			"url": "kalem.soap-client-1.11.0.kalem-ext",
+			"icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHRpdGxlPlNPQVAgQ2xpZW50PC90aXRsZT48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyZmI1ZDYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzY5YWEiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDIybC04IDEwIDggMTAiLz48cGF0aCBkPSJNNDIgMjJsOCAxMC04IDEwIi8+PC9nPjxjaXJjbGUgY3g9IjI3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjM3IiBjeT0iMzIiIHI9IjIuNiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPgo=",
+			"sha256": "deb8541f43d331810a4a7ca6607a3622b091765b22e8cb974b9841be2aea7378",
+			"size": 209815
 		},
 		{
 			"id": "kalem.sonarqube",
