@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
+import { join } from "node:path";
 import { type FrameLocator, type Page, expect } from "@playwright/test";
 import { fakeClaude } from "./fake-claude.js";
 import { installExtension, openPane, showAssistant } from "./install.js";
@@ -90,6 +92,22 @@ test("without a real terminal, each line runs on Enter; and the assistant reads 
 	await pane.locator(".xterm-helper-textarea").focus();
 	await type(page, "cd /tmp");
 	await expect(screen(pane)).toContainText("/tmp $");
+	await page.keyboard.type("echo held-in-lne");
+	for (const key of ["ArrowLeft", "ArrowLeft", "i", "Home", "Delete", "e", "End", "Enter"]) await page.keyboard.press(key);
+	await expect(screen(pane)).toContainText(/\$ echo held-in-line\s*held-in-line/);
+	await page.keyboard.press("ArrowUp");
+	await type(page, "-again");
+	await expect(screen(pane)).toContainText(/line-again\s*held-in-line-again/);
+	await type(page, "read name; echo hello-$name");
+	await type(page, "Ada");
+	await expect(screen(pane)).toContainText("hello-Ada");
+	const running = join(await tempDir("terminal-run"), "running");
+	await type(page, `sh -c 'touch ${running}; sleep 60; echo not-stopped'`);
+	await expect.poll(() => existsSync(running)).toBe(true);
+	await page.keyboard.press("Control+c");
+	await type(page, "echo stopped-$((40+2))");
+	await expect(screen(pane)).toContainText("stopped-42");
+	await expect(screen(pane)).not.toContainText(/^not-stopped/);
 	await type(page, "echo Hata: disk dolu 1>&2; echo tamam");
 	await expect(screen(pane)).toContainText("tamam");
 

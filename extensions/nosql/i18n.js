@@ -90,6 +90,7 @@ const TR = {
 	"Kept with Kalem's data, not encrypted": "Kalem'in verileriyle, şifrelenmeden tutulur",
 	"Saved {0}.": "{0} kaydedildi.",
 	"Saved.": "Kaydedildi.",
+	"The document is not there any more.": "Belge artık yok.",
 	"Show all": "Tamamını göster",
 	Sort: "Sıralama",
 	State: "Durum",

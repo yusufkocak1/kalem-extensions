@@ -1,7 +1,7 @@
 {
   "id": "kalem.dev-tools",
   "name": "Developer Tools",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Everyday developer tools that work on this computer only: read and verify JWTs, Base64, JSON ↔ XML, timestamps and UUIDs.",
   "descriptions": { "tr": "Yalnızca bu bilgisayarda çalışan günlük geliştirici araçları: JWT okuma ve doğrulama, Base64, JSON ↔ XML, zaman damgası ve UUID." },
   "publisher": "Kalem",

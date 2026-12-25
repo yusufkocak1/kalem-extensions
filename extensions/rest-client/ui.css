@@ -30,6 +30,12 @@
 	font-size: 12.5px;
 }
 
+.rest-list .changed .k-name::after {
+	content: " •";
+	color: var(--k-warn);
+	font-weight: 700;
+}
+
 .rest-list .k-method {
 	min-width: 48px;
 	font-size: 10.5px;

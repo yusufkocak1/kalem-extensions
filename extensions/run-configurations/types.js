@@ -593,13 +593,9 @@ export function problemsOf(
 
 export const STORE_VERSION = 1;
 
+/** The configurations of a run.json. Throws when it is not JSON, as after a merge: it is not to be written over. */
 export function parseStore(text) {
-	let raw;
-	try {
-		raw = JSON.parse(text);
-	} catch {
-		return { configurations: [] };
-	}
+	const raw = JSON.parse(text.trim() || "{}");
 	const configurations = Array.isArray(raw?.configurations)
 		? raw.configurations.filter(
 				(each) => each && typeof each.name === "string" && TYPES[each.type] !== undefined,

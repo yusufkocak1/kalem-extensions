@@ -228,6 +228,14 @@ test("the Database extension downloads the driver, browses the schema, runs SQL 
 	await console.getByRole("button", { name: "History" }).click();
 	await expect(console.locator(".dc-history-item").first()).toContainText("select sleep(30)");
 	await expect(console.locator(".dc-history-item")).toHaveCount(14);
+
+	// Deleting a connection takes its consoles with it: it is asked first.
+	await connection.hover();
+	await connection.getByRole("button", { name: "Edit" }).click();
+	await pane.getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(pane.getByLabel("Connection name")).toBeVisible();
+	await pane.getByRole("button", { name: "Delete it with its consoles?" }).click();
+	await expect(connection).toHaveCount(0);
 	expect(errors).toEqual([]);
 });
 

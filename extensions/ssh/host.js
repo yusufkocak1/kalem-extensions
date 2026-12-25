@@ -167,20 +167,44 @@ export async function activate(kalem) {
 		const result = await ssh(store.get(id), "ls", { path });
 		return { path: result.path, entries: result.entries.map((entry) => ({ ...entry, copyPath: entry.path })) };
 	});
-	ui("download", async ({ id, paths }) => {
+	/** What was picked while something of its name is there already: token → path, until the answer. */
+	const offered = new Map();
+	function offer(path) {
+		const token = newId("offer");
+		offered.set(token, path);
+		return token;
+	}
+	function accepted(token) {
+		const path = offered.get(token);
+		offered.delete(token);
+		return path;
+	}
+	async function taken(connection, path, names) {
+		const there = new Set((await ssh(connection, "ls", { path })).entries.map((entry) => entry.name));
+		return names.filter((name) => there.has(name));
+	}
+
+	ui("taken", async ({ id, path, names }) => taken(store.get(id), path, names));
+	ui("download", async ({ id, paths, replace }) => {
 		const connection = store.get(id);
-		const folder = await kalem.ui.pickPath({ folder: true, title: t("Download to") });
+		const folder = replace ? accepted(replace) : await kalem.ui.pickPath({ folder: true, title: t("Download to") });
 		if (!folder) return null;
+		if (!replace) {
+			const exists = [];
+			for (const { name } of paths) if (await kalem.fs.exists(folder + sep + name)) exists.push(name);
+			if (exists.length > 0) return { exists, into: folder, token: offer(folder) };
+		}
 		let files = 0;
 		for (const item of paths) files += (await ssh(connection, "download", { path: item.path, file: folder + sep + item.name })).files;
 		return { files, folder };
 	});
-	ui("upload", async ({ id, path, kind }) => {
+	ui("upload", async ({ id, path, kind, replace }) => {
 		const connection = store.get(id);
 		writable(connection);
-		const picked = await kalem.ui.pickPath({ folder: kind === "folder", title: kind === "folder" ? t("Upload a folder") : t("Upload a file") });
+		const picked = replace ? accepted(replace) : await kalem.ui.pickPath({ folder: kind === "folder", title: kind === "folder" ? t("Upload a folder") : t("Upload a file") });
 		if (!picked) return null;
 		const name = picked.split(/[\\/]/).at(-1);
+		if (!replace && (await taken(connection, path, [name])).length > 0) return { exists: [name], folder: kind === "folder", token: offer(picked) };
 		const result = await ssh(connection, "upload", { file: picked, path: joinRemote(path, name) });
 		return { name, files: result.files };
 	});
@@ -203,6 +227,7 @@ export async function activate(kalem) {
 	ui("rename", async ({ id, from, name }) => {
 		const connection = store.get(id);
 		writable(connection);
+		if ((await taken(connection, parentOf(from), [name])).length > 0) throw new Error(t("{0} is already here.", name));
 		await ssh(connection, "rename", { path: from, to: joinRemote(parentOf(from), name) });
 	});
 	ui("openFile", async ({ id, path, name }) => {

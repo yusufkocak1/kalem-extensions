@@ -1,7 +1,7 @@
 {
   "id": "kalem.kubernetes",
   "name": "Kubernetes",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "See what runs in a Kubernetes or OpenShift cluster and what is failing; follow logs, open a shell, edit YAML, scale and restart. Uses your own kubectl or oc.",
   "descriptions": { "tr": "Kubernetes ya da OpenShift cluster'ında ne çalışıyor, ne sorunlu görün; logları izleyin, shell açın, YAML düzenleyin, ölçekleyin, yeniden başlatın. Kendi kubectl ya da oc'nizi kullanır." },
   "publisher": "Kalem",

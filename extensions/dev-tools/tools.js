@@ -1,4 +1,5 @@
 /** The tools themselves, for the pane and the assistant: JWT, Base64, JSON ↔ XML, timestamps, UUIDs. */
+import { layoutJson } from "./layout-json.js";
 
 // --- Bytes and Base64 ---------------------------------------------------------------------
 
@@ -74,6 +75,9 @@ export const CLAIM_NAMES = {
 	kid: "Key ID",
 };
 
+/** Ids past 2^53 keep their digits when the claims are written out again. */
+const wholeIds = (_key, value, context) => (typeof value === "number" && Math.abs(value) > Number.MAX_SAFE_INTEGER && context?.source !== undefined ? JSON.rawJSON(context.source) : value);
+
 export function decodeJwt(token, now = Date.now()) {
 	const raw = String(token ?? "").trim().replace(/^Bearer\s+/i, "");
 	const parts = raw.split(".");
@@ -88,7 +92,7 @@ export function decodeJwt(token, now = Date.now()) {
 		}
 		if (text === null) throw new Error(`The ${name} is not text.`);
 		try {
-			return JSON.parse(text);
+			return JSON.parse(text, wholeIds);
 		} catch {
 			throw new Error(`The ${name} is not JSON: ${text.slice(0, 80)}`);
 		}
@@ -196,12 +200,15 @@ const xmlName = (name) => {
 	return clean;
 };
 
+/** Numbers as the text they were written as: a long id would come out changed. */
+const asWritten = (_key, value, context) => (typeof value === "number" && context?.source !== undefined ? context.source : value);
+
 /**
  * JSON as XML: keys starting with @ become attributes, #text the text, arrays repeated
  * elements. One top key is the root; otherwise the root is `root`.
  */
 export function jsonToXml(json, { root = "", indent = "  ", declaration = true } = {}) {
-	const value = typeof json === "string" ? JSON.parse(json) : json;
+	const value = typeof json === "string" ? JSON.parse(json, asWritten) : json;
 	const nl = indent === "" ? "" : "\n";
 	const lines = [];
 	const element = (name, item, depth) => {
@@ -288,7 +295,7 @@ export function xmlToJson(xml, { types = false } = {}) {
 }
 
 export function formatJson(text, indent = "  ") {
-	return JSON.stringify(JSON.parse(text), null, indent === "" ? undefined : indent);
+	return layoutJson(text, indent);
 }
 
 /** XML laid out with one element a line, or on one line when `indent` is empty. */

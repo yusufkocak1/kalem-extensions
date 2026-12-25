@@ -119,6 +119,7 @@ const TR = {
 		"QuickPipeline'ın okuduğu dosyanın aynısı: paylaşın ya da saklayın.",
 	Close: "Kapat",
 	"Following the log": "Log izleniyor",
+	"Jenkins cannot be reached; asking again…": "Jenkins'e ulaşılamıyor, yeniden soruluyor…",
 	Settings: "Ayarlar",
 	"Open Settings": "Ayarları aç",
 	"Jenkins builds running": "Çalışan Jenkins build'leri",

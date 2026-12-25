@@ -4,6 +4,8 @@ import { type FrameLocator, expect } from "@playwright/test";
 
 /** The width of a side panel. */
 const NARROW = 360;
+/** What a pane has when it opens, at its smallest: the icons on the left take some of it. */
+export const PANE = 247;
 
 /**
  * What cannot be reached or read in the page as it is: controls outside it (or cut by what they are
@@ -39,6 +41,11 @@ function problems(): string[] {
 		if (box.right > right + 1 || box.left < left - 1) found.push(`${name(node)} is cut: ${Math.round(box.left)}–${Math.round(box.right)} of ${Math.round(left)}–${Math.round(right)}`);
 		else if (node.matches("select, textarea, input:not([type=checkbox], [type=radio], [type=color], [type=range], [type=file])") && box.width < (node.matches("[type=number]") ? 48 : 64)) found.push(`${name(node)} is only ${Math.round(box.width)}px wide`);
 	}
+	// A form is filled in, not scrolled sideways.
+	for (const form of scope.querySelectorAll("form")) {
+		const room = form.parentElement?.clientWidth ?? width;
+		if (form.checkVisibility() && form.scrollWidth > room + 1) found.push(`${name(form).slice(0, 60)} is ${form.scrollWidth}px wide in ${room}px`);
+	}
 	for (const node of scope.querySelectorAll<HTMLElement>("*")) {
 		const text = [...node.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE).map((child) => child.textContent?.trim()).join("");
 		if (text.length < 8 || !node.checkVisibility()) continue;
@@ -50,7 +57,7 @@ function problems(): string[] {
 }
 
 /** Fails when the extension's page, made as narrow as a side panel, has something cut or unreadable. */
-export async function expectFitsSidePanel(frame: FrameLocator, label: string): Promise<void> {
+export async function expectFitsSidePanel(frame: FrameLocator, label: string, narrow = NARROW): Promise<void> {
 	const owner = frame.owner();
 	const body = frame.locator("body");
 	const settled = async (width: number) => {
@@ -64,8 +71,8 @@ export async function expectFitsSidePanel(frame: FrameLocator, label: string): P
 		node.style.setProperty("min-width", "0", "important");
 		node.style.setProperty("flex", "none", "important");
 		return style;
-	}, NARROW);
-	await settled(NARROW);
+	}, narrow);
+	await settled(narrow);
 	const shots = process.env.NARROW_SHOTS;
 	if (shots) {
 		mkdirSync(shots, { recursive: true });
@@ -76,5 +83,5 @@ export async function expectFitsSidePanel(frame: FrameLocator, label: string): P
 	// A click right after this would otherwise aim at where things were in the narrow page.
 	await settled(wide);
 	if (shots && found.length > 0) console.log(`NARROW ${label}\n  ${found.join("\n  ")}`);
-	else expect(found, `${label} at ${NARROW}px`).toEqual([]);
+	else expect(found, `${label} at ${narrow}px`).toEqual([]);
 }

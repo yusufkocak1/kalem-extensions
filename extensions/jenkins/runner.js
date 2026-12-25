@@ -3,6 +3,8 @@
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const QUEUE_TIMEOUT_MS = 30 * 60 * 1000;
 const BUILD_TIMEOUT_MS = 6 * 60 * 60 * 1000;
+/** How long Jenkins may be out of reach before a build is given up on. */
+const OUTAGE_MS = 30 * 60 * 1000;
 export const FINAL = [
 	"SUCCESS",
 	"FAILURE",
@@ -45,6 +47,23 @@ export function createRunner({ client, concurrency, pollMs, onUpdate, onFinished
 		}
 	};
 
+	/** Asks again while Jenkins cannot be reached, as when a VPN drops: the build goes on over there. */
+	async function patiently(run, question) {
+		const since = Date.now();
+		while (true) {
+			try {
+				const answer = await question();
+				if (run.lost) update(run, { lost: undefined });
+				return answer;
+			} catch (error) {
+				const refused = error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
+				if (refused || Date.now() - since > OUTAGE_MS) throw error;
+				if (run.lost !== error.message) update(run, { lost: error.message });
+				await sleep(pollMs());
+			}
+		}
+	}
+
 	async function execute(run) {
 		let jenkins;
 		try {
@@ -62,7 +81,7 @@ export function createRunner({ client, concurrency, pollMs, onUpdate, onFinished
 			while (!buildUrl) {
 				if (run.status === "CANCELLED") return;
 				await sleep(Math.min(pollMs(), 2000));
-				const item = await jenkins.queueItem(queueUrl);
+				const item = await patiently(run, () => jenkins.queueItem(queueUrl));
 				if (item.cancelled) {
 					update(run, { status: "CANCELLED", finishedAt: new Date().toISOString() });
 					return;
@@ -79,7 +98,7 @@ export function createRunner({ client, concurrency, pollMs, onUpdate, onFinished
 			const started = Date.now();
 			while (true) {
 				await sleep(pollMs());
-				const info = await jenkins.build(buildUrl);
+				const info = await patiently(run, () => jenkins.build(buildUrl));
 				if (!info.building) {
 					update(run, {
 						status: info.result ?? "ERROR",
@@ -95,7 +114,7 @@ export function createRunner({ client, concurrency, pollMs, onUpdate, onFinished
 					throw new Error("Watching the build timed out.");
 			}
 		} catch (error) {
-			update(run, { status: "ERROR", error: error.message, finishedAt: new Date().toISOString() });
+			update(run, { status: "ERROR", error: error.message, lost: undefined, finishedAt: new Date().toISOString() });
 		}
 	}
 

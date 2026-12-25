@@ -123,10 +123,12 @@ async function poll(log) {
 		if (answer.text === "") return;
 		const before = log.entries.length;
 		const previous = log.entries.at(-1);
+		const kept = [...log.entries];
 		const added = appendText(log.entries, answer.text, keep());
+		const dropped = kept.slice(0, Math.max(0, before + added - keep()));
 		log.end = answer.end;
 		const fresh = added === 0 ? [] : log.entries.slice(-added);
-		if (log.path === active) appendRows(previous, fresh, before + added > keep());
+		if (log.path === active) appendRows(previous, fresh, dropped);
 		else
 			log.unseen += fresh.filter(
 				(entry) => entry.level === "error" || entry.level === "fatal",
@@ -243,19 +245,26 @@ function row(entry) {
 let linesBox = null;
 let moreBox = null;
 
-function appendRows(previous, fresh, redraw) {
-	if (redraw || !linesBox) {
+function appendRows(previous, fresh, dropped) {
+	if (!linesBox || dropped.includes(previous)) {
 		renderLog();
 		return;
 	}
 	const old = previous ? rowOf.get(previous) : undefined;
 	if (old?.isConnected) old.replaceWith(row(previous));
 	const rows = fresh.filter(visible).map(row);
+	const scroller = linesBox.parentElement;
 	linesBox.append(...rows);
+	const last = linesBox.lastElementChild;
+	const place = () => (last ? last.getBoundingClientRect().top : 0);
+	const from = follow ? 0 : place();
+	for (const entry of dropped) rowOf.get(entry)?.remove();
 	while (linesBox.childElementCount > cap) linesBox.firstElementChild.remove();
+	// The lines being read stay where they are as older ones leave from above them.
+	if (!follow) scroller.scrollTop += place() - from;
 	renderBar();
 	renderStatus();
-	if (follow) linesBox.parentElement.scrollTop = linesBox.parentElement.scrollHeight;
+	if (follow) scroller.scrollTop = scroller.scrollHeight;
 }
 
 // --- Frame ------------------------------------------------------------------------------

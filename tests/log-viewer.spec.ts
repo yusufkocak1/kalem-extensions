@@ -30,7 +30,12 @@ test("the Log Viewer follows a log as it grows, colours and counts levels, keeps
 	await writeFile(gcLog, "2026-11-25 10:00:00 INFO gc started\n");
 	const { app, page, errors } = await launch();
 	await page.setViewportSize({ width: 1400, height: 900 });
-	const logs = await installSample(app, page, "log-viewer", "logs", "Log Viewer");
+	const logs = await installSample(app, page, "log-viewer", "logs", "Log Viewer", "en", async (card) => {
+		const kept = card.locator("label", { hasText: "Lines kept per file" }).locator("input");
+		if (!(await kept.isVisible())) await card.getByRole("button", { name: "Settings", exact: true }).click();
+		await kept.fill("1000");
+		await kept.press("Tab");
+	});
 
 	await expect(logs.locator(".lv-empty")).toContainText("Open a log file");
 	await logs.getByLabel("Log file path").fill(appLog);
@@ -86,6 +91,20 @@ test("the Log Viewer follows a log as it grows, colours and counts levels, keeps
 	await expect(logs.locator(".lv-notice")).toContainText("rotated");
 	await expect(entries).toHaveCount(1);
 	await expect(entries.first()).toContainText("Server started again");
+
+	// Past the line limit, what is being read stays in place as new lines come.
+	const line = (number: number) => `2026-11-25 12:00:00.000 INFO  [main] c.a.Order - Placed ${number}\n`;
+	await appendFile(appLog, Array.from({ length: 1000 }, (_, number) => line(number)).join(""));
+	await expect(entries.last()).toContainText("Placed 999");
+	await expect(logs.locator(".lv-status")).toContainText("1000 entries");
+	const reading = entries.filter({ hasText: "Placed 500" });
+	await reading.scrollIntoViewIfNeeded();
+	await expect(logs.locator(".lv-state")).toHaveText("Paused");
+	const top = (await reading.boundingBox())?.y ?? 0;
+	await appendFile(appLog, line(1000) + line(1001));
+	await expect(entries.last()).toContainText("Placed 1001");
+	await expect(entries).toHaveCount(1000);
+	await expect.poll(async () => Math.abs(((await reading.boundingBox())?.y ?? 0) - top)).toBeLessThan(2);
 	expect(errors).toEqual([]);
 });
 

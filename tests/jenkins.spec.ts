@@ -131,6 +131,25 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 		},
 	});
 
+	// A double click only asks. What is typed stays while a build runs, and a dropped connection does not lose it.
+	await node(pane, "crm-api").dblclick();
+	await expect(preview.getByRole("button", { name: "Run", exact: true })).toBeVisible();
+	await preview.getByRole("button", { name: "Cancel" }).click();
+	expect(jenkins.triggered).toHaveLength(3);
+	await pane.locator(".jk-detail-head").getByRole("button", { name: "Run", exact: true }).click();
+	await expect(runs).toHaveCount(4);
+	const typed = rows.filter({ hasText: "application_version" }).locator("input");
+	await typed.press("ControlOrMeta+a");
+	await page.keyboard.type("9.");
+	await expect(runs.first().locator(".k-badge")).toHaveText("Running", { timeout: 20_000 });
+	jenkins.network.down = true;
+	await expect(runs.first().locator(".jk-run-error")).toHaveText("Jenkins cannot be reached; asking again…", { timeout: 20_000 });
+	await page.keyboard.type("9");
+	jenkins.network.down = false;
+	await expect(runs.first().locator(".k-badge")).toHaveText("Success", { timeout: 20_000 });
+	await expect(typed).toHaveValue("9.9");
+	await typed.fill("");
+
 	await node(pane, "crm-api").click();
 	await pane.locator(".jk-actions").getByRole("button", { name: "Fail" }).click();
 	await expect(runs.first()).toContainText("crm-api");
@@ -156,11 +175,11 @@ test("Jenkins runs QuickPipeline's quick actions on a group's targets with their
 	expect(jenkins.triggered.at(-1)).toMatchObject({ job: "WL/datasource", number: 8 });
 
 	await pane.getByRole("button", { name: "History" }).click();
-	await expect(runs).toHaveCount(5);
+	await expect(runs).toHaveCount(6);
 	await pane.locator(".jk-runs-head").getByRole("button", { name: "Delete", exact: true }).click();
 	const question = pane.getByRole("dialog", { name: "Clear the history?" });
-	await expect(question).toContainText("The 5 runs listed here are forgotten");
-	await expect(runs).toHaveCount(5);
+	await expect(question).toContainText("The 6 runs listed here are forgotten");
+	await expect(runs).toHaveCount(6);
 	await question.getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(runs).toHaveCount(0);
 	expect(errors).toEqual([]);

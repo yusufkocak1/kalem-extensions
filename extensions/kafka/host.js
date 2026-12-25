@@ -2,7 +2,7 @@ import { javaBridge } from "./bridge.js";
 import { connectionStore, newId } from "./connections.js";
 import { fetchJars } from "./fetch.js";
 import { translator } from "./i18n.js";
-import { decodeWith, encodeWith, framed, fromBase64, toBase64 } from "./serde.js";
+import { decodeWith, encodeWith, framed, fromBase64, parseFor, toBase64 } from "./serde.js";
 import { kafkaConnect, ksqlDb, ksqlReads, schemaRegistry, service } from "./services.js";
 
 export const LIBRARIES = [
@@ -128,13 +128,13 @@ export async function activate(kalem) {
 	}
 
 	async function serialized(connection, subject, text) {
+		const schema = await services(connection).registry.latest(subject);
 		let value;
 		try {
-			value = JSON.parse(text);
+			value = parseFor(schema, text);
 		} catch (error) {
 			throw new Error(t("The value is not JSON: {0}", error.message));
 		}
-		const schema = await services(connection).registry.latest(subject);
 		return toBase64(encodeWith(schema, schema.id, value));
 	}
 
@@ -312,6 +312,7 @@ export async function activate(kalem) {
 	ui("resetOffsets", async ({ id, ...input }) => {
 		const connection = store.get(id);
 		writable(connection);
+		if (input.to === "timestamp" && !(input.timestamp > 0)) throw new Error(t("Give the time first."));
 		const done = await kafka(connection, "resetOffsets", input);
 		changed(connection);
 		return done;

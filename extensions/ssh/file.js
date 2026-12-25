@@ -27,6 +27,8 @@ export function startFile(kalem, t, app) {
 	});
 
 	kalem.onEditorData(async (data) => {
+		// Opened again from the list while it has changes: they stay.
+		if (dirty && target?.id === data.id && target.root === data.root && target.path === data.path) return;
 		target = data;
 		error = "";
 		file = null;
@@ -45,9 +47,11 @@ export function startFile(kalem, t, app) {
 
 	async function save() {
 		if (!file || readOnly || file.binary || file.clipped) return;
+		const text = area.value;
+		error = "";
 		try {
-			await kalem.call("writeFile", { id: target.id, root: target.root, path: target.path, text: area.value, contentType: file.contentType ?? "" });
-			dirty = false;
+			await kalem.call("writeFile", { id: target.id, root: target.root, path: target.path, text, contentType: file.contentType ?? "" });
+			dirty = area.value !== text;
 			status = t("Saved");
 			setTimeout(() => {
 				status = "";

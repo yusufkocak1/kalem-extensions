@@ -1,7 +1,7 @@
 {
   "id": "kalem.sonarqube",
   "name": "SonarQube",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "The quality gate in the status bar, with the open issues, coverage and security hotspots of your project. An issue opens with its code and its rule; the assistant can fix it.",
   "descriptions": { "tr": "Quality gate durum çubuğunda; projenizin açık bulguları, kapsamı ve security hotspot'ları yanında. Bulgu, kodu ve kuralıyla açılır; asistan düzeltebilir." },
   "publisher": "Kalem",

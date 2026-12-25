@@ -1,7 +1,7 @@
 {
   "id": "kalem.log-viewer",
   "name": "Log Viewer",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Follow log files as they grow, with levels coloured and counted and stack traces kept together. Search and filter them; the assistant can read them too.",
   "descriptions": { "tr": "Log dosyalarını büyüdükçe izleyin: seviyeler renklenir ve sayılır, stack trace'ler bir arada kalır. Arayıp süzebilirsiniz; asistan da okuyabilir." },
   "publisher": "Kalem",

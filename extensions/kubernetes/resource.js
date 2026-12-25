@@ -219,7 +219,6 @@ export function startResource(kalem, t, app) {
 
 	async function switchTab(next) {
 		tab = next;
-		editing = false;
 		await load();
 	}
 
@@ -254,7 +253,7 @@ export function startResource(kalem, t, app) {
 				loading ? el("span", { class: "k-spinner" }) : iconButton("refresh", t("Refresh"), () => void load()),
 			]),
 			el("div", { class: "k-tabs kb-tabs", role: "tablist" }, [["overview", t("Overview")], ["yaml", "YAML"], ["describe", t("Describe")], ["events", t("Events")]].map(([id, label]) =>
-				el("button", { class: "k-tab", type: "button", role: "tab", "aria-selected": String(tab === id), "data-tab": id, onclick: () => void switchTab(id), text: label }),
+				el("button", { class: "k-tab", type: "button", role: "tab", "aria-selected": String(tab === id), "data-tab": id, onclick: () => void switchTab(id), text: id === "yaml" && editing && tab !== "yaml" ? `${label} •` : label }),
 			)),
 			tab === "yaml"
 				? el("div", { class: "kb-yaml-bar" }, [
@@ -265,7 +264,7 @@ export function startResource(kalem, t, app) {
 									el("span", { class: "k-muted k-small", text: t("Replaces the resource as written (kubectl replace); it fails if someone changed it meanwhile.") }),
 								]
 							: [
-									button(t("Edit"), () => ((editing = true), (draft = yaml), render()), "small", "edit", { disabled: readOnly, title: readOnly ? t("The context is read-only.") : "" }),
+									button(t("Edit"), () => ((editing = true), (draft = yaml), render()), "small", "edit", { disabled: readOnly || yaml === "", title: readOnly ? t("The context is read-only.") : "" }),
 									button(t("Copy"), () => copyText(yaml), "small ghost", "copy"),
 								],
 					])
@@ -289,6 +288,10 @@ export function startResource(kalem, t, app) {
 	}
 
 	kalem.onEditorData(async (next) => {
+		if (data && ["context", "namespace", "kind", "name"].some((key) => data[key] !== next[key])) {
+			editing = false;
+			yaml = "";
+		}
 		data = next;
 		await load();
 	});

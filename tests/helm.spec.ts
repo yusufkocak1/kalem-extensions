@@ -152,6 +152,12 @@ test("the Helm pane lists releases; a release's tab shows notes, values and hist
 	await pane.getByRole("button", { name: "Add a repository" }).click();
 	await pane.getByLabel("Name", { exact: true }).fill("acme");
 	await pane.getByLabel("Address").fill("https://charts.acme.example.com");
+	await pane.getByLabel("User").fill("ada");
+	await pane.getByLabel("Password").fill("wrong");
+	await pane.getByRole("button", { name: "Add", exact: true }).click();
+	await expect(pane.locator("body")).toContainText("401 Unauthorized");
+	await expect(pane.getByLabel("Address")).toHaveValue("https://charts.acme.example.com");
+	await pane.getByLabel("Password").fill("right");
 	await pane.getByRole("button", { name: "Add", exact: true }).click();
 	await expect(pane.locator('.hm-repo[data-repo="acme"]')).toBeVisible();
 	await expectFitsSidePanel(pane, "Helm charts");
@@ -266,6 +272,15 @@ test("a production context is read-only, and the assistant reads releases and th
 	const release = page.frameLocator('iframe.ext-pane-frame[title="payments"]');
 	await release.locator('[data-tab="values"]').click();
 	await expect(release.getByRole("button", { name: "Edit and upgrade…" })).toBeDisabled();
+	await pane.getByLabel("Context").selectOption("dev-cluster");
+	await expect(pane.locator(".hm-row")).toHaveCount(2);
+
+	// A cluster that does not answer shows no release of the one before it.
+	await writeFile(join(setup.folder, "helm.json"), JSON.stringify({ ...helmState(), unreachable: "prod-eu" }));
+	await pane.getByLabel("Context").selectOption("prod-eu");
+	await expect(pane.locator(".hm-error")).toContainText("unreachable");
+	await expect(pane.locator(".hm-row")).toHaveCount(0);
+	await writeFile(join(setup.folder, "helm.json"), JSON.stringify(helmState()));
 	await pane.getByLabel("Context").selectOption("dev-cluster");
 	await expect(pane.locator(".hm-row")).toHaveCount(2);
 

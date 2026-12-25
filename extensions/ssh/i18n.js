@@ -1,6 +1,13 @@
 import { counted } from "./plural.js";
 
 const TR = {
+	"{0} is already here.": "{0} burada zaten var.",
+	"{0} is already here. Replace it?": "{0} burada zaten var. Üzerine yazılsın mı?",
+	"{0} is already in {1}. Replace it?": "{0}, {1} klasöründe zaten var. Üzerine yazılsın mı?",
+	"{0} of these are already here. Replace them?": "Bunlardan {0} tanesi burada zaten var. Üzerlerine yazılsın mı?",
+	"{0} of these are already in {1}. Replace them?": "Bunlardan {0} tanesi {1} klasöründe zaten var. Üzerlerine yazılsın mı?",
+	"The folder {0} is already here. Replace the files of the same names in it?": "{0} klasörü burada zaten var. İçindeki aynı adlı dosyaların üzerine yazılsın mı?",
+	"Replace": "Üzerine yaz",
 	"More": "Diğer",
 	"{0} could not be downloaded from {1}: {2}. Set a Maven repository you can reach in the extension's settings.": "{0}, {1} adresinden indirilemedi: {2}. Eklentinin ayarlarında erişebildiğiniz bir Maven deposu belirtin.",
 	"{0} is larger than {1}: use Upload files… for it.": "{0}, {1} boyutundan büyük: onun için Dosya yükle… komutunu kullanın.",

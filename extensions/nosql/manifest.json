@@ -1,7 +1,7 @@
 {
   "id": "kalem.nosql",
   "name": "NoSQL",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Find, edit and aggregate documents in MongoDB and Couchbase, with their indexes and a SQL++ console. Connections can be read-only; MongoDB needs Java 17 or later.",
   "descriptions": { "tr": "MongoDB ve Couchbase'de belge bulun, düzenleyin, aggregation çalıştırın; index'leri ve SQL++ konsolu da var. Bağlantılar salt okunur olabilir; MongoDB için Java 17 veya üstü gerekir." },
   "publisher": "Kalem",

@@ -60,6 +60,10 @@ const TR = {
 	On: "Açık",
 	"Only OpenAPI documents in JSON can be imported; this looks like YAML.":
 		"Yalnızca JSON biçimindeki OpenAPI belgeleri içe aktarılabilir; bu YAML'a benziyor.",
+	"The mocks cannot be read": "Mock'lar okunamıyor",
+	"{0} is not valid JSON, perhaps after a merge. Nothing is written to it until it is put right.":
+		"{0} geçerli bir JSON değil, birleştirmeden (merge) kalmış olabilir. Düzeltilene kadar üzerine bir şey yazılmaz.",
+	"Read again": "Yeniden oku",
 	"Open a folder to keep the mocks in it (.kalem/mocks.json) and share them with the team.":
 		"Mock'ları içinde tutmak (.kalem/mocks.json) ve ekiple paylaşmak için bir klasör açın.",
 	"Open in the browser": "Tarayıcıda aç",

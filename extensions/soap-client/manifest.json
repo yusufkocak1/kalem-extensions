@@ -1,7 +1,7 @@
 {
   "id": "kalem.soap-client",
   "name": "SOAP Client",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "description": "Call SOAP services from their WSDL, with sample requests, environments and WS-Security, and test them with suites and Groovy scripts. Imports SoapUI projects.",
   "descriptions": { "tr": "WSDL'den SOAP servislerini çağırın: hazır örnek istekler, ortamlar, WS-Security. Suite'ler ve Groovy betikleriyle test edin. SoapUI projelerini içe aktarır." },
   "publisher": "Kalem",

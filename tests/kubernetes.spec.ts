@@ -158,6 +158,9 @@ test("the Kubernetes pane lists what the context holds, marks what fails, scales
 	const area = resource.getByLabel("YAML");
 	await expectFitsSidePanel(resource, "Kubernetes YAML");
 	await area.fill((await area.inputValue()).replace('"acme/orders:1.4.2"', '"acme/orders:1.5.0"'));
+	await resource.locator('[data-tab="events"]').click();
+	await expect(area).toHaveCount(0);
+	await resource.locator('[data-tab="yaml"]').click();
 	await resource.getByRole("button", { name: "Apply" }).click();
 	await expect(resource.locator(".kb-notice")).toHaveText("deployment.apps/orders replaced");
 	expect((await kube.state()).replaced).toContain('"acme/orders:1.5.0"');

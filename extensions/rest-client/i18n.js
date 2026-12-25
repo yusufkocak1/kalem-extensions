@@ -10,6 +10,7 @@ const TR = {
 	History: "Geçmiş",
 	"New request": "Yeni istek",
 	Filter: "Filtrele",
+	"This request's body was too large to be kept in the history.": "Bu isteğin gövdesi geçmişte tutulamayacak kadar büyüktü.",
 	"No saved requests yet": "Henüz kayıtlı istek yok",
 	"Save a request to keep it here.": "Burada tutmak için bir isteği kaydedin.",
 	"Nothing sent yet": "Henüz bir şey gönderilmedi",

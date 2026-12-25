@@ -197,6 +197,29 @@ export function startPane(kalem, t, app) {
 		if (await ready(connection)) await openData(connection, favoriteSchema(favorite), { name: favorite.table });
 	}
 
+	/** A button that asks once more in its place before it runs. */
+	function twice(text, question, run) {
+		let armed = null;
+		const label = el("span", { text });
+		const arm = (on) => {
+			clearTimeout(armed);
+			armed = on ? setTimeout(() => arm(false), 4000) : null;
+			label.textContent = on ? question : text;
+			element.classList.toggle("ghost", !on);
+			element.classList.toggle("armed", on);
+		};
+		const element = el("button", {
+			class: "k-button small ghost db-danger",
+			type: "button",
+			onclick: () => {
+				const asked = armed !== null;
+				arm(!asked);
+				if (asked) void run();
+			},
+		}, [icon("trash"), label]);
+		return element;
+	}
+
 	const star = (on, onclick) =>
 		el("button", {
 			class: `k-button small ghost icon db-star${on ? " on" : ""}`,
@@ -593,11 +616,11 @@ export function startPane(kalem, t, app) {
 				el("span", { class: "k-spacer" }),
 				draft.isNew
 					? null
-					: button(t("Delete"), async () => {
+					: twice(t("Delete"), t("Delete it with its consoles?"), async () => {
 							await quiet(call("deleteConnection", draft.id));
 							editing = null;
 							render();
-						}, "small ghost db-danger", "trash"),
+						}),
 			]),
 		]);
 	}

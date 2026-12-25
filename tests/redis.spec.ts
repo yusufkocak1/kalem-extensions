@@ -4,6 +4,7 @@ import { fakeRedis } from "./fake-redis.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
 import { expectReadable } from "./readable.js";
+import { PANE, expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 test("the Redis extension browses keys by prefix, changes values of each type and runs commands in a console", async () => {
@@ -20,6 +21,7 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 	await pane.getByLabel("Host").fill("127.0.0.1");
 	await pane.getByLabel("Port").fill(String(redis.port));
 	await pane.getByLabel("Password", { exact: true }).fill("wrong");
+	await expectFitsSidePanel(pane, "Redis form", PANE);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toContainText("WRONGPASS", { timeout: 40_000 });
 	await pane.getByLabel("Password", { exact: true }).fill("secret");
@@ -52,8 +54,16 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 	await session.getByRole("button", { name: "Save", exact: true }).click();
 	await expect(session.locator(".k-badge.ok")).toHaveText("Saved");
 	expect(redis.commands).toContainEqual(["SET", "session:abc", '{"user":2}', "KEEPTTL"]);
+	// What is typed outlives the page being drawn again, and no digit of a large number is lost.
+	await session.locator(".rd-value").fill('{"id": 9007199254740993123, "total": 1.10}');
+	await session.getByRole("button", { name: "Copy", exact: true }).click();
+	await expect(session.locator(".k-badge.ok")).toHaveText("Copied");
 	await session.getByRole("button", { name: "Persist" }).click();
 	await expect(session.locator(".rd-ttl")).toContainText("No expiry");
+	await expect(session.locator(".rd-value")).toHaveValue('{"id": 9007199254740993123, "total": 1.10}');
+	await session.getByRole("button", { name: "Save", exact: true }).click();
+	await expect(session.locator(".rd-value")).toHaveValue('{\n  "id": 9007199254740993123,\n  "total": 1.10\n}');
+	expect(redis.commands).toContainEqual(["SET", "session:abc", '{"id":9007199254740993123,"total":1.10}']);
 
 	await pane.getByLabel("Filter keys", { exact: true }).fill("");
 	await pane.getByLabel("Filter keys", { exact: true }).press("Enter");
@@ -84,6 +94,11 @@ test("the Redis extension browses keys by prefix, changes values of each type an
 	await expect(queue.locator("tbody tr")).toHaveText(["0a", "1c"]);
 
 	await pane.getByRole("button", { name: "New key" }).click();
+	await pane.getByLabel("Key name").fill("counter");
+	await pane.locator(".rd-create").getByLabel("Value").fill("0");
+	await pane.getByRole("button", { name: "Create" }).click();
+	await expect(pane.locator(".rd-create .k-notice")).toHaveText("There is already a key named counter.");
+	expect(redis.value("counter")).toMatchObject({ value: "41" });
 	await pane.getByLabel("Key name").fill("visits");
 	await pane.locator(".rd-create").getByLabel("Type").selectOption("zset");
 	await pane.getByLabel("Score").fill("3");

@@ -1,4 +1,5 @@
 /** DOM helpers for the panes: elements, small line icons, sizes, copying. */
+import { layoutJson } from "./layout-json.js";
 
 const PATHS = {
 	plus: "M12 5v14M5 12h14",
@@ -141,7 +142,7 @@ export function prettyJson(text) {
 	const trimmed = String(text ?? "").trim();
 	if (!/^[[{]/.test(trimmed)) return null;
 	try {
-		return JSON.stringify(JSON.parse(trimmed), null, 2);
+		return layoutJson(trimmed);
 	} catch {
 		return null;
 	}

@@ -39,6 +39,21 @@ export function startGroup(kalem, t, app) {
 	function resetForm() {
 		const topics = [...new Set(info.offsets.map((row) => row.topic))];
 		if (topics.length === 0) return null;
+		const move = askButton(t("Move"), () => (reset.to === "latest" ? t("Skip the unread messages?") : t("Move the offsets?")), async () => {
+			try {
+				await kalem.call("resetOffsets", { id: target.id, group: target.group, topic: reset.topic, to: reset.to, timestamp: reset.time ? Date.parse(reset.time) : 0 });
+				status = t("Moved");
+				await load();
+			} catch (failure) {
+				error = failure.message;
+				render();
+			}
+		});
+		const allowMove = () => {
+			move.disabled = reset.to === "timestamp" && reset.time === "";
+			move.title = move.disabled ? t("Give the time first.") : "";
+		};
+		allowMove();
 		return el("div", { class: "kf-controls kf-reset" }, [
 			el("strong", { class: "k-small", text: t("Move the offsets") }),
 			el("select", { class: "k-select", "aria-label": t("Topic"), onchange: (event) => (reset.topic = event.target.value) }, topics.map((topic) => el("option", { value: topic, text: topic, selected: reset.topic === topic }))),
@@ -51,17 +66,8 @@ export function startGroup(kalem, t, app) {
 					["timestamp", t("To a time")],
 				].map(([value, label]) => el("option", { value, text: label, selected: reset.to === value })),
 			),
-			reset.to === "timestamp" ? el("input", { class: "k-input", type: "datetime-local", step: "1", "aria-label": t("Time"), value: reset.time, oninput: (event) => (reset.time = event.target.value) }) : null,
-			askButton(t("Move"), () => (reset.to === "latest" ? t("Skip the unread messages?") : t("Move the offsets?")), async () => {
-				try {
-					await kalem.call("resetOffsets", { id: target.id, group: target.group, topic: reset.topic, to: reset.to, timestamp: reset.time ? Date.parse(reset.time) : 0 });
-					status = t("Moved");
-					await load();
-				} catch (failure) {
-					error = failure.message;
-					render();
-				}
-			}),
+			reset.to === "timestamp" ? el("input", { class: "k-input", type: "datetime-local", step: "1", "aria-label": t("Time"), value: reset.time, oninput: (event) => ((reset.time = event.target.value), allowMove()) }) : null,
+			move,
 			el("span", { class: "k-spacer" }),
 			confirmButton("trash", t("Delete the group"), t("Delete the group?"), async () => {
 				try {

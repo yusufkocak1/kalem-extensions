@@ -1,7 +1,7 @@
 {
   "id": "kalem.graylog",
   "name": "Graylog",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Search Graylog (5, 6 and 7) and read its logs, with any field as a column, a trend chart and saved searches. The assistant can search and count too.",
   "descriptions": { "tr": "Graylog'da (5, 6 ve 7) arayın, logları okuyun: istediğiniz alan sütun olur, eğilim grafiği ve kayıtlı aramalar vardır. Asistan da arayıp sayabilir." },
   "publisher": "Kalem",

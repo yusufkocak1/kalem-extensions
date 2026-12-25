@@ -70,6 +70,31 @@ test("the REST client sends requests with an environment's variables and auth, s
 	const saved = rest.locator('.rest-list [data-request="Kullanıcılar"]');
 	await saved.click();
 	await expect(rest.getByLabel("URL")).toHaveValue("{{baseUrl}}/users?page=2");
+	// Changes not saved wait while another request is open; a request never saved stays in the list.
+	await rest.getByLabel("URL").fill("{{baseUrl}}/users?page=3");
+	const unsaved = rest.locator('.rest-list [data-request=""]');
+	await unsaved.click();
+	await expect(rest.getByLabel("URL")).toHaveValue("{{baseUrl}}/users");
+	await expect(rest.locator(".rest-status")).toHaveText("201 Created");
+	await saved.click();
+	await expect(rest.getByLabel("URL")).toHaveValue("{{baseUrl}}/users?page=3");
+
+	// Large requests fill the storage of the history: their answers are shown all the same.
+	await unsaved.click();
+	const sent = api.seen.length;
+	const large = JSON.stringify({ name: "x".repeat(450_000) });
+	await rest.locator(".rest-body").evaluate((area: HTMLTextAreaElement, text) => {
+		area.value = text;
+		area.dispatchEvent(new InputEvent("input", { bubbles: true }));
+	}, large);
+	for (let count = 1; count <= 13; count++) {
+		await rest.getByRole("button", { name: "Send" }).click();
+		await expect.poll(() => api.seen.length).toBe(sent + count);
+		await expect(rest.getByRole("button", { name: "Send" })).toBeEnabled();
+	}
+	await expect(rest.locator(".rest-status")).toHaveText("201 Created");
+	await saved.click();
+
 	await saved.hover();
 	await saved.getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(saved).toBeVisible();

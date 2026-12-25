@@ -44,7 +44,7 @@ const view = {
 	save: $("save"),
 };
 
-let state = { folder: null, configurations: [], selected: null, types: {}, sessions: [] };
+let state = { folder: null, configurations: [], broken: null, selected: null, types: {}, sessions: [] };
 let current = null;
 const outputs = new Map();
 let draft = null;
@@ -123,8 +123,38 @@ function appendText(target, stream, text) {
 			});
 			if (style.color !== null && kind !== "stderr") span.style.color = style.color;
 			target.append(span);
+			drawn += piece.length;
 		}
 	}
+}
+
+/** What the page keeps of a run's output: every element of a long one makes each click slower. */
+const MAX_PIECES = 12_000;
+const MAX_TEXT = 1_500_000;
+
+function remember(id, chunk) {
+	const chunks = outputs.get(id);
+	chunks.push(chunk);
+	chunks.size = (chunks.size ?? 0) + chunk.text.length;
+	while (chunks.size > MAX_TEXT && chunks.length > 1) chunks.size -= chunks.shift().text.length;
+}
+
+/** How much text is on the page. */
+let drawn = 0;
+
+function trimOutput() {
+	const pieces = view.output.children;
+	// A tenth at a time: not with every line.
+	if (pieces.length < MAX_PIECES * 1.1 && drawn < MAX_TEXT * 1.1) return;
+	let extra = 0;
+	while (extra < pieces.length - 1 && (pieces.length - extra > MAX_PIECES || drawn > MAX_TEXT)) drawn -= pieces[extra++].textContent.length;
+	const height = view.output.scrollHeight;
+	const range = document.createRange();
+	range.setStart(view.output, 0);
+	range.setEndBefore(pieces[extra]);
+	range.deleteContents();
+	view.output.prepend(el("span", { class: "system", text: `${t("The output before this is not shown any more.")}\n` }));
+	if (!follow) view.output.scrollTop -= height - view.output.scrollHeight;
 }
 
 /** The projects found in the folder, each added with a click. */
@@ -162,10 +192,23 @@ function suggested() {
 	return box;
 }
 
+const brokenText = () => t("{0} is not valid JSON, perhaps after a merge. Nothing is written to it until it is put right.", state.broken);
+
 function showOutput() {
 	const chunks = current === null ? [] : (outputs.get(current) ?? []);
 	view.output.replaceChildren();
+	drawn = 0;
 	style = { color: null, bold: false };
+	if (state.broken !== null && current === null) {
+		view.output.append(
+			el("div", { class: "k-empty" }, [
+				el("strong", { text: t("The configurations cannot be read") }),
+				el("p", { text: brokenText() }),
+				el("button", { class: "k-button", type: "button", onclick: () => void refresh() }, [icon("refresh"), document.createTextNode(t("Read again"))]),
+			]),
+		);
+		return;
+	}
 	if (current === null) {
 		const none = state.configurations.length === 0;
 		view.output.append(
@@ -182,6 +225,7 @@ function showOutput() {
 		return;
 	}
 	for (const chunk of chunks) appendText(view.output, chunk.stream, chunk.text);
+	trimOutput();
 	view.output.scrollTop = view.output.scrollHeight;
 }
 
@@ -417,7 +461,7 @@ function renderButtons() {
 	view.mark.hidden = config === undefined;
 	view.mark.dataset.type = config?.type ?? "";
 	view.mark.textContent = TYPE_MARKS[config?.type] ?? "";
-	view.edit.disabled = state.folder === null;
+	view.edit.disabled = state.folder === null || state.broken !== null;
 	renderTools();
 }
 
@@ -438,6 +482,7 @@ function renderSelect() {
 				"Open a folder (File › Open Folder): its run configurations are kept in it, in .kalem/run.json.",
 			),
 		);
+	else if (state.broken !== null) say(brokenText(), true);
 	renderButtons();
 }
 
@@ -492,10 +537,11 @@ kalem.onMessage((message) => {
 	} else if (message.type === "output") {
 		const chunks = outputs.get(message.session);
 		if (chunks === undefined) return;
-		chunks.push({ stream: message.stream, text: message.text });
+		remember(message.session, { stream: message.stream, text: message.text });
 		if (message.session === current) {
 			if (view.output.querySelector(".k-empty")) view.output.replaceChildren();
 			appendText(view.output, message.stream, message.text);
+			trimOutput();
 			if (follow) view.output.scrollTop = view.output.scrollHeight;
 		}
 	} else if (message.type === "edit") {
@@ -596,7 +642,7 @@ function newConfig(type) {
 async function openEditor() {
 	await refresh();
 	artifactCache = null;
-	if (state.folder === null) return;
+	if (state.folder === null || state.broken !== null) return;
 	draft = clone(state.configurations);
 	draftIndex = Math.max(
 		0,

@@ -96,9 +96,9 @@ test("the Developer Tools decode and check JWTs, encode and decode Base64, conve
 	await source.fill("<a><b></a>");
 	await expect(tools.locator(".dt-error")).toContainText("This is not well-formed XML");
 	await tools.getByRole("button", { name: "Format JSON" }).click();
-	await source.fill('{"a":[1,2],"b":{"c":true}}');
+	await source.fill('{"a":[9007199254740993,1.10],"b":{"c":true}}');
 	await tools.getByLabel("Indent").selectOption("none");
-	await expect(tools.locator(".dt-result")).toHaveText('{"a":[1,2],"b":{"c":true}}');
+	await expect(tools.locator(".dt-result")).toHaveText('{"a":[9007199254740993,1.10],"b":{"c":true}}');
 	await source.fill('{"a": 1,}');
 	await expect(tools.locator(".dt-error")).toContainText("This is not valid JSON");
 

@@ -5,7 +5,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { fakeMq } from "./fake-mq.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
-import { expectFitsSidePanel } from "./narrow.js";
+import { PANE, expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 async function newConnection(pane: FrameLocator, { name, kind, url, broker = "", user, password, save = true, readOnly = false }: { name: string; kind: string; url: string; broker?: string; user: string; password: string; save?: boolean; readOnly?: boolean }) {
@@ -29,6 +29,7 @@ test("the MQ extension shows RabbitMQ queues, their messages, sends one, replays
 	const pane = await openPane(page, "mq", "brokers", "Message Queues");
 	await expect(pane.locator(".k-empty")).toContainText("Connect to a message broker");
 	await newConnection(pane, { name: "Rabbit", kind: "rabbitmq", url: `${mq.url}/rabbit`, user: "guest", password: "nope" });
+	await expectFitsSidePanel(pane, "MQ form", PANE);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toContainText("401: the user or password was not accepted.");
 	await pane.getByLabel("Password", { exact: true }).fill("guest");

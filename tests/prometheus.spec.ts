@@ -3,7 +3,7 @@ import { fakeClaude } from "./fake-claude.js";
 import { fakePrometheus } from "./fake-prometheus.js";
 import { editorFrame, installExtension, openPane, showAssistant } from "./install.js";
 import { launch, tempDir } from "./launch.js";
-import { expectFitsSidePanel } from "./narrow.js";
+import { PANE, expectFitsSidePanel } from "./narrow.js";
 import { cleanup, test } from "./test.js";
 
 test("the Prometheus extension charts PromQL over time, shows values now, and lists alerts, rules and targets", async () => {
@@ -17,6 +17,7 @@ test("the Prometheus extension charts PromQL over time, shows values now, and li
 	await pane.getByRole("button", { name: "New connection" }).last().click();
 	await pane.getByLabel("Connection name").fill("Monitoring");
 	await pane.getByLabel("Address").fill(prom.url);
+	await expectFitsSidePanel(pane, "Prometheus form", PANE);
 	await pane.getByRole("button", { name: "Test" }).click();
 	await expect(pane.locator(".x-test-result")).toContainText("Connected: Prometheus 2.55.0");
 	await pane.getByRole("button", { name: "Save", exact: true }).click();
@@ -46,6 +47,18 @@ test("the Prometheus extension charts PromQL over time, shows values now, and li
 	await query.locator(".pm-toggle").last().click();
 	await expect(query.locator(".pm-line")).toHaveCount(1);
 	await expectFitsSidePanel(query, "Prometheus query");
+
+	// A refresh runs the query asked for, not the one being typed.
+	const asked = () => prom.requests.filter((each) => each.includes("query_range")).length;
+	const before = asked();
+	await expr.fill("rate(up");
+	await query.locator(".pm-refresh").selectOption("10");
+	await expect.poll(asked).toBe(before + 1);
+	expect(prom.requests.at(-1)).toContain("http_requests_total");
+	await expect(query.locator(".k-spinner")).toHaveCount(0);
+	await expect(query.locator(".pm-line")).toHaveCount(1);
+	await expect(expr).toHaveValue("rate(up");
+	await query.locator(".pm-refresh").selectOption("0");
 
 	await query.getByLabel("Time range").selectOption("0");
 	await expr.fill("up");

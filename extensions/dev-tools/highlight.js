@@ -1,4 +1,5 @@
 /** Pretty, coloured JSON and XML for a response, as DOM nodes (never HTML strings). */
+import { layoutJson } from "./layout-json.js";
 
 const span = (kind, text) => {
 	const element = document.createElement("span");
@@ -9,7 +10,7 @@ const span = (kind, text) => {
 
 export function prettyJson(text) {
 	try {
-		return JSON.stringify(JSON.parse(text), null, 2);
+		return layoutJson(text);
 	} catch {
 		return null;
 	}

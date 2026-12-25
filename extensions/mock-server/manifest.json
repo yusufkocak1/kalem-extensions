@@ -1,7 +1,7 @@
 {
   "id": "kalem.mock-server",
   "name": "Mock Server",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A local server that answers as the real service would, with templates, conditions and delays; the rest can go to the real service. Routes can be imported from OpenAPI; needs Java 17 or later.",
   "descriptions": { "tr": "Gerçek servis gibi cevap veren yerel bir sunucu: şablonlar, koşullar ve gecikmeler; kalanlar gerçek servise gidebilir. Route'lar OpenAPI'den içe aktarılabilir; Java 17 veya üstü gerekir." },
   "publisher": "Kalem",

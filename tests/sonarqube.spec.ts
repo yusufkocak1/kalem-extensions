@@ -135,6 +135,14 @@ test("the SonarQube extension finds the project in pom.xml, shows the gate in th
 	await expect(pane.locator(".sq-gate")).toHaveAttribute("data-status", "OK");
 	await expect(status).toContainText("Sonar ✓ Passed");
 	expect(sonar.seen.some((each) => each.url.includes("branch=feature%2Fpay"))).toBe(true);
+	// What is typed into the project search stays as the answers come.
+	await pane.locator(".sq-project").click();
+	const box = pane.getByRole("searchbox", { name: "Project" });
+	await box.pressSequentially("com");
+	await expect.poll(() => sonar.seen.at(-1)?.url).toMatch(/q=com(&|$)/);
+	await box.pressSequentially(".acme");
+	await expect.poll(() => sonar.seen.at(-1)?.url).toMatch(/q=com\.acme(&|$)/);
+	await expect(box).toHaveValue("com.acme");
 	// Electron 45 says that the rule's `onerror` was not run; earlier ones say nothing.
 	expect(errors.filter((text) => !text.startsWith("Executing inline event handler violates"))).toEqual([]);
 });

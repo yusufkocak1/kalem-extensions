@@ -27,6 +27,7 @@ const TR = {
 	Database: "Veritabanı",
 	Databases: "Veritabanları",
 	Delete: "Sil",
+	"Delete it with its consoles?": "Konsollarıyla birlikte silinsin mi?",
 	Disconnect: "Bağlantıyı kes",
 	"Downloaded once, into the folder the settings name. Leave it empty to use jar files.":
 		"Bir kez, ayarlarda belirtilen klasöre indirilir. Jar dosyası kullanmak için boş bırakın.",

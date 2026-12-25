@@ -1,5 +1,6 @@
 import { button, el, held, icon, iconButton, mount } from "./dom.js";
 import { documentCard, documentTable } from "./json.js";
+import { exactJson } from "./layout-json.js";
 
 const quote = (name) => `\`${String(name).replaceAll("`", "``")}\``;
 
@@ -50,22 +51,22 @@ export function startCouchbase(kalem, t, app) {
 				const key = browse.key.trim();
 				const found = await kalem.call("cbGet", { ...target(), key });
 				if (mine !== asked) return;
-				documents = found ? [found] : [];
+				documents = found ? [exactJson(found)] : [];
 				more = false;
 				if (!found) notice = t("No document has the key {0}.", key);
 				return;
 			}
 			const reply = await kalem.call("cbDocuments", { ...target(), where: browse.where, limit: browse.limit, offset });
 			if (mine !== asked) return;
-			documents = reply.documents;
+			documents = reply.documents.map(exactJson);
 			more = reply.more;
 		});
 
 	async function save() {
 		notice = "";
-		let document;
+		const document = editing.text;
 		try {
-			document = JSON.parse(editing.text);
+			JSON.parse(document);
 		} catch (failure) {
 			error = t("This is not valid JSON: {0}", failure.message);
 			render();
@@ -93,7 +94,8 @@ export function startCouchbase(kalem, t, app) {
 
 	const run = () =>
 		busy(async () => {
-			queried = await kalem.call("cbQuery", { id: data.id, statement });
+			const reply = await kalem.call("cbQuery", { id: data.id, statement });
+			queried = { ...reply, rows: reply.rows.map(exactJson) };
 		});
 
 	// --- Views -----------------------------------------------------------------------------------
@@ -183,7 +185,7 @@ export function startCouchbase(kalem, t, app) {
 							el("div", { class: "k-segmented" }, [["table", t("Table")], ["documents", "JSON"]].map(([id, text]) => el("button", { type: "button", "aria-pressed": String(view === id), onclick: () => ((view = id), render()), text }))),
 						]),
 						queried.warnings?.length ? el("div", { class: "k-notice warn", text: queried.warnings.join("\n") }) : null,
-						view === "table" ? documentTable(t, rows.map((row) => (row && typeof row === "object" && !Array.isArray(row) ? row : { value: row }))) : el("div", { class: "ns-cards" }, rows.map((row, index) => documentCard(t, { id: `#${index + 1}`, document: row, open: true }))),
+						view === "table" ? documentTable(t, rows) : el("div", { class: "ns-cards" }, rows.map((row, index) => documentCard(t, { id: `#${index + 1}`, document: row, open: true }))),
 					])
 				: null,
 		]);
