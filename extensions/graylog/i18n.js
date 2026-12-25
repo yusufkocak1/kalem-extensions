@@ -18,6 +18,11 @@ const TR = {
 	"Widen the time, or loosen the query.": "Zaman aralığını genişletin ya da sorguyu gevşetin.",
 	"{0} of {1} messages": "{1} mesajdan {0} tanesi",
 	"{0} ms": "{0} ms",
+	"Reading the message's other fields": "Mesajın diğer alanları okunuyor…",
+	"The message's other fields could not be read.": "Mesajın diğer alanları okunamadı.",
+	"Graylog did not find this message again.": "Graylog bu mesajı yeniden bulamadı.",
+	"Show all": "Tamamını göster",
+	"Show less": "Daha az göster",
 	Copy: "Kopyala",
 	Copied: "Kopyalandı",
 	"Could not copy": "Kopyalanamadı",
@@ -36,8 +41,8 @@ const TR = {
 	"Filter fields": "Alanları süz",
 	"No field matches.": "Eşleşen alan yok.",
 	"{0} of {1} fields shown": "{1} alandan {0} tanesi gösteriliyor",
-	"Every field Graylog has in this stream. Pick the columns to show.":
-		"Graylog'un bu akışta bildiği tüm alanlar. Gösterilecek sütunları seçin.",
+	"Every field Graylog has in this stream. Pick the columns to show; clicking a message shows all of its own fields.":
+		"Graylog'un bu akışta bildiği tüm alanlar. Gösterilecek sütunları seçin; bir mesaja tıklayınca onun dolu olan bütün alanları görünür.",
 	"Back to the defaults": "Varsayılana dön",
 	Trend: "Trend",
 	"Split by": "Böl",

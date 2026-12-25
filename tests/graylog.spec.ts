@@ -25,6 +25,7 @@ interface PivotRequest {
 		query: { query_string: string };
 		timerange: { type: string };
 		search_types: {
+			type: string;
 			row_groups: { interval: { timeunit: string } }[];
 			column_groups: { fields: string[] }[];
 		}[];
@@ -38,6 +39,10 @@ const MESSAGES = [
 		level: 3,
 		message: "NullPointerException at OrderService.java:42",
 		http_status: 500,
+		orderId: "A-77",
+		stack: Array.from({ length: 40 }, (_, line) => `at Order.step${line}(Order.java:${line})`).join("\n"),
+		gl2_message_id: "01NPE",
+		streams: ["s-api"],
 	},
 	{
 		timestamp: "2026-11-25T10:00:01.000Z",
@@ -45,8 +50,13 @@ const MESSAGES = [
 		level: 6,
 		message: "checkpoint complete",
 		http_status: 200,
+		bufferCount: 12,
+		// Written before Graylog gave messages an id.
+		gl2_message_id: undefined,
+		streams: ["s-api"],
 	},
 ];
+type Message = (typeof MESSAGES)[number];
 
 /** A stand-in for Graylog: the scripting API of 4.3+ (5, 6, 7), or only the older universal search (`legacy`). */
 async function fakeGraylog(legacy = false) {
@@ -101,7 +111,7 @@ async function fakeGraylog(legacy = false) {
 						name: `field: ${field}`,
 					})),
 					datarows: MESSAGES.map((message) =>
-						fields.map((field) => message[field as keyof typeof message] ?? null),
+						fields.map((field) => message[field as keyof Message] ?? "-"),
 					),
 				});
 			}
@@ -129,7 +139,18 @@ async function fakeGraylog(legacy = false) {
 				return send(200, { fields: ["message", "source", "timestamp", "level", "http_status"] });
 			}
 			if (!legacy && path === "/api/views/search/sync") {
-				const spec = (JSON.parse(raw) as PivotRequest).queries[0].search_types[0];
+				const asked = (JSON.parse(raw) as PivotRequest).queries[0];
+				const spec = asked.search_types[0];
+				if (spec.type === "messages") {
+					const id = /gl2_message_id:"(.+)"/.exec(asked.query.query_string)?.[1];
+					const messages = MESSAGES.filter(
+						(message) => id === undefined || message.gl2_message_id === id,
+					).map((message) => ({ index: "graylog_0", message: { _id: "x", ...message } }));
+					return send(200, {
+						execution: { done: true },
+						results: { q: { search_types: { message: { type: "messages", messages, total_results: 1 } } } },
+					});
+				}
 				const split = spec.column_groups[0]?.fields[0];
 				const minute = 60_000;
 				const now = Math.floor(Date.now() / minute) * minute;
@@ -264,15 +285,43 @@ test("the Graylog extension's pane searches Graylog with the token, docked as Ka
 	expect(search?.body).toEqual({
 		query: "level:3",
 		timerange: { type: "relative", range: 3600 },
-		fields: ["timestamp", "source", "level", "message"],
+		fields: ["timestamp", "source", "level", "message", "gl2_message_id"],
 		size: 100,
 		streams: ["s-api"],
 		sort: "timestamp",
 		sort_order: "Descending",
 	});
 
+	// A message opens with every field it has itself, also those that are no column and the others lack.
 	await pane.locator("tbody tr.row").first().click();
-	await expect(pane.locator("tr.detail")).toContainText("api-1");
+	const detail = pane.locator("tr.detail");
+	const names = detail.locator("dt");
+	await expect(names).toHaveText([
+		"timestamp",
+		"source",
+		"level",
+		"message",
+		"http_status",
+		"orderId",
+		"stack",
+	]);
+	await expect(detail.locator('[data-field="orderId"]')).toHaveText("A-77");
+	const stack = detail.locator('[data-field="stack"]');
+	const cut = (await stack.boundingBox())?.height ?? 0;
+	await stack.getByRole("button", { name: "Show all" }).click();
+	await expect(stack.getByRole("button", { name: "Show less" })).toBeVisible();
+	expect((await stack.boundingBox())?.height ?? 0).toBeGreaterThan(cut * 2);
+	await pane.locator("tbody tr.row").first().click();
+	await expect(detail).toHaveCount(0);
+	await pane.locator("tbody tr.row").last().click();
+	await expect(names).toHaveText([
+		"timestamp",
+		"source",
+		"level",
+		"message",
+		"bufferCount",
+		"http_status",
+	]);
 
 	// A mistake in the query is not a lost connection.
 	await pane.locator("#query").fill("level:3 AND");
@@ -347,6 +396,7 @@ test("the Graylog pane shows any of Graylog's fields, a trend over time, top val
 		"level",
 		"message",
 		"http_status",
+		"gl2_message_id",
 	]);
 
 	// A field's menu: its top values, and one of them added to the query.
@@ -479,7 +529,7 @@ test("the assistant searches Graylog through the extension's tools, also on a Gr
 	expect(Object.fromEntries(params)).toEqual({
 		query: "level:3",
 		limit: "20",
-		fields: "timestamp,source,level,message",
+		fields: "timestamp,source,level,message,gl2_message_id",
 		sort: "timestamp:desc",
 		range: "3600",
 	});

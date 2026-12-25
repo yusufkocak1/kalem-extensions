@@ -41,6 +41,8 @@ let trendOn = true;
 let zoom = null;
 let baseRange = "15";
 const fieldCache = new Map();
+/** The messages opened so far with all their fields, by their row. */
+const wholeMessages = new WeakMap();
 
 const shownFields = () => (columns && columns.length > 0 ? columns : defaultFields);
 const savePrefs = (prefs) => void kalem.call("setPrefs", prefs).catch(() => undefined);
@@ -241,7 +243,101 @@ function selectable(className, text, onMenu) {
 	});
 }
 
-function show(result) {
+/** A value of a message; a long one (a request's XML, a stack trace) is cut until it is asked for. */
+function detailValue(key, value) {
+	const text = cellText(value);
+	const shown =
+		key === "timestamp" || text === ""
+			? el("span", { class: "graylog-text", text })
+			: selectable("graylog-value graylog-text", text, (event) => fieldMenu(event, key, value));
+	if (text.length < 1200 && text.split("\n").length <= 12) return [shown];
+	shown.classList.add("cut");
+	const toggle = el("button", {
+		type: "button",
+		class: "k-button ghost small",
+		text: t("Show all"),
+		onclick: (event) => {
+			event.stopPropagation();
+			toggle.textContent = shown.classList.toggle("cut") ? t("Show all") : t("Show less");
+		},
+	});
+	return [shown, toggle];
+}
+
+/** The fields a message has a value in, the table's columns first. */
+function filled(message, columnNames) {
+	const rest = Object.keys(message)
+		.filter((key) => !columnNames.includes(key) && key !== "gl2_message_id")
+		.sort((a, b) => a.localeCompare(b, kalem.language));
+	return Object.fromEntries(
+		[...columnNames, ...rest]
+			.map((key) => [key, message[key]])
+			.filter(([, value]) => cellText(value) !== ""),
+	);
+}
+
+function detailOf(result, row, input) {
+	const list = el("dl", { class: "graylog-kv" });
+	const note = el("div", { class: "graylog-detail-note" });
+	// "-" is Graylog's answer for a field the message does not have.
+	let values = filled(
+		Object.fromEntries(Object.entries(row).filter(([, value]) => value !== "-")),
+		result.fields,
+	);
+	const draw = () =>
+		list.replaceChildren(
+			...Object.entries(values).flatMap(([key, value]) => [
+				el("dt", {}, [selectable("graylog-field-name", key, (event) => fieldMenu(event, key))]),
+				el("dd", { class: "k-mono", "data-field": key }, detailValue(key, value)),
+			]),
+		);
+	draw();
+	const load = async () => {
+		note.replaceChildren(
+			el("span", { class: "k-spinner" }),
+			el("span", { class: "k-muted", text: t("Reading the message's other fields") }),
+		);
+		try {
+			let full = wholeMessages.get(row);
+			if (full === undefined) {
+				full = await kalem.call("message", { row, query: input.query, stream: input.stream });
+				wholeMessages.set(row, full);
+			}
+			values = filled(full, result.fields);
+			draw();
+			note.remove();
+		} catch (error) {
+			note.replaceChildren(
+				el("div", { class: "k-notice error" }, [
+					icon("alert"),
+					el("span", { text: `${t("The message's other fields could not be read.")} ${problem(error)}` }),
+				]),
+			);
+		}
+	};
+	void load();
+	const copy = el(
+		"button",
+		{
+			class: "k-button ghost small",
+			onclick: (event) => {
+				event.stopPropagation();
+				copy.replaceChildren(
+					...(copyText(JSON.stringify(values, null, 2))
+						? [icon("check"), document.createTextNode(t("Copied"))]
+						: [icon("copy"), document.createTextNode(t("Could not copy"))]),
+				);
+			},
+		},
+		[icon("copy"), document.createTextNode(t("Copy"))],
+	);
+	return el("div", { class: "graylog-detail" }, [
+		el("div", { class: "graylog-detail-fields" }, [list, note]),
+		copy,
+	]);
+}
+
+function show(result, input) {
 	const counts = new Map();
 	for (const row of result.rows) {
 		const kind = levelKind(Number(row.level));
@@ -286,44 +382,9 @@ function show(result) {
 				return;
 			}
 			line.setAttribute("aria-expanded", "true");
-			const copy = el(
-				"button",
-				{
-					class: "k-button ghost small",
-					onclick: (event) => {
-						event.stopPropagation();
-						copy.replaceChildren(
-							...(copyText(JSON.stringify(row, null, 2))
-								? [icon("check"), document.createTextNode(t("Copied"))]
-								: [icon("copy"), document.createTextNode(t("Could not copy"))]),
-						);
-					},
-				},
-				[icon("copy"), document.createTextNode(t("Copy"))],
-			);
 			line.after(
 				el("tr", { class: "detail" }, [
-					el("td", { colspan: String(result.fields.length) }, [
-						el("div", { class: "graylog-detail" }, [
-							el(
-								"dl",
-								{ class: "graylog-kv" },
-								Object.entries(row).flatMap(([key, value]) => [
-									el("dt", {}, [
-										selectable("graylog-field-name", key, (event) => fieldMenu(event, key)),
-									]),
-									el("dd", { class: "k-mono" }, [
-										key === "timestamp" || cellText(value) === ""
-											? el("span", { text: cellText(value) })
-											: selectable("graylog-value", cellText(value), (event) =>
-													fieldMenu(event, key, value),
-												),
-									]),
-								]),
-							),
-							copy,
-						]),
-					]),
+					el("td", { colspan: String(result.fields.length) }, [detailOf(result, row, input)]),
 				]),
 			);
 		});
@@ -385,8 +446,9 @@ async function run() {
 	);
 	try {
 		if (!loaded) await loadInfo();
-		const result = await kalem.call("search", { ...searchInput(), fields: shownFields() });
-		show(result);
+		const input = searchInput();
+		const result = await kalem.call("search", { ...input, fields: shownFields() });
+		show(result, input);
 		showConnection(true, version);
 		trendBox.hidden = !trendOn;
 		if (trendOn) void drawTrend();
@@ -844,7 +906,9 @@ async function pickFields() {
 			el("h2", { text: t("Fields") }),
 			el("p", {
 				class: "k-muted",
-				text: t("Every field Graylog has in this stream. Pick the columns to show."),
+				text: t(
+					"Every field Graylog has in this stream. Pick the columns to show; clicking a message shows all of its own fields.",
+				),
 			}),
 			filter,
 			list,
