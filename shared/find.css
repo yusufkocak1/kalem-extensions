@@ -1,0 +1,63 @@
+/* A pane's tabs with the buttons of its text at the right */
+.find-tabs {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 2px;
+	padding-right: 8px;
+	border-bottom: 1px solid var(--k-soft-line);
+}
+
+.find-tabs > .k-tabs {
+	flex: 1;
+	min-width: 0;
+	border-bottom: 0;
+}
+
+.find-tabs > .k-button {
+	flex: none;
+}
+
+.find-bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 2px;
+	padding: 5px 8px;
+	border-bottom: 1px solid var(--k-soft-line);
+	background: var(--k-panel);
+}
+
+.find-bar[hidden] {
+	display: none;
+}
+
+.find-bar .k-input {
+	height: 28px;
+}
+
+.find-bar .k-button {
+	flex: none;
+}
+
+.find-bar[data-none] .k-input {
+	border-color: var(--k-error);
+}
+
+.find-count {
+	flex: none;
+	min-width: 38px;
+	padding: 0 4px;
+	text-align: center;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+::highlight(find-match) {
+	background-color: color-mix(in srgb, #f2c230 42%, transparent);
+}
+
+::highlight(find-current) {
+	background-color: #ff9632;
+	color: #1c1200;
+}

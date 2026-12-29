@@ -1,6 +1,9 @@
 import { isCaseFile } from "./case-file.js";
 import { askFirst } from "./confirm.js";
 import { el, formatSize, icon, renderBody } from "./highlight.js";
+import { beautify, layoutProblem, replaceText } from "./beautify.js";
+import { bodyColours, codeEditor, isTextBody } from "./code-editor.js";
+import { createFind } from "./find.js";
 import { translator } from "./i18n.js";
 import { isBrowserHeader, parseImport } from "./import.js";
 import {
@@ -424,6 +427,25 @@ const currentVars = () =>
 
 const requestTabs = el("div", { class: "k-tabs", role: "tablist" });
 const requestBody = el("div", { class: "rest-pane-body k-scroll" });
+const requestFind = createFind({ t, code: ".rt-editor" });
+requestFind.watch(requestBody);
+const beautifyButton = el(
+	"button",
+	{
+		class: "k-button ghost icon small",
+		title: t("Beautify"),
+		"aria-label": t("Beautify"),
+		onclick: () => {
+			const input = requestBody.querySelector(".rest-body");
+			try {
+				replaceText(input, beautify(input.value, request.body.mode));
+			} catch (error) {
+				showNotice(layoutProblem(error, t));
+			}
+		},
+	},
+	[icon("format")],
+);
 const counts = {};
 for (const [id, label] of [
 	["params", t("Params")],
@@ -596,6 +618,7 @@ function authEditor(auth, redraw, changed = () => {}) {
 function drawRequestTab(keep = false) {
 	for (const tab of requestTabs.children)
 		tab.setAttribute("aria-selected", String(tab.dataset.tab === requestTab));
+	requestFind.button.hidden = beautifyButton.hidden = requestTab !== "body" || !isTextBody(request.body);
 	const draw = () => {
 		if (requestTab === "params") {
 			requestBody.replaceChildren(
@@ -628,22 +651,23 @@ function drawRequestTab(keep = false) {
 								if (grew) keepFocus(() => drawRequestTab());
 							})
 						: (() => {
-								const area = el("textarea", {
-									class: "k-textarea rest-body",
-									spellcheck: "false",
-									"aria-label": t("Body"),
-								});
-								area.value = request.body.text;
+								const editor = codeEditor(
+									request.body.text,
+									(value) => {
+										request.body.text = value;
+									},
+									t("Body"),
+									bodyColours(request.body.mode),
+								);
+								const area = editor.querySelector("textarea");
+								area.classList.add("rest-body");
 								area.placeholder =
 									request.body.mode === "json"
 										? '{\n  "name": "Kalem"\n}'
 										: request.body.mode === "xml"
 											? "<request/>"
 											: "";
-								area.addEventListener("input", () => {
-									request.body.text = area.value;
-								});
-								return area;
+								return el("div", { class: "rest-body-box" }, [editor]);
 							})();
 			requestBody.replaceChildren(
 				el("div", { class: "rest-body-modes" }, [
@@ -678,6 +702,18 @@ function drawRequestTab(keep = false) {
 const responseHead = el("div", { class: "rest-response-head" });
 const responseTabs = el("div", { class: "k-tabs rest-response-tabs", role: "tablist" });
 const responseBody = el("div", { class: "rest-pane-body k-scroll" });
+const responseFind = createFind({
+	t,
+	code: ".rest-response",
+	reveal: {
+		ready: () => !responseTabs.hidden,
+		show: () => {
+			responseTab = "body";
+			drawResponse();
+		},
+	},
+});
+responseFind.watch(responseBody);
 
 function drawResponse() {
 	if (sending === request.id) {
@@ -752,6 +788,7 @@ function drawResponse() {
 					),
 				]
 			: []),
+		responseFind.button,
 		copyButton,
 	);
 	responseTabs.hidden = false;
@@ -1347,10 +1384,15 @@ const requestMain = el("main", { class: "rest-main" }, [
 		el("div", { class: "k-group" }, [methodSelect, urlInput, sendButton]),
 	]),
 	el("div", { class: "k-split rest-split" }, [
-		el("section", { class: "rest-pane" }, [requestTabs, requestBody]),
+		el("section", { class: "rest-pane" }, [
+			el("div", { class: "find-tabs" }, [requestTabs, requestFind.button, beautifyButton]),
+			requestFind.bar,
+			requestBody,
+		]),
 		el("section", { class: "rest-pane rest-response-pane" }, [
 			responseHead,
 			responseTabs,
+			responseFind.bar,
 			responseBody,
 		]),
 	]),

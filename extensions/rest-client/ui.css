@@ -263,9 +263,22 @@
 	margin-bottom: 10px;
 }
 
-.rest-body {
-	min-height: 160px;
+.rest-body-box {
+	position: relative;
 	height: calc(100% - 46px);
+	min-height: 160px;
+	overflow: hidden;
+	border: 1px solid var(--k-line);
+	border-radius: var(--k-radius);
+	background: var(--k-field);
+}
+
+.rest-body-box:focus-within {
+	border-color: var(--k-accent);
+}
+
+.rest-body::placeholder {
+	color: var(--k-muted);
 }
 
 .rest-hint {

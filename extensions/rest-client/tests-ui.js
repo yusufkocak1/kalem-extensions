@@ -1,8 +1,11 @@
 import { createSharing } from "./case-share-ui.js";
 import { askFirst } from "./confirm.js";
-import { el, formatSize, highlightGroovy, highlightJson, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
+import { el, formatSize, highlightGroovy, icon, keepScroll, renderBody } from "./highlight.js";
 import { BODY_MODES, METHODS, newId, paramsOf, statusKind, withParams } from "./requests.js";
 import { bodyValues, headerValues, valueTree } from "./value-tree.js";
+import { beautify, layoutProblem, replaceText } from "./beautify.js";
+import { createFind } from "./find.js";
+import { bodyColours, codeEditor, isTextBody } from "./code-editor.js";
 import { scriptProblems } from "./script-step.js";
 import { editSuites, requestFields } from "./test-edits.js";
 import { ASSERTION_TYPES, STEP_TYPES, defaultAssertion } from "./testing.js";
@@ -61,6 +64,37 @@ export function createTests({
 	const side = el("div", { class: "rt-tests-side" });
 	const main = el("div", { class: "rt-tests-main" });
 	const dialog = el("dialog", { class: "rt-dialog rt-add-dialog" });
+
+	const requestFind = createFind({ t, code: ".rt-body-editor > .rt-editor" });
+	const resultFind = createFind({
+		t,
+		code: ".rt-response",
+		reveal: {
+			ready: () => results.get(selected?.stepId)?.response !== undefined,
+			show: () => {
+				if (resultTab !== "request") resultTab = "response";
+				if (responseMode === "tree") responseMode = "pretty";
+				redrawResult?.();
+			},
+		},
+	});
+	const beautifyButton = el(
+		"button",
+		{
+			class: "k-button ghost icon small",
+			title: t("Beautify"),
+			"aria-label": t("Beautify"),
+			onclick: () => {
+				const input = main.querySelector(".rt-body-editor > .rt-editor textarea");
+				try {
+					replaceText(input, beautify(input.value, find().step?.body.mode));
+				} catch (error) {
+					onError(new Error(layoutProblem(error, t)));
+				}
+			},
+		},
+		[icon("format")],
+	);
 
 	const find = () => {
 		const suite = suites.find((each) => each.id === selected?.suiteId) ?? null;
@@ -305,39 +339,6 @@ export function createTests({
 		};
 		render();
 		return box;
-	}
-
-	/** A text area over its own colours. */
-	function codeEditor(value, onInput, label, highlight = highlightXml) {
-		const input = el("textarea", {
-			class: "rt-editor-input",
-			spellcheck: "false",
-			"aria-label": label,
-		});
-		const shade = el("pre", { class: "k-code rt-editor-shade", "aria-hidden": "true" });
-		input.value = value ?? "";
-		const paint = () => {
-			shade.replaceChildren(highlight(`${input.value}\n`));
-			shade.scrollTop = input.scrollTop;
-			shade.scrollLeft = input.scrollLeft;
-		};
-		input.addEventListener("input", () => {
-			paint();
-			onInput(input.value);
-		});
-		input.addEventListener("scroll", () => {
-			shade.scrollTop = input.scrollTop;
-			shade.scrollLeft = input.scrollLeft;
-		});
-		input.addEventListener("keydown", (event) => {
-			if (event.key !== "Tab") return;
-			event.preventDefault();
-			input.setRangeText("   ", input.selectionStart, input.selectionEnd, "end");
-			paint();
-			onInput(input.value);
-		});
-		paint();
-		return el("div", { class: "rt-editor" }, [shade, input]);
 	}
 
 	// --- Sidebar ---------------------------------------------------------------------------
@@ -1086,7 +1087,7 @@ export function createTests({
 		const body = el("div", { class: "rt-pane-body k-scroll" });
 		const draw_ = () => {
 			const result = results.get(step.id);
-			tabs.hidden = true;
+			tabs.hidden = resultFind.button.hidden = true;
 			if (run?.active === step.id) {
 				head.replaceChildren(
 					el("span", { class: "k-spinner" }),
@@ -1146,7 +1147,7 @@ export function createTests({
 					el("strong", { text: formatSize(response.size) }),
 				]),
 			);
-			tabs.hidden = false;
+			tabs.hidden = resultFind.button.hidden = false;
 			const failed = (result.assertions ?? []).filter((each) => each.status === "fail").length;
 			tabs.replaceChildren(
 				...[
@@ -1236,7 +1237,13 @@ export function createTests({
 		};
 		draw_();
 		redrawResult = draw_;
-		return el("section", { class: "rt-pane rt-response-pane" }, [head, tabs, body]);
+		resultFind.watch(body);
+		return el("section", { class: "rt-pane rt-response-pane" }, [
+			head,
+			el("div", { class: "find-tabs" }, [tabs, resultFind.button]),
+			resultFind.bar,
+			body,
+		]);
 	}
 
 	/** The query as rows; `${…}` in the address is left as it is written. */
@@ -1255,7 +1262,6 @@ export function createTests({
 	function bodyEditor(step, redraw) {
 		const { body } = step;
 		const labels = { none: t("none"), json: "JSON", xml: "XML", text: "Text", form: "Form" };
-		const plain = (text) => document.createTextNode(text);
 		return [
 			el("div", { class: "rt-pad" }, [
 				el(
@@ -1291,7 +1297,7 @@ export function createTests({
 									save();
 								},
 								t("Body"),
-								{ json: highlightJson, xml: highlightXml }[body.mode] ?? plain,
+								bodyColours(body.mode),
 							),
 						]),
 		].filter(Boolean);
@@ -1322,7 +1328,9 @@ export function createTests({
 		);
 		const tabs = el("div", { class: "k-tabs", role: "tablist" });
 		const body = el("div", { class: "rt-pane-body" });
+		requestFind.watch(body);
 		const drawBody = () => {
+			requestFind.button.hidden = beautifyButton.hidden = stepTab !== "body" || !isTextBody(step.body);
 			const inside = {
 				params: () => [
 					el("div", { class: "rt-pad" }, [
@@ -1390,7 +1398,11 @@ export function createTests({
 			]),
 			el("div", { class: "rest-line" }, [el("div", { class: "k-group" }, [method, url])]),
 			el("div", { class: "k-split rt-split" }, [
-				el("section", { class: "rt-pane" }, [tabs, body]),
+				el("section", { class: "rt-pane" }, [
+					el("div", { class: "find-tabs" }, [tabs, requestFind.button, beautifyButton]),
+					requestFind.bar,
+					body,
+				]),
 				resultPane(step),
 			]),
 		];

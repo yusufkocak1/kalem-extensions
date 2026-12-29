@@ -1,6 +1,6 @@
 /** The envelope's body as a form: a field for each value, laid out by the operation's schema. */
 
-import { el, icon, prettyXml } from "./highlight.js";
+import { el, icon, prettyEnvelope } from "./highlight.js";
 import { bodyOf, checkValue, elementsOf, matchChildren, parseXml, typeHint } from "./schema.js";
 
 const XMLNS = "http://www.w3.org/2000/xmlns/";
@@ -79,7 +79,7 @@ export function formView({ xml, shape, onChange, t }) {
 		);
 		return box;
 	}
-	const commit = () => onChange(prettyXml(new XMLSerializer().serializeToString(doc)) ?? xml);
+	const commit = () => onChange(prettyEnvelope(new XMLSerializer().serializeToString(doc)) ?? xml);
 	const redraw = () => {
 		const scroll = box.parentElement?.scrollTop ?? 0;
 		draw();

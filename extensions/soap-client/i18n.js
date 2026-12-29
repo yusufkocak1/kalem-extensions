@@ -1,5 +1,6 @@
 import { SHARE_TR } from "./case-share-i18n.js";
 import { TRANSFER_TR } from "./transfer-cards-i18n.js";
+import { FIND_TR } from "./find-i18n.js";
 
 const TR = {
 	"Its services and operations are listed at the left, each with a sample request made from its schema.": "Servisleri ve operasyonları solda listelenir; her birinin şemasından üretilmiş örnek bir isteği olur.",
@@ -61,7 +62,6 @@ const TR = {
 	"Save and load": "Kaydet ve yükle",
 	"Sent envelope (with WS-Security)": "Gönderilen zarf (WS-Security ile)",
 	"Reset to sample": "Örneğe dön",
-	Format: "Düzenle",
 	Response: "Yanıt",
 	"Send the request": "İsteği gönderin",
 	"The response shows here, with any SOAP fault.": "Yanıt burada görünür; SOAP fault varsa o da.",
@@ -466,6 +466,6 @@ const TR = {
 };
 
 export function translator(language) {
-	const words = language === "tr" ? { ...SHARE_TR, ...TRANSFER_TR, ...TR } : {};
+	const words = language === "tr" ? { ...SHARE_TR, ...TRANSFER_TR, ...FIND_TR, ...TR } : {};
 	return (text) => words[text] ?? text;
 }

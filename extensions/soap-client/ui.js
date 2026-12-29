@@ -9,7 +9,9 @@ import { createHistory } from "./history-ui.js";
 import { xmlTree } from "./xml-tree.js";
 import { formView } from "./form-view.js";
 import { bodyOf, parseXml, validateEnvelope } from "./schema.js";
-import { el, formatSize, highlightXml, icon, keepScroll, prettyXml, renderBody } from "./highlight.js";
+import { ENVELOPE_INDENT, el, formatSize, highlightXml, icon, keepScroll, prettyEnvelope, prettyXml, renderBody } from "./highlight.js";
+import { beautify, layoutProblem, replaceText } from "./beautify.js";
+import { createFind } from "./find.js";
 import { translator } from "./i18n.js";
 import { createImport } from "./import-ui.js";
 import { resizer } from "./resize.js";
@@ -572,23 +574,15 @@ const resetButton = el(
 	[icon("refresh"), document.createTextNode(t("Reset to sample"))],
 );
 /** An envelope written on one line is laid out; one laid out by hand is left as it is. */
-const unfolded = (text) => (text.trim().includes("\n") ? text : (prettyXml(text) ?? text));
-const formatButton = el(
-	"button",
-	{
-		class: "k-button ghost small",
-		title: t("Format"),
-		onclick: () => {
-			const formatted = prettyXml(editor.value);
-			if (formatted !== null) {
-				editor.value = formatted;
-				keep();
-				drawRequest();
-			}
-		},
-	},
-	[icon("format"), document.createTextNode(t("Format"))],
-);
+const unfolded = (text) => (text.trim().includes("\n") ? text : (prettyEnvelope(text) ?? text));
+const beautifyButton = smallButton("format", t("Beautify"), () => {
+	try {
+		replaceText(editor, beautify(editor.value, "xml", ENVELOPE_INDENT));
+	} catch (error) {
+		toast(layoutProblem(error, t), "error");
+		if (error.line > 0) goToLine(error.line - 1);
+	}
+});
 
 const requestTabs = el("div", { class: "k-tabs", role: "tablist" });
 const headerCount = el("span", { class: "k-tab-count", hidden: true });
@@ -619,6 +613,8 @@ function drawRequestCounts() {
 	headerCount.hidden = headers === 0;
 }
 const requestBody = el("div", { class: "soap-pane-body" });
+const requestFind = createFind({ t, code: ".soap-editor" });
+requestFind.watch(requestBody);
 
 /** The envelope, editable, with its colours drawn underneath. */
 const editor = el("textarea", {
@@ -848,6 +844,7 @@ function kvEditor() {
 function drawRequest() {
 	for (const tab of requestTabs.children)
 		tab.setAttribute("aria-selected", String(tab.dataset.tab === requestTab));
+	requestFind.button.hidden = beautifyButton.hidden = requestTab !== "envelope";
 	if (requestTab === "envelope") {
 		requestBody.replaceChildren(editorBox);
 		paint();
@@ -883,6 +880,19 @@ function drawRequest() {
 const responseHead = el("div", { class: "soap-response-head" });
 const responseTabs = el("div", { class: "k-tabs", role: "tablist" });
 const responseBody = el("div", { class: "soap-pane-body k-scroll" });
+const responseFind = createFind({
+	t,
+	code: ".soap-response",
+	reveal: {
+		ready: () => !responseTabs.hidden,
+		show: () => {
+			responseTab = "body";
+			if (responseMode === "tree") responseMode = "pretty";
+			drawResponse();
+		},
+	},
+});
+responseFind.watch(responseBody);
 
 async function copy(text, button, label = true) {
 	try {
@@ -972,6 +982,7 @@ function drawResponse() {
 				),
 			),
 		),
+		responseFind.button,
 		compareButton(),
 		el(
 			"button",
@@ -1528,7 +1539,7 @@ async function useCalls(calls) {
 	if (match !== null) {
 		const [call] = calls;
 		select(match);
-		const formatted = prettyXml(call.envelope) ?? call.envelope;
+		const formatted = prettyEnvelope(call.envelope) ?? call.envelope;
 		envelopes[keyOf(match)] = formatted;
 		void persist("keepEnvelope", { key: keyOf(match), value: formatted });
 		extraHeaders = Object.entries(call.headers).map(([key, value]) => ({ key, value, on: true }));
@@ -1544,7 +1555,7 @@ async function useCalls(calls) {
 	}
 	const tidy = calls.map((call) => ({
 		...call,
-		envelope: prettyXml(call.envelope) ?? call.envelope,
+		envelope: prettyEnvelope(call.envelope) ?? call.envelope,
 	}));
 	const { workspace, ids } = await kalem.call("importCalls", { calls: tidy });
 	show(workspace, (operation) => operation.id === ids[0]);
@@ -1803,7 +1814,7 @@ const historySide = el("div", { class: "soap-side-part" }, [history.side]);
 // --- The page --------------------------------------------------------------------------
 
 const main = el("main", { class: "soap-main" });
-for (const button of [addToCaseButton, codeButton, loadTestButton, formatButton, resetButton])
+for (const button of [addToCaseButton, codeButton, loadTestButton, resetButton])
 	button.title ||= button.textContent.trim();
 const workspace = el("div", { class: "soap-workspace" }, [
 	el("div", { class: "k-toolbar soap-toolbar" }, [
@@ -1812,7 +1823,6 @@ const workspace = el("div", { class: "soap-workspace" }, [
 		addToCaseButton,
 		codeButton,
 		loadTestButton,
-		formatButton,
 		resetButton,
 	]),
 	el("div", { class: "soap-line" }, [
@@ -1823,9 +1833,15 @@ const workspace = el("div", { class: "soap-workspace" }, [
 		actionLine,
 	]),
 	el("div", { class: "k-split soap-split" }, [
-		el("section", { class: "soap-pane" }, [requestTabs, requestBody, issuesBar]),
+		el("section", { class: "soap-pane" }, [
+			el("div", { class: "find-tabs" }, [requestTabs, requestFind.button, beautifyButton]),
+			requestFind.bar,
+			requestBody,
+			issuesBar,
+		]),
 		el("section", { class: "soap-pane soap-response-pane" }, [
 			el("div", { class: "soap-response-bar" }, [responseTabs, responseHead]),
+			responseFind.bar,
 			responseBody,
 		]),
 	]),

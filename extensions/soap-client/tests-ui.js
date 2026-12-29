@@ -1,8 +1,10 @@
 import { normalizeAuth } from "./auth.js";
 import { createSharing } from "./case-share-ui.js";
 import { askFirst } from "./confirm.js";
-import { el, formatSize, highlightGroovy, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
+import { ENVELOPE_INDENT, el, formatSize, highlightGroovy, highlightXml, icon, keepScroll, renderBody } from "./highlight.js";
 import { xmlTree } from "./xml-tree.js";
+import { beautify, layoutProblem, replaceText } from "./beautify.js";
+import { createFind } from "./find.js";
 import { scriptProblems } from "./script-step.js";
 import { editSuites } from "./test-edits.js";
 import { ASSERTION_TYPES, STEP_TYPES, defaultAssertion, newId } from "./testing.js";
@@ -63,6 +65,37 @@ export function createTests({
 	const side = el("div", { class: "soap-tests-side" });
 	const main = el("div", { class: "soap-tests-main" });
 	const dialog = el("dialog", { class: "soap-dialog soap-add-dialog" });
+
+	const requestFind = createFind({ t, code: ".soap-pane-body > .soap-editor" });
+	const resultFind = createFind({
+		t,
+		code: ".soap-response",
+		reveal: {
+			ready: () => results.get(selected?.stepId)?.response !== undefined,
+			show: () => {
+				if (resultTab !== "request") resultTab = "response";
+				if (responseMode === "tree") responseMode = "pretty";
+				redrawResult?.();
+			},
+		},
+	});
+	const beautifyButton = el(
+		"button",
+		{
+			class: "k-button ghost icon small",
+			title: t("Beautify"),
+			"aria-label": t("Beautify"),
+			onclick: () => {
+				const input = main.querySelector(".soap-pane-body > .soap-editor textarea");
+				try {
+					replaceText(input, beautify(input.value, "xml", ENVELOPE_INDENT));
+				} catch (error) {
+					onError(new Error(layoutProblem(error, t)));
+				}
+			},
+		},
+		[icon("format")],
+	);
 
 	const find = () => {
 		const suite = suites.find((each) => each.id === selected?.suiteId) ?? null;
@@ -1109,7 +1142,7 @@ export function createTests({
 		const body = el("div", { class: "soap-pane-body k-scroll" });
 		const draw_ = () => {
 			const result = results.get(step.id);
-			tabs.hidden = true;
+			tabs.hidden = resultFind.button.hidden = true;
 			if (run?.active === step.id) {
 				head.replaceChildren(
 					el("span", { class: "k-spinner" }),
@@ -1169,7 +1202,7 @@ export function createTests({
 					el("strong", { text: formatSize(response.size) }),
 				]),
 			);
-			tabs.hidden = false;
+			tabs.hidden = resultFind.button.hidden = false;
 			const failed = (result.assertions ?? []).filter((each) => each.status === "fail").length;
 			tabs.replaceChildren(
 				...[
@@ -1278,7 +1311,13 @@ export function createTests({
 		};
 		draw_();
 		redrawResult = draw_;
-		return el("section", { class: "soap-pane soap-response-pane" }, [head, tabs, body]);
+		resultFind.watch(body);
+		return el("section", { class: "soap-pane soap-response-pane" }, [
+			head,
+			el("div", { class: "find-tabs" }, [tabs, resultFind.button]),
+			resultFind.bar,
+			body,
+		]);
 	}
 
 	function drawRequestStep(suite, testCase, step) {
@@ -1294,7 +1333,9 @@ export function createTests({
 		version.addEventListener("change", () => set("version")(version.value));
 		const tabs = el("div", { class: "k-tabs", role: "tablist" });
 		const body = el("div", { class: "soap-pane-body" });
+		requestFind.watch(body);
 		const drawBody = () => {
+			requestFind.button.hidden = beautifyButton.hidden = stepTab !== "envelope";
 			if (stepTab === "envelope")
 				body.replaceChildren(codeEditor(step.envelope, set("envelope"), t("Envelope")));
 			else if (stepTab === "headers")
@@ -1393,7 +1434,11 @@ export function createTests({
 				]),
 			]),
 			el("div", { class: "k-split soap-split" }, [
-				el("section", { class: "soap-pane" }, [tabs, body]),
+				el("section", { class: "soap-pane" }, [
+					el("div", { class: "find-tabs" }, [tabs, requestFind.button, beautifyButton]),
+					requestFind.bar,
+					body,
+				]),
 				resultPane(step),
 			]),
 		];
