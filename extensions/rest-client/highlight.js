@@ -1,4 +1,5 @@
 /** Pretty, coloured JSON and XML for a response, as DOM nodes (never HTML strings). */
+import { layoutXml } from "./beautify.js";
 import { layoutJson } from "./layout-json.js";
 
 const span = (kind, text) => {
@@ -36,50 +37,13 @@ export function highlightJson(text) {
 	return fragment;
 }
 
-export function prettyXml(text) {
-	const source = text.trim();
-	if (!source.startsWith("<")) return null;
-	const document_ = new DOMParser().parseFromString(source, "application/xml");
-	if (document_.querySelector("parsererror")) return null;
-	const lines = [];
-	const walk = (node, depth) => {
-		const pad = "  ".repeat(depth);
-		if (node.nodeType === Node.TEXT_NODE) {
-			const value = node.nodeValue.trim();
-			if (value !== "") lines.push(pad + escapeText(value));
-			return;
-		}
-		if (node.nodeType === Node.COMMENT_NODE) {
-			lines.push(`${pad}<!--${node.nodeValue}-->`);
-			return;
-		}
-		if (node.nodeType !== Node.ELEMENT_NODE) return;
-		const attrs = [...node.attributes]
-			.map((attr) => ` ${attr.name}="${escapeAttr(attr.value)}"`)
-			.join("");
-		const children = [...node.childNodes].filter(
-			(child) => child.nodeType !== Node.TEXT_NODE || child.nodeValue.trim() !== "",
-		);
-		if (children.length === 0) lines.push(`${pad}<${node.nodeName}${attrs}/>`);
-		else if (children.length === 1 && children[0].nodeType === Node.TEXT_NODE) {
-			lines.push(
-				`${pad}<${node.nodeName}${attrs}>${escapeText(children[0].nodeValue.trim())}</${node.nodeName}>`,
-			);
-		} else {
-			lines.push(`${pad}<${node.nodeName}${attrs}>`);
-			for (const child of children) walk(child, depth + 1);
-			lines.push(`${pad}</${node.nodeName}>`);
-		}
-	};
-	const declaration = /^<\?xml[^>]*\?>/.exec(source);
-	if (declaration) lines.push(declaration[0]);
-	walk(document_.documentElement, 0);
-	return lines.join("\n");
+export function prettyXml(text, indent = "  ") {
+	try {
+		return layoutXml(text, indent);
+	} catch {
+		return null;
+	}
 }
-
-const escapeText = (value) =>
-	value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const escapeAttr = (value) => escapeText(value).replace(/"/g, "&quot;");
 
 const XML_TOKEN =
 	/(<!--[\s\S]*?-->)|(<\/?)([\w:.-]+)|([\w:.-]+)(=)("[^"]*"|'[^']*')|(\/?>|\?>|<\?)/g;
@@ -160,6 +124,7 @@ const PATHS = {
 	settings:
 		"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19 12l2-1-2-4-2 .5-1.5-1L15 4h-6l-.5 2.5-1.5 1L5 7 3 11l2 1v0l-2 1 2 4 2-.5 1.5 1L9 20h6l.5-2.5 1.5-1 2 .5 2-4z",
 	code: "M8 7l-5 5 5 5M16 7l5 5-5 5",
+	format: "M4 6h16M8 12h12M8 18h8",
 	eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
 	more: "M6 12h.01M12 12h.01M18 12h.01",
 	close: "M6 6l12 12M18 6L6 18",
