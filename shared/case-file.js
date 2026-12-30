@@ -3,6 +3,8 @@
  * who changed it since the two were last the same, and each change on its own. Pure.
  */
 
+import { linksOf } from "./suite-links.js";
+
 export const FORMAT = "kalem-test-cases";
 const VERSION = 1;
 const REFERENCE = /\$\{|\{\{/;
@@ -101,6 +103,9 @@ const rowsOf = (rows) => list(rows).map((row) => ({ key: text(row.key), value: t
 
 function cleanCase(source, { stepTypes, assertionTypes }) {
 	const testCase = { ...bare(source), id: text(source.id), name: text(source.name) || "TestCase", properties: rowsOf(source.properties) };
+	const links = linksOf(source.links);
+	if (links.length > 0) testCase.links = links;
+	else delete testCase.links;
 	testCase.steps = list(source.steps)
 		.filter((step) => stepTypes.includes(step.type) && text(step.id) !== "")
 		.map((step) => {

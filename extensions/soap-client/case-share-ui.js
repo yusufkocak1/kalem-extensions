@@ -8,6 +8,7 @@ const PARTS = {
 	name: "Name",
 	disabled: "Turned off",
 	stopOnFailure: "Stop on failure",
+	links: "Links",
 	method: "Method",
 	url: "Address",
 	endpoint: "Endpoint",
@@ -37,6 +38,7 @@ function linesOf(part, value) {
 	if (value === undefined || value === null || value === "") return [];
 	const rows = (items) => items.map((row) => `${row.on === false ? "# " : ""}${row.key}: ${row.value}`);
 	if (part === "order") return value.map((name, index) => `${index + 1}. ${name}`);
+	if (part === "links") return value.map((link) => [link.key, link.title, link.url].filter(Boolean).join(" "));
 	if (part === "headers") return rows(value);
 	if (part === "property" || part === "suiteProperty") return rows([value]);
 	if (part === "auth") return [value.type, value.username, value.key, value.password || value.token || value.value ? "•••" : ""].filter(Boolean);

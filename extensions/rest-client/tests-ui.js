@@ -10,6 +10,7 @@ import { scriptProblems } from "./script-step.js";
 import { editSuites, requestFields } from "./test-edits.js";
 import { ASSERTION_TYPES, STEP_TYPES, defaultAssertion } from "./testing.js";
 import { fillCounts } from "./plural.js";
+import { createSuiteTree } from "./suite-tree.js";
 import { transferCards } from "./transfer-cards.js";
 import { valueOf, whatFailed } from "./values.js";
 
@@ -61,8 +62,8 @@ export function createTests({
 	let redrawResult = null;
 	let notice = "";
 
-	const side = el("div", { class: "rt-tests-side" });
-	const main = el("div", { class: "rt-tests-main" });
+	const side = el("div", { class: "rt-tests-side", hidden: true });
+	const main = el("div", { class: "rt-tests-main", hidden: true });
 	const dialog = el("dialog", { class: "rt-dialog rt-add-dialog" });
 
 	const requestFind = createFind({ t, code: ".rt-body-editor > .rt-editor" });
@@ -107,20 +108,24 @@ export function createTests({
 	let saving = Promise.resolve();
 	const unsaved = new Set();
 	let orderChanged = false;
+	let groupsChanged = false;
 	/** Writes the suites changed since the last time; those that could not be kept are tried again with the next change. */
 	const flush = () => {
 		clearTimeout(saveTimer);
 		saveTimer = 0;
 		saving = saving.then(async () => {
-			if (unsaved.size === 0 && !orderChanged) return;
+			if (unsaved.size === 0 && !orderChanged && !groupsChanged) return;
 			const changed = suites.filter((each) => unsaved.has(each));
+			const groups = groupsChanged ? { groups: tree.groups() } : {};
 			unsaved.clear();
 			orderChanged = false;
+			groupsChanged = false;
 			try {
-				await kalem.call("saveSuites", { order: suites.map((each) => each.id), changed });
+				await kalem.call("saveSuites", { order: suites.map((each) => each.id), changed, ...groups });
 			} catch (error) {
 				for (const suite of changed) unsaved.add(suite);
 				orderChanged = true;
+				groupsChanged ||= "groups" in groups;
 				onError(error);
 			}
 		});
@@ -133,11 +138,17 @@ export function createTests({
 		saveTimer = setTimeout(() => void flush(), 400);
 	};
 	const saveOrder = () => save(null);
+	const saveGroups = () => {
+		groupsChanged = true;
+		saveOrder();
+	};
 
 	const select = (next) => {
 		selected = next;
 		if (next?.caseId) collapsed.delete(next.suiteId);
 		if (next?.stepId) collapsed.delete(next.caseId);
+		const suite = suites.find((each) => each.id === next?.suiteId);
+		if (suite) tree.reveal(tree.groupOf(suite));
 		onSelect(selected);
 		draw();
 	};
@@ -343,141 +354,49 @@ export function createTests({
 
 	// --- Sidebar ---------------------------------------------------------------------------
 
-	function row({ level, id, glyph, name, selectedNow, onclick, actions = [], data, muted, caret }) {
-		return el(
-			"li",
-			{
-				class: `k-list-item rt-test-row level-${level}${muted ? " rt-muted" : ""}`,
-				"aria-selected": String(selectedNow),
-				onclick,
-				...data,
+	const tree = createSuiteTree({
+		kalem,
+		t,
+		css: "rt",
+		model: {
+			get suites() {
+				return suites;
 			},
-			[
-				caret ?? el("span", { class: "rt-caret-space" }),
-				glyph,
-				el("span", { class: "k-name", text: name }),
-				el("span", { class: "k-actions" }, actions),
-				statusDot(id),
-			],
-		);
-	}
-
-	const caretFor = (id) =>
-		el(
-			"button",
-			{
-				class: `rt-caret${collapsed.has(id) ? "" : " open"}`,
-				"aria-label": t(collapsed.has(id) ? "Expand" : "Collapse"),
-				onclick: (event) => {
-					event.stopPropagation();
-					if (collapsed.has(id)) collapsed.delete(id);
-					else collapsed.add(id);
-					drawSide();
-				},
+			set suites(next) {
+				suites = next;
 			},
-			[icon("chevron")],
-		);
-
-	function drawSide() {
-		const head = el("div", { class: "rt-tests-head" }, [
-			el("strong", { text: t("Test suites") }),
-			el("span", { class: "k-spacer" }),
-			iconButton("download", t("Import tests or a shared test case"), () => openImport()),
-			el(
-				"button",
-				{
-					class: "k-button ghost small",
-					onclick: () => {
-						const suite = newSuite();
-						suites.push(suite);
-						save(suite);
-						select({ suiteId: suite.id });
-					},
-				},
-				[icon("plus"), document.createTextNode(t("New suite"))],
-			),
-		]);
-		if (suites.length === 0) {
-			side.replaceChildren(
-				head,
-				el("div", { class: "k-empty rt-side-empty" }, [
-					el("span", { class: "k-empty-icon" }, [icon("check")]),
-					el("strong", { text: t("No test suites yet") }),
-					el("p", {
-						text: t(
-							"Open a request and choose Add to test, or make a suite here and add its steps.",
-						),
-					}),
-				]),
-			);
-			return;
-		}
-		const items = [];
-		for (const suite of suites) {
-			items.push(
-				row({
-					level: 0,
-					id: suite.id,
-					glyph: el("span", { class: "rt-suite-icon" }, [icon("list")]),
-					name: suite.name,
-					selectedNow: selected?.suiteId === suite.id && !selected.caseId,
-					onclick: () => select({ suiteId: suite.id }),
-					data: { "data-suite": suite.name },
-					caret: caretFor(suite.id),
-					actions: [
-						iconButton("play", t("Run"), (event) => {
-							event.stopPropagation();
-							void start(suite, {});
-						}),
-					],
-				}),
-			);
-			if (collapsed.has(suite.id)) continue;
-			for (const testCase of suite.cases) {
-				items.push(
-					row({
-						level: 1,
-						id: testCase.id,
-						glyph: el("span", { class: "rt-case-icon" }, [icon("check")]),
-						name: testCase.name,
-						muted: testCase.disabled,
-						selectedNow: selected?.caseId === testCase.id && !selected.stepId,
-						onclick: () => select({ suiteId: suite.id, caseId: testCase.id }),
-						data: { "data-case": testCase.name },
-						caret: caretFor(testCase.id),
-						actions: [
-							iconButton("play", t("Run"), (event) => {
-								event.stopPropagation();
-								void start(suite, { caseId: testCase.id });
-							}),
-						],
-					}),
-				);
-				if (collapsed.has(testCase.id)) continue;
-				for (const step of testCase.steps)
-					items.push(
-						row({
-							level: 2,
-							id: step.id,
-							glyph: stepGlyph(step.type),
-							name: step.name,
-							muted: step.disabled,
-							selectedNow: selected?.stepId === step.id,
-							onclick: () => select({ suiteId: suite.id, caseId: testCase.id, stepId: step.id }),
-							data: { "data-step": step.name },
-						}),
-					);
-			}
-		}
-		keepScroll(side, ".rt-tests-list", () =>
-			side.replaceChildren(
-				head,
-				el("div", { class: "k-scroll k-grow rt-tests-list" }, [
-					el("ul", { class: "k-list rt-test-tree" }, items),
-				]),
-			),
-		);
-	}
+			get selected() {
+				return selected;
+			},
+			set selected(next) {
+				selected = next;
+			},
+			collapsed,
+			results,
+			main,
+			save,
+			saveOrder,
+			saveGroups,
+			flush,
+			select,
+			selectionMoved: () => onSelect(selected),
+			draw: () => draw(),
+		},
+		words: {
+			import: t("Import tests or a shared test case"),
+			empty: t("Open a request and choose Add to test, or make a suite here and add its steps."),
+		},
+		statusDot,
+		stepGlyph,
+		uniqueName,
+		newSuite,
+		newId,
+		run: (suite, only) => void start(suite, only),
+		openImport,
+		onError,
+	});
+	side.append(tree.side);
+	const drawSide = () => tree.draw();
 
 	// --- Running ---------------------------------------------------------------------------
 
@@ -648,10 +567,12 @@ export function createTests({
 				nameInput(suite, t("Test suite name")),
 				el("span", { class: "k-spacer" }),
 				runButton(t("Run suite"), () => void start(suite, {})),
+				tree.referButton({ suiteId: suite.id }),
 				iconButton("share", t("Share"), () => sharing.share(suite)),
 				remove,
 			]),
 			el("div", { class: "k-scroll k-grow rt-test-body" }, [
+				tree.placeOf(suite),
 				summary(results.get(suite.id), "cases", "{n} of {total} test cases passed"),
 				section(
 					t("Test cases"),
@@ -816,10 +737,12 @@ export function createTests({
 					el("span", { text: t("Stop on failure") }),
 				]),
 				runButton(t("Run test case"), () => void start(suite, { caseId: testCase.id })),
+				tree.referButton({ suiteId: suite.id, caseId: testCase.id }),
 				iconButton("share", t("Share"), () => sharing.share(suite, testCase)),
 				remove,
 			]),
 			el("div", { class: "k-scroll k-grow rt-test-body" }, [
+				tree.placeOf(suite, testCase),
 				summary(results.get(testCase.id), "steps", "{n} of {total} steps passed"),
 				section(
 					t("Test steps"),
@@ -1670,6 +1593,7 @@ export function createTests({
 						: drawRequestStep(suite, testCase, step);
 		} else if (testCase) content = drawCase(suite, testCase);
 		else if (suite) content = drawSuite(suite);
+		else if (tree.groupIn(selected?.groupId)) content = tree.groupPage(tree.groupIn(selected.groupId));
 		else {
 			content = [
 				el("div", { class: "k-empty" }, [
@@ -1683,7 +1607,7 @@ export function createTests({
 				]),
 			];
 		}
-		const shown = [selected?.suiteId, selected?.caseId, selected?.stepId].join("/");
+		const shown = [selected?.groupId, selected?.suiteId, selected?.caseId, selected?.stepId].join("/");
 		const fill = () => main.replaceChildren(...[banner, ...content].filter(Boolean));
 		if (shown === lastShown) keepScroll(main, ".rt-test-body", fill);
 		else fill();
@@ -1718,7 +1642,7 @@ export function createTests({
 			caseNew.closest(".rt-field")?.toggleAttribute("hidden", caseSelect.value !== NEW);
 		};
 		suiteSelect.replaceChildren(
-			...suites.map((each) => el("option", { value: each.id, text: each.name })),
+			...suites.map((each) => el("option", { value: each.id, text: tree.labelOf(each) })),
 			el("option", { value: NEW, text: t("New test suite…") }),
 		);
 		suiteSelect.value =
@@ -1800,9 +1724,11 @@ export function createTests({
 		},
 		projects: () => new Set(suites.map((each) => each.project).filter(Boolean)),
 		async load(at = null) {
+			await tree.load();
 			suites = await kalem.call("suites");
 			selected = at;
-			if (find().suite === null) selected = null;
+			if (find().suite === null && !tree.groupIn(at?.groupId)) selected = null;
+			tree.reveal(tree.groupOf(find().suite));
 			fold();
 		},
 	};

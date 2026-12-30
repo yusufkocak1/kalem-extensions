@@ -1,3 +1,4 @@
+import { linksOf, linkText } from "./suite-links.js";
 /** The assistant's changes to test suites, and a test case as it reads it. */
 
 import { BODY_MODES, METHODS, newId, normalize } from "./requests.js";
@@ -347,6 +348,12 @@ export function stepForAssistant(step, testCase, whole = true) {
 	return out;
 }
 
+/** What the test case and its suite are linked to. */
+const linksFor = (suite, testCase) => {
+	const links = [...linksOf(suite.links), ...linksOf(testCase.links)].map(linkText);
+	return links.length === 0 ? {} : { links };
+};
+
 /** A test case, or one step of it with its whole body, as text. */
 export function describeCase(suite, testCase, step) {
 	if (step) {
@@ -358,6 +365,7 @@ export function describeCase(suite, testCase, step) {
 			suite: suite.name,
 			suiteProperties: rowsOf(suite.properties),
 			testCase: testCase.name,
+			...linksFor(suite, testCase),
 			...(testCase.disabled ? { enabled: false } : {}),
 			stopOnFailure: testCase.stopOnFailure !== false,
 			properties: rowsOf(testCase.properties),
