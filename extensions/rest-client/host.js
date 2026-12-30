@@ -4,6 +4,8 @@ import { newId, normalize, resolveRequest, variablesOf } from "./requests.js";
 import { createStore } from "./store.js";
 import { describeCase, doubts, editSuites, pick } from "./test-edits.js";
 import { report, runSuite } from "./testing.js";
+import { keepOrder, keepPlaces } from "./suite-groups.js";
+import { hostSuites, outlineSuites } from "./suite-host.js";
 
 const MAX_HISTORY = 50;
 /** What the history keeps of the extension's 5 MB: a body longer than HISTORY_TEXT is left out of it. */
@@ -212,22 +214,27 @@ export async function activate(kalem) {
 	});
 	await kalem.ui.handle("suites", readSuites);
 	await kalem.ui.handle("saveSuites", async (input) => {
+		if (Array.isArray(input?.groups)) await saveGroups(input.groups);
 		await saveSuites({ order: input?.order ?? [], changed: input?.changed ?? [] });
 		return null;
 	});
+	const callOf = (step) => `${step.method} ${step.url}`;
+	const { readGroups, saveGroups } = await hostSuites(kalem, { store, readSuites, client: "REST", tools: "rest", stepText: callOf });
 	await kalem.ui.handle("runTests", (input) => runTests(input?.suite ?? {}, input?.only ?? {}, String(input?.runId ?? newId())));
 	/** A project's suites; those imported before under the same name are replaced. */
 	await kalem.ui.handle("importTests", async (input) => {
 		const name = String(input?.name || "Imported");
-		const others = (await readSuites()).filter((each) => each.project !== name);
+		const before = await readSuites();
+		const others = before.filter((each) => each.project !== name);
 		const taken = new Set(others.map((each) => each.name));
-		const changed = (Array.isArray(input?.suites) ? input.suites : []).map((suite) => {
+		const named = (Array.isArray(input?.suites) ? input.suites : []).map((suite) => {
 			let unique = suite.name;
 			for (let n = 2; taken.has(unique); n++) unique = `${suite.name} ${n}`;
 			taken.add(unique);
 			return { ...suite, name: unique, project: name };
 		});
-		const suites = [...others, ...changed];
+		const changed = keepPlaces(before.filter((each) => each.project === name), named);
+		const suites = keepOrder(before, [...others, ...changed]);
 		await saveSuites({ order: suites.map((each) => each.id), changed });
 		return { suites, first: changed[0]?.id ?? null };
 	});
@@ -330,30 +337,19 @@ export async function activate(kalem) {
 		{
 			name: "rest_test_suites",
 			description:
-				"Lists the REST client's test suites, as in SoapUI: each suite's test cases and their steps (HTTP requests with their assertions, property transfers, Groovy scripts, delays).",
-			parameters: { type: "object", properties: {} },
+				"Lists the REST client's test suites, as in SoapUI: each suite's test cases and their steps (HTTP requests with their assertions, property transfers, Groovy scripts, delays), under the groups they are kept in and with the Jira issues and Confluence pages they are linked to.",
+			parameters: {
+				type: "object",
+				properties: {
+					suite: { type: "string", description: "Only this suite, by its name" },
+					group: { type: "string", description: "Only the suites in this group: its name, or its path as in “Orders / Refunds”" },
+				},
+			},
 		},
-		async () => {
+		async (input) => {
 			const suites = await readSuites();
 			if (suites.length === 0) return "There are no test suites yet.";
-			return suites
-				.map(
-					(suite) =>
-						`${suite.name}\n${(suite.cases ?? [])
-							.map(
-								(testCase) =>
-									`  ${testCase.name}${testCase.disabled ? " (disabled)" : ""}\n${(
-										testCase.steps ?? []
-									)
-										.map(
-											(step) =>
-												`    - ${step.name} [${step.type}]${step.disabled ? " (disabled)" : ""}${step.type === "request" ? ` ${step.method} ${step.url}, ${(step.assertions ?? []).length} assertions` : ""}`,
-										)
-										.join("\n")}`,
-							)
-							.join("\n")}`,
-				)
-				.join("\n\n");
+			return outlineSuites(await readGroups(), suites, callOf, { suite: input?.suite, group: input?.group });
 		},
 	);
 	await kalem.assistant.registerTool(

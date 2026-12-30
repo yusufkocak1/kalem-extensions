@@ -140,6 +140,9 @@ const PATHS = {
 	chevron: "M9 6l6 6-6 6",
 	up: "M6 15l6-6 6 6",
 	down: "M6 9l6 6 6-6",
+	link: "M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+	newFolder: "M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5h5",
+	sparkle: "M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z",
 	file: "M6 3h8l4 4v14H6zM14 3v4h4",
 };
 

@@ -1,0 +1,180 @@
+/* The test suites' groups, links and what is dragged (suite-tree.js). */
+.st-side,
+.st-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.st-filter {
+	flex: none;
+	width: auto;
+	margin: 0 10px 4px;
+}
+
+.st-filter[hidden] {
+	display: none;
+}
+
+.st-none {
+	margin: 4px 14px;
+}
+
+.st-group-icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border-radius: 6px;
+	background: color-mix(in srgb, #d08a1d 18%, transparent);
+	color: #8a5606;
+}
+
+[data-theme="dark"] .st-group-icon {
+	color: #f0bf6b;
+}
+
+.st-group-icon svg {
+	width: 13px;
+	height: 13px;
+}
+
+[data-group] > .k-name {
+	font-weight: 600;
+}
+
+.st-count {
+	flex: none;
+	color: var(--k-muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.st-linked {
+	display: grid;
+	flex: none;
+	color: var(--k-muted);
+}
+
+.st-linked svg {
+	width: 12px;
+	height: 12px;
+}
+
+.st-dragged {
+	opacity: 0.45;
+}
+
+[data-drop="into"] {
+	background: var(--k-accent-soft);
+	box-shadow: inset 0 0 0 1.5px var(--k-accent);
+}
+
+[data-drop="before"] {
+	box-shadow: 0 -2px 0 var(--k-accent);
+}
+
+[data-drop="after"] {
+	box-shadow: 0 2px 0 var(--k-accent);
+}
+
+.st-place {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	min-width: 0;
+}
+
+.st-choice {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.st-choice > span {
+	flex: none;
+}
+
+.st-choice > .k-select {
+	flex: 0 1 auto;
+	min-width: 90px;
+	max-width: 260px;
+}
+
+.st-links,
+.st-link-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.st-link {
+	display: inline-flex;
+	align-items: center;
+	min-width: 0;
+	max-width: 100%;
+	border: 1px solid var(--k-line);
+	border-radius: 8px;
+	background: var(--k-panel);
+}
+
+.st-link-name {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	max-width: 320px;
+	padding: 3px 2px 3px 8px;
+	border: 0;
+	background: transparent;
+	color: var(--k-text);
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.st-link-name:disabled {
+	cursor: default;
+}
+
+.st-link-name:not(:disabled):hover .st-link-text {
+	text-decoration: underline;
+}
+
+.st-link-kind {
+	flex: none;
+	color: var(--k-muted);
+	font-size: 11px;
+}
+
+.st-link-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.st-link-form > .k-input {
+	flex: 1 1 260px;
+	min-width: 0;
+}
+
+.st-bad {
+	flex: 1 1 100%;
+	color: var(--k-error);
+}
+
+@media (max-height: 420px) {
+	/* The sidebar scrolls as one. */
+	.st-side,
+	.st-body {
+		flex: none;
+	}
+}

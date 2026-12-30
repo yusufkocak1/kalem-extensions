@@ -1,7 +1,7 @@
 {
   "id": "kalem.rest-client",
   "name": "REST Client",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Send HTTP requests from a collection with environments, and test them with suites, assertions and Groovy scripts. Imports cURL, Postman, HAR and SoapUI.",
   "descriptions": { "tr": "Koleksiyon ve ortamlarla HTTP istekleri gönderin; test suite'leri, assertion'lar ve Groovy betikleriyle test edin. cURL, Postman, HAR ve SoapUI içe aktarır." },
   "publisher": "Kalem",
@@ -15,6 +15,7 @@
     "assistantTools": true
   },
   "contributes": {
+    "references": true,
     "panes": [{ "id": "client", "title": "REST", "dock": "bottom", "icon": ["M4 8h15", "M15 4l4 4-4 4", "M20 16H5", "M9 12l-4 4 4 4"] }],
     "commands": [{ "id": "open", "title": "Open REST Client" }]
   }

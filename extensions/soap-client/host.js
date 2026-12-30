@@ -10,6 +10,8 @@ import { fillIn } from "./inline.js";
 import { describeCase, doubts, editSuites, pick } from "./test-edits.js";
 import { newId, report, requestScope, runSuite, withoutWrittenReturns } from "./testing.js";
 import { faultOf, readWsdl } from "./wsdl.js";
+import { keepOrder, keepPlaces } from "./suite-groups.js";
+import { hostSuites, outlineSuites } from "./suite-host.js";
 
 const MAX_RECENT = 100;
 const IMPORTED = "kalem:imported";
@@ -416,12 +418,13 @@ export async function activate(kalem) {
 		const suites = await readSuites();
 		const others = suites.filter((each) => each.project !== name);
 		const taken = new Set(others.map((each) => each.name));
-		const changed = input.suites.map((suite) => {
+		const named = input.suites.map((suite) => {
 			let unique = suite.name;
 			for (let n = 2; taken.has(unique); n++) unique = `${suite.name} ${n}`;
 			taken.add(unique);
 			return { ...suite, name: unique, project: name };
 		});
+		const changed = keepPlaces(suites.filter((each) => each.project === name), named);
 		const before = await read("imported", []);
 		const old = before.filter((each) => each.project === name);
 		await store.set("imported", [
@@ -429,7 +432,7 @@ export async function activate(kalem) {
 			...input.calls.map((call) => importedCall(call, name)),
 		]);
 		try {
-			await saveSuites({ order: [...others, ...changed].map((each) => each.id), changed });
+			await saveSuites({ order: keepOrder(suites, [...others, ...changed]).map((each) => each.id), changed });
 		} catch (error) {
 			await store.set("imported", before);
 			throw error;
@@ -642,9 +645,12 @@ export async function activate(kalem) {
 	}
 	await kalem.ui.handle("suites", readSuites);
 	await kalem.ui.handle("saveSuites", async (input) => {
+		if (Array.isArray(input?.groups)) await saveGroups(input.groups);
 		await saveSuites({ order: input?.order ?? [], changed: input?.changed ?? [] });
 		return null;
 	});
+	const callOf = (step) => step.endpoint;
+	const { readGroups, saveGroups } = await hostSuites(kalem, { store, readSuites, client: "SOAP", tools: "soap", stepText: callOf });
 	await kalem.ui.handle("runTests", (input) =>
 		runTests(input?.suite ?? {}, input?.only ?? {}, String(input?.runId ?? newId())),
 	);
@@ -808,30 +814,19 @@ export async function activate(kalem) {
 		{
 			name: "soap_test_suites",
 			description:
-				"Lists the SOAP client's test suites, as in SoapUI: each suite's test cases and their steps (SOAP requests with their assertions, property transfers, Groovy scripts, delays).",
-			parameters: { type: "object", properties: {} },
+				"Lists the SOAP client's test suites, as in SoapUI: each suite's test cases and their steps (SOAP requests with their assertions, property transfers, Groovy scripts, delays), under the groups they are kept in and with the Jira issues and Confluence pages they are linked to.",
+			parameters: {
+				type: "object",
+				properties: {
+					suite: { type: "string", description: "Only this suite, by its name" },
+					group: { type: "string", description: "Only the suites in this group: its name, or its path as in “Orders / Refunds”" },
+				},
+			},
 		},
-		async () => {
+		async (input) => {
 			const suites = await readSuites();
 			if (suites.length === 0) return "There are no test suites yet.";
-			return suites
-				.map(
-					(suite) =>
-						`${suite.name}\n${(suite.cases ?? [])
-							.map(
-								(testCase) =>
-									`  ${testCase.name}${testCase.disabled ? " (disabled)" : ""}\n${(
-										testCase.steps ?? []
-									)
-										.map(
-											(step) =>
-												`    - ${step.name} [${step.type}]${step.disabled ? " (disabled)" : ""}${step.type === "request" ? ` ${step.endpoint}, ${(step.assertions ?? []).length} assertions` : ""}`,
-										)
-										.join("\n")}`,
-							)
-							.join("\n")}`,
-				)
-				.join("\n\n");
+			return outlineSuites(await readGroups(), suites, callOf, { suite: input?.suite, group: input?.group });
 		},
 	);
 	await kalem.assistant.registerTool(
