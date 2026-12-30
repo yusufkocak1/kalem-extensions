@@ -91,6 +91,8 @@ test("the S3 extension browses buckets like folders, edits text files, renames, 
 	expect(s3.object("reports", "2026/11/notes.md")?.body.toString()).toBe("# Notes\n");
 	await question.getByRole("button", { name: "Replace" }).click();
 	await expect.poll(() => s3.object("reports", "2026/11/notes.md")?.body.toString()).toBe("# Other notes\n");
+	// The list is read again after the upload, with nothing chosen in it.
+	await expect(bucket.locator(".fb-status")).toContainText("Uploaded notes.md");
 	await rows.filter({ hasText: "notes.md" }).click();
 	await bucket.getByRole("button", { name: "Rename" }).click();
 	await bucket.getByLabel("New name").fill("data.csv");
